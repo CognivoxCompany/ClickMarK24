@@ -68,6 +68,22 @@ export const normaliseAddresses = (list, newId) => {
   return list.map(({ id, ...a }, i) => ({ _id: id || newId('a'), ...a, isDefault: i === def }));
 };
 
+// For PUT/PATCH edits: every field optional, and only the fields actually sent come back.
+// (A plain schema.partial() would still fill in .default() values, so an edit that sends only the price
+// would also reset the image, description and on/off switches.)
+export const patchOf = (schema) => {
+  const partial = schema.partial();
+  return z.any().transform((input, ctx) => {
+    const r = partial.safeParse(input ?? {});
+    if (!r.success) {
+      for (const issue of r.error.issues) ctx.addIssue({ ...issue });
+      return z.NEVER;
+    }
+    const sent = new Set(Object.keys(input ?? {}));
+    return Object.fromEntries(Object.entries(r.data).filter(([k]) => sent.has(k)));
+  });
+};
+
 export const idParam = z.object({ id: z.string().min(1).max(64) });
 
 export const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

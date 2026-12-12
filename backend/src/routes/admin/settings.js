@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { optionalEmail, phone10, time24, validate } from '../../middleware/validate.js';
+import { optionalEmail, phone10, time24, validate, patchOf } from '../../middleware/validate.js';
 import { imageUpload, saveImage } from '../../lib/upload.js';
 import { Settings, getSettings } from '../../models/Settings.js';
 
@@ -26,7 +26,7 @@ router.get('/', async (_req, res) => {
 });
 
 // PUT /api/admin/settings — any subset of the fields
-router.put('/', validate({ body: settingsBody.partial() }), async (req, res) => {
+router.put('/', validate({ body: patchOf(settingsBody) }), async (req, res) => {
   await getSettings();
   res.json(await Settings.findByIdAndUpdate('store', { $set: req.body }, { returnDocument: 'after', runValidators: true }));
 });

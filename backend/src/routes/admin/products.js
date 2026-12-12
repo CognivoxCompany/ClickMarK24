@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { boolish, escapeRegex, idParam, pagination, validate } from '../../middleware/validate.js';
+import { boolish, escapeRegex, idParam, pagination, validate, patchOf } from '../../middleware/validate.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { imageUpload, saveImage } from '../../lib/upload.js';
 import { Category } from '../../models/Category.js';
@@ -67,7 +67,7 @@ router.post('/', validate({ body: productBody }), async (req, res) => {
 });
 
 // PUT /api/admin/products/:id — partial update allowed
-router.put('/:id', validate({ params: idParam, body: productBody.partial() }), async (req, res) => {
+router.put('/:id', validate({ params: idParam, body: patchOf(productBody) }), async (req, res) => {
   if (req.body.categoryId !== undefined) await checkCategory(req.body.categoryId);
   const p = await Product.findByIdAndUpdate(req.params.id, { $set: req.body }, { returnDocument: 'after', runValidators: true });
   if (!p) throw notFound('Product');

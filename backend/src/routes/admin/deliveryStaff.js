@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { boolish, escapeRegex, idParam, phone10, validate } from '../../middleware/validate.js';
+import { boolish, escapeRegex, idParam, phone10, validate, patchOf } from '../../middleware/validate.js';
 import { conflict, notFound } from '../../lib/errors.js';
 import { ACTIVE_STATUSES } from '../../lib/orderFlow.js';
 import { firebaseAdminAuth, hasServiceAccount } from '../../lib/firebase.js';
@@ -66,7 +66,7 @@ router.post('/', validate({ body: staffBody }), async (req, res) => {
   res.status(201).json((await withCounts([s]))[0]);
 });
 
-router.put('/:id', validate({ params: idParam, body: staffBody.partial() }), async (req, res) => {
+router.put('/:id', validate({ params: idParam, body: patchOf(staffBody) }), async (req, res) => {
   const s = await User.findOne({ _id: req.params.id, role: 'delivery' });
   if (!s) throw notFound('Delivery person');
   if (req.body.email && req.body.email !== s.email) {

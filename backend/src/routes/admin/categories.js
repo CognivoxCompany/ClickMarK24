@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { boolish, escapeRegex, idParam, validate } from '../../middleware/validate.js';
+import { boolish, escapeRegex, idParam, validate, patchOf } from '../../middleware/validate.js';
 import { notFound } from '../../lib/errors.js';
 import { Category } from '../../models/Category.js';
 import { Product } from '../../models/Product.js';
@@ -53,7 +53,7 @@ router.post('/', validate({ body: categoryBody }), async (req, res) => {
 });
 
 // PUT /api/admin/categories/:id — partial update allowed
-router.put('/:id', validate({ params: idParam, body: categoryBody.partial() }), async (req, res) => {
+router.put('/:id', validate({ params: idParam, body: patchOf(categoryBody) }), async (req, res) => {
   const cat = await Category.findByIdAndUpdate(req.params.id, { $set: req.body }, { returnDocument: 'after', runValidators: true });
   if (!cat) throw notFound('Category');
   res.json(cat);

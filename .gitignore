@@ -1,0 +1,24 @@
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.vscode/*
+.idea/
+
+# Client brief: kept out of the public repos
+Chai_Ordering_App_Developer_Requirements.pdf
+.claude/
+
+# Built apps and Firebase app config (keep out of public repos)
+apk/
+*.apk
+*.aab
+google-services.json
+GoogleService-Info.plist
+*firebase-adminsdk*.json
+*service-account*.json
+backend/uploads/

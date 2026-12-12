@@ -1,0 +1,75 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { notFound } from '../../lib/errors.js';
+import { escapeRegex, idParam, validate } from '../../middleware/validate.js';
+import { Category } from '../../models/Category.js';
+import { Product } from '../../models/Product.js';
+import { getSettings } from '../../models/Settings.js';
+
+// Public catalog: only enabled categories and enabled products in them.
+const router = Router();
+
+const activeCategoryIds = async () => (await Category.find({ active: true }, { _id: 1 })).map((c) => c._id);
+
+// GET /api/customer/store: what the app needs before checkout (no private admin fields).
+router.get('/store', async (_req, res) => {
+  const s = await getSettings();
+  res.json({
+    storeName: s.storeName,
+    logo: s.logo,
+    phone: s.phone,
+    address: s.address,
+    isOpen: s.isOpen,
+    openingTime: s.openingTime,
+    closingTime: s.closingTime,
+    minOrderValue: s.minOrderValue,
+    deliveryCharge: s.deliveryCharge,
+    freeDeliveryAbove: s.freeDeliveryAbove,
+    paymentMethods: ['COD'],
+  });
+});
+
+// GET /api/customer/categories: with the number of products in each.
+router.get('/categories', async (_req, res) => {
+  const cats = await Category.find({ active: true }).sort({ sortOrder: 1, name: 1 });
+  const counts = await Product.aggregate([
+    { $match: { active: true, categoryId: { $in: cats.map((c) => c._id) } } },
+    { $group: { _id: '$categoryId', n: { $sum: 1 } } },
+  ]);
+  const byId = new Map(counts.map((c) => [c._id, c.n]));
+  res.json(cats.map((c) => ({ ...c.toJSON(), productCount: byId.get(c._id) || 0 })));
+});
+
+// GET /api/customer/products?categoryId=&q=&inStock=true&sort=popular|price_asc|price_desc|name
+router.get(
+  '/products',
+  validate({
+    query: z.object({
+      categoryId: z.string().max(64).optional(),
+      q: z.string().trim().max(80).optional(),
+      inStock: z.enum(['true', 'false']).optional(),
+      sort: z.enum(['popular', 'price_asc', 'price_desc', 'name']).default('popular'),
+    }),
+  }),
+  async (req, res) => {
+    const { categoryId, q, inStock, sort } = req.valid.query;
+    const cats = await activeCategoryIds();
+    const filter = { active: true, categoryId: categoryId ? (cats.includes(categoryId) ? categoryId : '__none__') : { $in: cats } };
+    if (q) filter.$or = [{ name: { $regex: escapeRegex(q), $options: 'i' } }, { description: { $regex: escapeRegex(q), $options: 'i' } }];
+    if (inStock === 'true') filter.available = true;
+    const order = { popular: { available: -1, createdAt: 1 }, price_asc: { price: 1 }, price_desc: { price: -1 }, name: { name: 1 } }[sort];
+    res.json(await Product.find(filter).sort(order));
+  },
+);
+
+// GET /api/customer/products/:id: the product plus up to 6 others from its category.
+router.get('/products/:id', validate({ params: idParam }), async (req, res) => {
+  const p = await Product.findOne({ _id: req.valid.params.id, active: true });
+  if (!p || !(await activeCategoryIds()).includes(p.categoryId)) throw notFound('Product');
+  const related = await Product.find({ active: true, categoryId: p.categoryId, _id: { $ne: p._id } })
+    .sort({ available: -1 })
+    .limit(6);
+  res.json({ ...p.toJSON(), related });
+});
+
+export default router;

@@ -1,0 +1,43 @@
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { CircleCheck, ClipboardList, UserRound } from 'lucide-react';
+
+// Phone-width shell for the delivery partner pages. Each page draws its own brown header;
+// the layout adds the bottom tab bar (hidden on order details, as in the mockup).
+const TABS = [
+  { to: '/delivery', end: true, label: 'Orders', icon: ClipboardList },
+  { to: '/delivery/history', label: 'Delivered', icon: CircleCheck },
+  { to: '/delivery/profile', label: 'Profile', icon: UserRound },
+];
+
+export default function DeliveryLayout() {
+  const { pathname } = useLocation();
+  const showNav = !pathname.startsWith('/delivery/orders/');
+
+  return (
+    <div className="mx-auto min-h-screen max-w-md bg-cream shadow-xl shadow-brand-900/10">
+      <main className={showNav ? 'pb-24' : 'pb-4'}>
+        <Outlet />
+      </main>
+
+      {showNav && (
+        <nav className="fixed bottom-0 left-1/2 z-30 flex w-full max-w-md -translate-x-1/2 gap-1 rounded-t-3xl bg-brand-600 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
+          {TABS.map(({ to, end, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                `flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-2 text-sm font-medium transition ${
+                  isActive ? 'bg-brand-100 text-accent-600' : 'text-white/90 hover:bg-white/10'
+                }`
+              }
+            >
+              <Icon className="h-6 w-6" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,317 @@
+import { useState } from 'react';
+import { useParams } from 'react-router-dom';
+import {
+  Bike,
+  Check,
+  CircleCheck,
+  Clock,
+  Copy,
+  Hourglass,
+  MapPin,
+  Package,
+  Phone,
+  ShoppingBag,
+  SquareCheck,
+  StickyNote,
+  Store,
+  UserRound,
+  WalletMinimal,
+} from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useData } from '../../context/DataContext';
+import { ConfirmDialog, ProductThumb } from '../../components/ui';
+import { BackButton, Sheet, StatusChip, TopBar, formatStamp, fullAddress, historyAt, mapsLink, riderStatus } from '../../components/delivery/kit';
+import { formatCurrency, phoneFmt } from '../../lib/format';
+
+// The rider moves the order: Preparing -> Picked Up -> Out for Delivery -> Delivered.
+const STEPS = [
+  { status: 'Picked Up', from: 'Preparing', label: 'Picked Up', icon: SquareCheck },
+  { status: 'Out for Delivery', from: 'Picked Up', label: 'Out for Delivery', icon: Bike },
+  { status: 'Delivered', from: 'Out for Delivery', label: 'Delivered', icon: CircleCheck },
+];
+const FLOW = ['Placed', 'Accepted', 'Preparing', 'Picked Up', 'Out for Delivery', 'Delivered'];
+
+const TIMELINE = [
+  { label: 'Order Placed', status: 'Placed' },
+  { label: 'Assigned to You', status: 'Accepted' },
+  { label: 'Picked Up from Store', status: 'Picked Up' },
+  { label: 'Out for Delivery', status: 'Out for Delivery' },
+  { label: 'Delivered', status: 'Delivered' },
+];
+
+export default function DeliveryOrderDetails() {
+  const { id } = useParams();
+  const { delivery } = useAuth();
+  const { orders, products, categories, settings, updateOrderStatus } = useData();
+  const [confirmDeliver, setConfirmDeliver] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const order = orders.find((o) => o.id === id && o.deliveryPersonId === delivery.id);
+
+  const header = (
+    <TopBar left={<BackButton />}>
+      <h1 className="relative z-10 mt-3 text-2xl font-bold">Order Details</h1>
+    </TopBar>
+  );
+
+  if (!order) {
+    return (
+      <>
+        {header}
+        <Sheet>
+          <div className="rounded-2xl bg-white px-6 py-10 text-center ring-1 ring-slate-200">
+            <p className="font-semibold text-slate-800">Order not found</p>
+            <p className="mt-1 text-sm text-slate-500">This order is not assigned to you.</p>
+          </div>
+        </Sheet>
+      </>
+    );
+  }
+
+  const status = riderStatus(order.status);
+  const flowIdx = FLOW.indexOf(order.status);
+  const stopped = flowIdx === -1; // Cancelled / Rejected
+  const itemCount = order.items.reduce((s, i) => s + i.qty, 0);
+  const statusIcon = { Assigned: Package, 'Picked Up': SquareCheck, 'Out for Delivery': Bike, Delivered: CircleCheck }[status];
+
+  const advance = (step) => {
+    if (step.status === 'Delivered') setConfirmDeliver(true);
+    else updateOrderStatus(order.id, step.status, undefined, delivery.name);
+  };
+
+  const copyId = async () => {
+    try {
+      await navigator.clipboard.writeText(order.id);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard not allowed */
+    }
+  };
+
+  return (
+    <>
+      {header}
+      <Sheet className="space-y-3">
+        {/* Order ID + status */}
+        <section className="flex items-center gap-3 rounded-2xl bg-brand-50 p-3 ring-1 ring-brand-100">
+          <span className="rounded-xl bg-accent-400/20 p-2.5">
+            <ShoppingBag className="h-7 w-7 text-accent-600" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-slate-600">Order ID</p>
+            <p className="flex items-center gap-1.5 text-lg font-bold text-brand-900">
+              {order.id}
+              <button aria-label="Copy order ID" onClick={copyId} className="text-slate-700">
+                {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
+              </button>
+            </p>
+          </div>
+          <div className="border-l border-slate-300 pl-3">
+            <p className="mb-1 text-xs text-slate-600">Order Status</p>
+            <StatusChip status={status} icon={statusIcon} className="text-sm" />
+          </div>
+        </section>
+
+        {/* Customer */}
+        <section className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="rounded-xl bg-brand-50 p-2">
+                <UserRound className="h-5 w-5 text-brand-900" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-brand-900">Customer Name</p>
+                <p className="font-bold leading-tight text-slate-900">{order.customerName}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <span className="rounded-xl bg-brand-50 p-2">
+                <Phone className="h-5 w-5 text-brand-900" />
+              </span>
+              <div>
+                <p className="text-xs font-semibold text-brand-900">Mobile Number</p>
+                <p className="whitespace-nowrap font-bold text-slate-900">{phoneFmt(order.phone)}</p>
+              </div>
+            </div>
+          </div>
+          <div className="mt-3 flex items-start gap-2.5 border-t border-slate-100 pt-3">
+            <span className="rounded-xl bg-brand-50 p-2">
+              <MapPin className="h-5 w-5 text-brand-900" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-brand-900">Delivery Address</p>
+              <p className="text-sm text-slate-800">{fullAddress(order.address)}</p>
+            </div>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <a
+              href={`tel:${order.phone}`}
+              className="flex items-center justify-center gap-2 rounded-xl border border-green-600 bg-green-50 py-2.5 text-sm font-semibold text-green-700"
+            >
+              <Phone className="h-4 w-4" /> Call
+            </a>
+            <a
+              href={mapsLink(order.address)}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center justify-center gap-2 rounded-xl border border-accent-500 bg-white py-2.5 text-sm font-semibold text-accent-600"
+            >
+              <MapPin className="h-4 w-4 text-rose-500" /> Open in Maps
+            </a>
+          </div>
+          {order.notes && (
+            <p className="mt-3 flex gap-2 rounded-xl bg-amber-50 p-2.5 text-sm text-amber-900">
+              <StickyNote className="mt-0.5 h-4 w-4 shrink-0" /> {order.notes}
+            </p>
+          )}
+        </section>
+
+        {/* Items */}
+        <section className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+          <h2 className="flex items-center gap-2 border-b border-slate-100 px-3 py-3 font-bold text-brand-900">
+            <span className="rounded-lg bg-accent-400/15 p-1.5">
+              <Package className="h-5 w-5 text-accent-600" />
+            </span>
+            Ordered Products ({itemCount} {itemCount === 1 ? 'Item' : 'Items'})
+          </h2>
+          <ul className="divide-y divide-slate-100 px-3">
+            {order.items.map((i) => {
+              const product = products.find((p) => p.id === i.productId);
+              const category = categories.find((c) => c.id === product?.categoryId);
+              return (
+                <li key={i.productId} className="flex items-center gap-3 py-2.5">
+                  <ProductThumb product={product ? { ...product, name: i.name } : null} emoji={category?.emoji} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-slate-900">{i.name}</p>
+                    <p className="text-xs text-slate-500">{category?.name || 'Item'}</p>
+                  </div>
+                  <p className="whitespace-nowrap text-sm text-slate-600">
+                    Qty: <span className="font-bold text-slate-900">{i.qty}</span>
+                  </p>
+                  <p className="w-14 text-right font-bold text-slate-900">{formatCurrency(i.qty * i.price)}</p>
+                </li>
+              );
+            })}
+            {order.deliveryCharge > 0 && (
+              <li className="flex justify-between py-2 text-sm text-slate-600">
+                <span>Delivery charge</span>
+                <span className="font-semibold text-slate-900">{formatCurrency(order.deliveryCharge)}</span>
+              </li>
+            )}
+          </ul>
+        </section>
+
+        {/* COD */}
+        <section className="flex items-center gap-3 rounded-2xl bg-accent-400/20 px-4 py-3.5">
+          <WalletMinimal className="h-7 w-7 text-brand-600" />
+          <p className="flex-1 font-bold text-brand-900">{order.status === 'Delivered' ? 'COD Amount Collected' : 'COD Amount to Collect'}</p>
+          <p className="text-2xl font-extrabold text-accent-600">{formatCurrency(order.total)}</p>
+        </section>
+
+        {/* Pickup */}
+        <section className="flex flex-wrap items-center gap-3 rounded-2xl bg-violet-50 p-3 ring-1 ring-violet-100">
+          <span className="rounded-xl bg-white p-2">
+            <Store className="h-6 w-6 text-violet-700" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold text-slate-900">Pickup Details</p>
+            <p className="text-sm text-slate-700">{settings.storeName} – Main Store</p>
+          </div>
+          <a
+            href={`tel:${settings.phone}`}
+            className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-violet-500 bg-white px-3 py-2 text-sm font-semibold text-violet-700"
+          >
+            <Phone className="h-4 w-4" /> {phoneFmt(settings.phone)}
+          </a>
+        </section>
+
+        {/* Status buttons */}
+        {stopped ? (
+          <p className="rounded-2xl bg-slate-100 px-4 py-3 text-center text-sm font-medium text-slate-600">
+            This order was {order.status.toLowerCase()} by the store. No delivery needed.
+          </p>
+        ) : (
+          <>
+            <div className="grid grid-cols-3 gap-2">
+              {STEPS.map((step) => {
+                const done = flowIdx >= FLOW.indexOf(step.status);
+                const next = order.status === step.from;
+                const Icon = step.icon;
+                return (
+                  <button
+                    key={step.status}
+                    disabled={!next}
+                    onClick={() => advance(step)}
+                    className={`flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2.5 text-sm font-bold transition ${
+                      done
+                        ? 'border-2 border-green-600 bg-green-50 text-green-700'
+                        : next
+                          ? 'bg-linear-to-b from-accent-500 to-accent-600 text-white shadow-lg shadow-accent-600/30 active:scale-[0.98]'
+                          : 'border-2 border-slate-300 bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    <Icon className="h-6 w-6" />
+                    <span className="leading-tight">{step.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {order.status === 'Accepted' && (
+              <p className="text-center text-sm text-slate-500">The store is about to prepare this order. Pick it up once it is ready.</p>
+            )}
+          </>
+        )}
+
+        {/* Timeline */}
+        <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+          <h2 className="flex items-center gap-2 bg-brand-50 px-3 py-3 font-bold text-brand-900">
+            <Clock className="h-6 w-6" /> Order Status History
+          </h2>
+          <ol className="px-3 py-1">
+            {TIMELINE.map((t, i) => {
+              const at = historyAt(order, t.status);
+              const done = Boolean(at) || (!stopped && flowIdx >= FLOW.indexOf(t.status));
+              const current = !done && !stopped && TIMELINE.slice(0, i).every((p) => historyAt(order, p.status) || flowIdx >= FLOW.indexOf(p.status));
+              const last = i === TIMELINE.length - 1;
+              return (
+                <li key={t.status} className="relative flex items-center gap-3 py-2.5">
+                  {!last && <span className={`absolute left-[11px] top-1/2 h-full w-0.5 ${done ? 'bg-blue-500' : 'bg-slate-300'}`} />}
+                  <span
+                    className={`relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
+                      done ? 'bg-blue-500 text-white' : current ? 'border-[3px] border-accent-500 bg-white' : 'border-[3px] border-slate-400 bg-white'
+                    }`}
+                  >
+                    {done && <Check className="h-4 w-4" strokeWidth={3} />}
+                  </span>
+                  <div className="min-w-0 flex-1 border-b border-slate-100 pb-1">
+                    <p className="font-semibold text-slate-900">{t.label}</p>
+                    <p className="text-xs text-slate-500">{at ? formatStamp(at) : done ? 'Done' : 'Pending'}</p>
+                  </div>
+                  {done ? (
+                    <span className="flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
+                      <Check className="h-3.5 w-3.5" /> Completed
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1 rounded-full bg-accent-400/15 px-2.5 py-1 text-xs font-semibold text-accent-600">
+                      <Hourglass className="h-3.5 w-3.5" /> Pending
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      </Sheet>
+
+      <ConfirmDialog
+        open={confirmDeliver}
+        onClose={() => setConfirmDeliver(false)}
+        title="Mark as delivered?"
+        message={`Confirm you have collected ${formatCurrency(order.total)} in cash from ${order.customerName} and handed over the order.`}
+        confirmLabel="Yes, delivered"
+        danger={false}
+        onConfirm={() => updateOrderStatus(order.id, 'Delivered', undefined, delivery.name)}
+      />
+    </>
+  );
+}

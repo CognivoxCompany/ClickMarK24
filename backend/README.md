@@ -1,0 +1,312 @@
+# ClickMark24 Backend
+
+REST API for the ClickMark24 admin panel, delivery pages and customer app.
+Node.js + Express 5 · MongoDB (Mongoose) · Firebase Admin SDK (verifies sign-in tokens) · Cloudinary or local disk for images · zod validation.
+
+The admin and delivery web pages (`frontend/`) still run on mock data. This API uses the **same data shapes and IDs** as `frontend/src/data/mockData.js` (`id`, `categoryId`, `deliveryPersonId`, order numbers like `CM24048`, `history[]`...), so switching `frontend/src/context/DataContext.jsx` to the API later is mostly a matter of replacing each action with a `fetch`.
+
+---
+
+## Quick start (no accounts needed)
+
+```powershell
+cd backend
+npm install
+copy .env.example .env
+npm run dev
+```
+
+With the defaults in `.env.example` (`MONGODB_URI=memory`), `npm run dev` starts a throw-away in-memory MongoDB and loads the demo data. Everything is lost on restart. The first run downloads a MongoDB binary (about 100 MB).
+
+To call the API without Firebase, set `AUTH_DEV_BYPASS=true` in `.env` and send an `x-dev-role` header:
+
+```powershell
+curl.exe -H "x-dev-role: admin" http://localhost:5000/api/admin/dashboard
+curl.exe -H "x-dev-role: delivery" -H "x-dev-user-id: d-1" http://localhost:5000/api/delivery/orders
+```
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the API and restarts it when a file changes (`node --watch`) |
+| `npm start` | Starts the API (production) |
+| `npm run seed` | **Deletes** the data in `MONGODB_URI` and loads the demo data (asks first; `npm run seed -- --yes` skips the question) |
+| `npm test` | Runs the API tests against an in-memory MongoDB |
+
+## What you need to provide
+
+| What | Where to get it | `.env` keys |
+|---|---|---|
+| **MongoDB Atlas connection string** | Atlas → your cluster → Connect → Drivers. Create a database user, and allow your server's IP in Network Access. | `MONGODB_URI` |
+| **Firebase service-account key** (JSON) | Firebase console → Project settings → **Service accounts** → *Generate new private key*. This is a **different file** from `customer_app/android/app/google-services.json`, which is only the Android app's config and can't verify tokens. Keep the JSON out of git (for example in `backend/secrets/`, which is gitignored). | `FIREBASE_SERVICE_ACCOUNT_PATH`, **or** `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` |
+| **Cloudinary keys** (only if `UPLOAD_DRIVER=cloudinary`) | Cloudinary console → Settings → API Keys | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` |
+
+In Firebase → Authentication → Sign-in method, enable **Phone** (customers) and **Email/Password** (admin and delivery staff).
+
+## Environment variables
+
+See [.env.example](.env.example) for all of them, with comments.
+
+| Key | Default | Notes |
+|---|---|---|
+| `PORT` | `5000` | |
+| `NODE_ENV` | `development` | `production` disables the dev bypass and `MONGODB_URI=memory` |
+| `MONGODB_URI` | none (required) | Atlas URI, or `memory` for local testing |
+| `CORS_ORIGIN` | `http://localhost:5173` | Comma-separated list of allowed web origins |
+| `FIREBASE_*` | none | See above |
+| `UPLOAD_DRIVER` | `local` | `local` saves files in `backend/uploads/`, served at `/uploads/...`; `cloudinary` uploads to Cloudinary |
+| `UPLOAD_MAX_MB` | `5` | |
+| `PUBLIC_BASE_URL` | request host | Base URL used in links to local uploads |
+| `CLOUDINARY_*` | none | `CLOUDINARY_FOLDER` defaults to `clickmark24` |
+| `SEED_ADMIN_EMAIL` | `admin@clickmark24.test` | Email of the admin account the seed creates |
+| `TZ_OFFSET_MINUTES` | `330` (India) | Sets where "today" starts for the dashboard and date filters |
+| `AUTH_DEV_BYPASS` | `false` | Dev only, see below |
+
+## Authentication and roles
+
+Every user (customer, delivery person, admin) is one `User` document with a `role`: `admin`, `delivery` or `customer`.
+
+1. The app signs in with the Firebase client SDK and sends `Authorization: Bearer <Firebase ID token>`.
+2. The API verifies the token with the Firebase Admin SDK and finds the `User`:
+   - by the Firebase UID it saved before; otherwise
+   - **admin / delivery**: by email. The account must already exist (seed, or *Delivery Staff → Add*). The UID is saved on first sign-in.
+   - **customer**: by phone number. A new customer is created on their first OTP sign-in.
+3. Route groups check the role with `requireAuth` + `requireRole(...)` from `src/middleware/auth.js`: `/api/admin/*` admin only, `/api/delivery/*` delivery only, `/api/customer/*` see the Customer API section. A wrong role gets `403`. Blocked customers and inactive staff get `403`.
+
+**First admin login:** run `npm run seed` with `SEED_ADMIN_EMAIL` set to your admin email (or add an `admin` user in MongoDB). Then create that email/password user in Firebase → Authentication → Users and sign in.
+
+**Delivery logins:** *Delivery Staff → Create login* (`POST /api/admin/delivery-staff/:id/create-login`) creates the Firebase user and returns a password-setup link to send to the delivery person.
+
+**Admin password change** happens in the browser with the Firebase client SDK (`updatePassword`). The API never handles passwords.
+
+### Dev auth bypass
+
+Set `AUTH_DEV_BYPASS=true` (ignored when `NODE_ENV=production`) and send `x-dev-role: admin|delivery|customer`. Add `x-dev-user-id: d-1` to act as a specific user; without it the first active user with that role is used. Keep it off on any server that others can reach.
+
+## Order status flow
+
+```
+Placed → Accepted → Preparing → Picked Up → Out for Delivery → Delivered
+   └→ Rejected (admin)      └→ Cancelled (admin, from Accepted or Preparing)
+```
+
+| Who | Allowed moves |
+|---|---|
+| Admin | Placed → Accepted / Rejected · Accepted → Preparing / Cancelled · Preparing → Picked Up / Cancelled · Picked Up → Out for Delivery · Out for Delivery → Delivered |
+| Delivery person (own orders only) | Preparing → Picked Up → Out for Delivery → Delivered |
+
+Any other move returns `409`. *Picked Up* and later steps need an assigned delivery person. Rejected and cancelled orders lose their delivery person, and closed orders can't be reassigned. Every change adds `{ status, at, by, byUserId, note? }` to `history`. The update only applies if the status hasn't changed in the meantime, so two people clicking at once can't both succeed.
+
+Customers can cancel their own order only while it is still *Placed* (`Placed → Cancelled`, by `Customer`; see the Customer API section). This still needs client confirmation (open question 2 in `docs/screen-list.md`).
+
+Orders placed from the customer app go through `buildOrder()` in `src/services/orders.js`. It prices items from the database, refuses disabled or out-of-stock items (`409`), and checks that the store is open (`409`) and the minimum order value (`400`). Delivery is free at or above `freeDeliveryAbove`. Admin phone orders skip the open/minimum checks.
+
+## Responses and errors
+
+- Objects use `id`, never `_id`. Lists that page return `{ items, total, page, limit, ... }` with `page` (default 1) and `limit` (default 50, max 1000) query params.
+- Errors: `{ "error": { "message": "...", "details": [ { "field": "body.price", "message": "..." } ] } }` with `400` invalid input · `401` not signed in · `403` wrong role or blocked · `404` not found · `409` conflict (illegal status change, out of stock, store closed...) · `503` Firebase or Cloudinary not configured.
+
+---
+
+## Endpoints
+
+Base URL: `http://localhost:5000`. 🔓 = public, 🛡 = admin, 🛵 = delivery.
+
+### Health
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/api/health` | 🔓 | `{ ok, db, devAuthBypass }` |
+
+### Admin: dashboard (A2)
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/api/admin/dashboard?days=7` | 🛡 | `orders { total, byStatus, new, active }`, `today { orders, byStatus, revenue }`, `customers { total, newToday }`, `enquiries { total, New, Contacted, Closed }`, `sales[]` (delivered value per day for the last `days` days), `recentOrders[]` (5, with `deliveryPersonName`) |
+
+### Admin: orders (A3, A4)
+
+| Method | Path | Auth | Body / query |
+|---|---|---|---|
+| GET | `/api/admin/orders` | 🛡 | Query: `status` (one or comma list), `date` = `all·today·yesterday·7d·30d`, `from`, `to` (ISO), `q` (order ID, name or phone), `customerId`, `deliveryPersonId` (`none` = unassigned), `sort` = `newest·oldest·amount_desc·amount_asc`, `page`, `limit`. Returns `{ items, total, page, limit, counts }`, where `counts` is per status for the status tabs |
+| GET | `/api/admin/orders/:id` | 🛡 | `{ order, customer, deliveryPerson }` |
+| POST | `/api/admin/orders` | 🛡 | Phone or walk-in order: `{ customerId?, customerName, phone, address: { label?, house, area or line, city?, state?, pincode? }, notes?, items: [{ productId, qty }] }`. Prices come from the database |
+| POST | `/api/admin/orders/:id/accept` | 🛡 | `{ note? }` |
+| POST | `/api/admin/orders/:id/reject` | 🛡 | `{ note? }` (reason) |
+| PATCH | `/api/admin/orders/:id/status` | 🛡 | `{ status, note? }` (must follow the flow) |
+| PATCH | `/api/admin/orders/:id/assign` | 🛡 | `{ deliveryPersonId }` (assign or change), or `null` to unassign before pickup |
+| DELETE | `/api/admin/orders/:id` | 🛡 | |
+| DELETE | `/api/admin/orders` | 🛡 | Bulk: `{ ids: [...] }` |
+
+### Admin: categories (A5)
+
+| Method | Path | Auth | Body / query |
+|---|---|---|---|
+| GET | `/api/admin/categories?q=&active=` | 🛡 | Sorted by `sortOrder`. Each item has `productCount` |
+| GET | `/api/admin/categories/:id` | 🛡 | |
+| POST | `/api/admin/categories` | 🛡 | `{ name, emoji?, image?, description?, active?, sortOrder? }` (`sortOrder` defaults to last) |
+| PUT | `/api/admin/categories/:id` | 🛡 | Any of the fields above |
+| PATCH | `/api/admin/categories/:id/status` | 🛡 | `{ active }` (enable or disable) |
+| POST | `/api/admin/categories/reorder` | 🛡 | `{ ids: [...] }` in the new order; sets `sortOrder` to 1, 2, 3... |
+| DELETE | `/api/admin/categories/:id` | 🛡 | Its products stay, with `categoryId: null` |
+
+### Admin: products (A6, A7)
+
+| Method | Path | Auth | Body / query |
+|---|---|---|---|
+| GET | `/api/admin/products` | 🛡 | Query: `q`, `categoryId` (`none` = no category), `available`, `active`, `sort` = `newest·oldest·price_asc·price_desc·name`, `page`, `limit`. Returns `{ items, total, page, limit, stats: { total, active, outOfStock } }` |
+| GET | `/api/admin/products/:id` | 🛡 | |
+| POST | `/api/admin/products` | 🛡 | `{ name, categoryId, price, description?, image?, available?, active? }` |
+| PUT | `/api/admin/products/:id` | 🛡 | Any of the fields above |
+| PATCH | `/api/admin/products/:id/availability` | 🛡 | `{ available }` (In Stock or Out of Stock) |
+| PATCH | `/api/admin/products/:id/status` | 🛡 | `{ active }` (enable or disable) |
+| POST | `/api/admin/products/:id/duplicate` | 🛡 | Copies the product as "Name (copy)" |
+| POST | `/api/admin/products/:id/image` | 🛡 | `multipart/form-data` with field `image` (JPG, PNG or WebP, ≤ 5 MB). Sets `image` |
+| DELETE | `/api/admin/products/:id` | 🛡 | |
+
+### Admin: uploads
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| POST | `/api/admin/uploads?folder=categories` | 🛡 | `multipart/form-data` with field `image`. Returns `{ url }`. Use it for category images, or for a new product before it is saved |
+
+### Admin: customers (A8, A9)
+
+| Method | Path | Auth | Body / query |
+|---|---|---|---|
+| GET | `/api/admin/customers` | 🛡 | Query: `q` (name or mobile), `active`, `joined` = `all·today·7d·30d`, `page`, `limit`. Each item has `orderCount`, `totalSpent`, `lastOrderAt`, plus `stats: { total, active, newLast30Days }` |
+| GET | `/api/admin/customers/:id` | 🛡 | `{ customer, orders, stats: { orderCount, totalSpent, avgOrderValue } }` |
+| PUT | `/api/admin/customers/:id` | 🛡 | `{ name?, email?, addresses? }`. Each address has `label, name, phone, house, area` or `line`, `city, state, pincode, isDefault`. Exactly one becomes the default: the marked one, else the first |
+| PATCH | `/api/admin/customers/:id/block` | 🛡 | `{ blocked: true \| false }` |
+
+### Admin: delivery staff (A10)
+
+| Method | Path | Auth | Body / query |
+|---|---|---|---|
+| GET | `/api/admin/delivery-staff?q=&active=&area=` | 🛡 | Each item has `assignedOrders` (open) and `completedDeliveries` |
+| GET | `/api/admin/delivery-staff/:id` | 🛡 | Adds `recentOrders` |
+| POST | `/api/admin/delivery-staff` | 🛡 | `{ name, phone, email, area?, active? }` |
+| PUT | `/api/admin/delivery-staff/:id` | 🛡 | Any of the fields above. Deactivating also disables their Firebase login |
+| POST | `/api/admin/delivery-staff/:id/create-login` | 🛡 | Creates the Firebase email user and returns `{ staff, passwordSetupLink }`. Needs Firebase |
+| DELETE | `/api/admin/delivery-staff/:id` | 🛡 | `409` while they have open orders |
+
+### Admin: franchise enquiries (A11)
+
+| Method | Path | Auth | Body / query |
+|---|---|---|---|
+| GET | `/api/admin/enquiries` | 🛡 | Query: `status` = `New·Contacted·Closed`, `city`, `q` (name, mobile or city), `date`, `page`, `limit`. Returns `{ items, total, page, limit, counts }` |
+| GET | `/api/admin/enquiries/:id` | 🛡 | |
+| PATCH | `/api/admin/enquiries/:id` | 🛡 | `{ status?, notes? }` |
+| DELETE | `/api/admin/enquiries/:id` | 🛡 | |
+
+### Admin: settings and profile (A12)
+
+| Method | Path | Auth | Body |
+|---|---|---|---|
+| GET | `/api/admin/settings` | 🛡 | `{ storeName, logo, phone, email, address, minOrderValue, deliveryCharge, freeDeliveryAbove, openingTime, closingTime, isOpen }` |
+| PUT | `/api/admin/settings` | 🛡 | Any of those fields (`HH:mm` times, 10-digit phone) |
+| POST | `/api/admin/settings/logo` | 🛡 | `multipart/form-data` with field `image`. Sets `logo` |
+| GET | `/api/admin/profile` | 🛡 | The signed-in admin |
+| PUT | `/api/admin/profile` | 🛡 | `{ name?, phone? }` (email and password are changed in Firebase) |
+
+### Delivery person (D1–D4)
+
+| Method | Path | Auth | Body / query |
+|---|---|---|---|
+| GET | `/api/delivery/me` | 🛵 | The signed-in delivery person (includes `online`) |
+| PATCH | `/api/delivery/me/online` | 🛵 | `{ online: true \| false }`, the dashboard's Online / Offline switch. Returns the updated person |
+| GET | `/api/delivery/summary` | 🛵 | Dashboard and history numbers: `{ date, online, active: { total, assigned, pickedUp, outForDelivery }, today: { delivered, codCollected }, totalDelivered }`. `assigned` = not picked up yet. "Today" counts by delivery time (store timezone) |
+| GET | `/api/delivery/orders?scope=active` | 🛵 | Open orders assigned to me, oldest first. Optional `status=Picked Up\|Out for Delivery` for the tabs, `q` to search |
+| GET | `/api/delivery/orders?scope=history&days=30` | 🛵 | My delivered orders, newest delivery first, each with `deliveredAt`. `date=YYYY-MM-DD` (store-local day) instead of `days`; `q` matches order ID, customer name or phone. Filters on the delivery time, not the order time |
+| GET | `/api/delivery/orders/:id` | 🛵 | `{ order, items, customer, pickup: { storeName, phone, address }, codAmount, deliveredAt }`. `items` adds each product's `image` and `category { id, name, emoji }`. `404` if not mine |
+| PATCH | `/api/delivery/orders/:id/status` | 🛵 | `{ status: "Picked Up" \| "Out for Delivery" \| "Delivered", note? }`. Only Preparing → Picked Up → Out for Delivery → Delivered; anything else `409` |
+
+### Customer app
+
+Mounted at `/api/customer`. See **Customer API** at the end of this file.
+
+---
+
+## Data model (MongoDB collections)
+
+| Collection | `_id` (shown as `id`) | Main fields |
+|---|---|---|
+| `users` | `u-…` customer, `d-…` delivery, `adm-…` admin | `role`, `firebaseUid`, `name`, `phone`, `email`, `active`, `addresses[{ id, label, name, phone, house, area, line, city, state, pincode, isDefault }]` (customer), `area`, `loginCreated`, `online` (delivery), `title` (admin), `joinedAt` |
+| `categories` | `cat-…` | `name`, `emoji`, `image`, `description`, `active`, `sortOrder` |
+| `products` | `p-…` | `name`, `categoryId`, `price`, `description`, `image`, `available`, `active`, `createdAt` |
+| `orders` | `CM24049`… | `customerId`, `customerName`, `phone`, `address` (same fields as a saved address; `line` is always set, built from `house, area` when missing), `notes`, `items[{ productId, name, price, qty }]`, `subtotal`, `deliveryCharge`, `total`, `paymentMethod: COD`, `status`, `deliveryPersonId`, `history[{ status, at, by, byUserId, note }]`, `createdAt` |
+| `enquiries` | `e-…` | `name`, `phone`, `city`, `state`, `message`, `status`, `notes`, `createdAt` |
+| `settings` | `store` (single document) | See *settings* above |
+| `counters` | `order` | Next order number |
+
+Order items keep the product name and price from when the order was placed, so later price changes don't alter old orders. The admin panel shows the one-line `line` of an address.
+
+## Project layout
+
+```
+backend/
+  src/
+    server.js            start-up (connects DB, loads demo data for MONGODB_URI=memory)
+    app.js               Express app, route mounting
+    config/env.js        all .env settings
+    db.js                MongoDB connection
+    lib/                 errors, Firebase, uploads, order flow, timezone helpers
+    middleware/          auth + role guard, zod validation, central error handler
+    models/              Mongoose models
+    routes/admin/*.js    admin API
+    routes/delivery.js   delivery API
+    routes/customer.js   customer API (/api/customer)
+    services/orders.js   status changes, assignment, order pricing
+    seed/                demo data (copy of frontend mockData.js) + seed script
+  tests/                 node:test + supertest + mongodb-memory-server
+  uploads/               local image uploads (gitignored)
+```
+
+---
+
+## Customer API
+
+_Written by the customer-backend session. Mounted at `/api/customer` (`src/routes/customer.js`)._
+
+Used by the Flutter customer app (`customer_app/`). Code: `src/routes/customer.js` and `src/routes/customer/*`. Tests: `tests/customer.test.js`.
+
+**Sign-in.** The app signs in with Firebase phone OTP and sends `Authorization: Bearer <Firebase ID token>`. On the first sign-in the server creates the customer from the token's phone number. Blocked customers get `403`. For local testing with `AUTH_DEV_BYPASS=true`, send `x-dev-role: customer` and `x-dev-user-id: u-1` instead.
+
+### Public (no sign-in)
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/store` | Store name, phone, open/closed, timings, `minOrderValue`, `deliveryCharge`, `freeDeliveryAbove`, `paymentMethods: ["COD"]` |
+| GET | `/categories` | Active categories by sort order, each with `productCount` |
+| GET | `/products?categoryId=&q=&inStock=true&sort=popular\|price_asc\|price_desc\|name` | Enabled products in active categories. Out-of-stock items are included (`available: false`) unless `inStock=true` |
+| GET | `/products/:id` | One product plus `related` (up to 6 from the same category). Disabled → `404` |
+
+### Signed in as a customer
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/me` | `{ id, name, phone, email, joinedAt, profileComplete, addresses }` |
+| PUT | `/me` | `{ name, email? }`. The phone comes from the OTP login and can't be changed |
+| GET | `/addresses` | Saved addresses; exactly one has `isDefault: true` |
+| POST | `/addresses` | `{ label, name, phone, house, area, city, state, pincode, isDefault? }` → `201` with the address. The first one becomes the default |
+| PUT | `/addresses/:addressId` | Replace an address |
+| PATCH | `/addresses/:addressId/default` | Make it the default; returns the list |
+| DELETE | `/addresses/:addressId` | Returns the list; if the default is deleted the first remaining address becomes default |
+| POST | `/orders` | Place a Cash on Delivery order, see below → `201` |
+| GET | `/orders?scope=all\|active\|completed\|cancelled&q=&page=&limit=` | `{ orders, total, page, limit }`, newest first. `q` matches the order ID or an item name |
+| GET | `/orders/:id` | Details and tracking: `history[]` and `deliveryPerson: { id, name, phone }` once assigned. Someone else's order → `404` |
+| POST | `/orders/:id/cancel` | `{ reason? }`. Only while the order is `Placed`; afterwards `409` ("call the store") |
+| POST | `/enquiries` | Franchise enquiry `{ name, phone, email?, city, state?, address?, investment?, message? }` → `201 { id, referenceId, status }` |
+| GET | `/enquiries` | The customer's own enquiries and their status |
+
+**Placing an order.** Body: `{ items: [{ productId, qty }], addressId, notes? }`, or `address: {...}` instead of `addressId` for an unsaved address. The server:
+- takes prices from the database (prices sent by the app are ignored);
+- refuses disabled or out-of-stock items with `409` and a list of the items;
+- refuses with `409` while the store is closed, and with `400` below `minOrderValue`;
+- adds `deliveryCharge`, which is free when the item total reaches `freeDeliveryAbove`.
+
+Receiver name and phone come from the address, else from the profile. Every order JSON includes `canCancel`.
+
+**Not stored yet.** The Enquiry model has no email, address or investment fields, so these are added to the enquiry's `message` text. Favourites, MRP and product tags stay in the app for now.
+

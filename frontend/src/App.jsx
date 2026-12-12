@@ -1,0 +1,87 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { DataProvider } from './context/DataContext';
+
+// Admin
+import AdminLayout from './components/admin/AdminLayout';
+import AdminLogin from './pages/admin/Login';
+import Dashboard from './pages/admin/Dashboard';
+import Orders from './pages/admin/Orders';
+import OrderDetails from './pages/admin/OrderDetails';
+import Categories from './pages/admin/Categories';
+import Products from './pages/admin/Products';
+import ProductForm from './pages/admin/ProductForm';
+import Customers from './pages/admin/Customers';
+import CustomerDetails from './pages/admin/CustomerDetails';
+import DeliveryStaff from './pages/admin/DeliveryStaff';
+import Enquiries from './pages/admin/Enquiries';
+import Settings from './pages/admin/Settings';
+
+// Delivery boy
+import DeliveryLayout from './components/delivery/DeliveryLayout';
+import DeliveryLogin from './pages/delivery/Login';
+import AssignedOrders from './pages/delivery/AssignedOrders';
+import DeliveryOrderDetails from './pages/delivery/OrderDetails';
+import DeliveryHistory from './pages/delivery/History';
+import DeliveryProfile from './pages/delivery/Profile';
+
+
+function RequireRole({ role, loginPath, children }) {
+  const auth = useAuth();
+  if (!auth[role]) return <Navigate to={loginPath} replace />;
+  return children;
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <DataProvider>
+          <BrowserRouter>
+            <Routes>
+              {/* Admin (/admin) */}
+              <Route path="/admin/login" element={<AdminLogin />} />
+              <Route
+                path="/admin"
+                element={
+                  <RequireRole role="admin" loginPath="/admin/login">
+                    <AdminLayout />
+                  </RequireRole>
+                }
+              >
+                <Route index element={<Dashboard />} />
+                <Route path="orders" element={<Orders />} />
+                <Route path="orders/:id" element={<OrderDetails />} />
+                <Route path="categories" element={<Categories />} />
+                <Route path="products" element={<Products />} />
+                <Route path="products/new" element={<ProductForm />} />
+                <Route path="products/:id/edit" element={<ProductForm />} />
+                <Route path="customers" element={<Customers />} />
+                <Route path="customers/:id" element={<CustomerDetails />} />
+                <Route path="delivery-staff" element={<DeliveryStaff />} />
+                <Route path="enquiries" element={<Enquiries />} />
+                <Route path="settings" element={<Settings />} />
+              </Route>
+
+              {/* Delivery boy (/delivery) */}
+              <Route path="/delivery/login" element={<DeliveryLogin />} />
+              <Route
+                path="/delivery"
+                element={
+                  <RequireRole role="delivery" loginPath="/delivery/login">
+                    <DeliveryLayout />
+                  </RequireRole>
+                }
+              >
+                <Route index element={<AssignedOrders />} />
+                <Route path="orders/:id" element={<DeliveryOrderDetails />} />
+                <Route path="history" element={<DeliveryHistory />} />
+                <Route path="profile" element={<DeliveryProfile />} />
+              </Route>
+
+              <Route path="*" element={<Navigate to="/admin" replace />} />
+            </Routes>
+          </BrowserRouter>
+      </DataProvider>
+    </AuthProvider>
+  );
+}

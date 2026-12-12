@@ -1,0 +1,34 @@
+import mongoose from 'mongoose';
+
+// A single document (_id "store") holding the store settings.
+const settingsSchema = new mongoose.Schema(
+  {
+    _id: { type: String, default: 'store' },
+    storeName: { type: String, default: 'ClickMark24' },
+    logo: { type: String, default: '' },
+    phone: { type: String, default: '' },
+    email: { type: String, default: '' },
+    address: { type: String, default: '' },
+    minOrderValue: { type: Number, default: 0, min: 0 },
+    deliveryCharge: { type: Number, default: 0, min: 0 },
+    freeDeliveryAbove: { type: Number, default: 0, min: 0 }, // 0 = never free
+    openingTime: { type: String, default: '08:00' }, // HH:mm
+    closingTime: { type: String, default: '22:00' },
+    isOpen: { type: Boolean, default: true }, // manual "Store is Open" switch
+  },
+  {
+    timestamps: true,
+    toJSON: {
+      versionKey: false,
+      transform: (_d, ret) => {
+        delete ret._id;
+        return ret;
+      },
+    },
+  },
+);
+
+export const Settings = mongoose.model('Settings', settingsSchema);
+
+export const getSettings = async () =>
+  (await Settings.findById('store')) || (await Settings.create({ _id: 'store' }));

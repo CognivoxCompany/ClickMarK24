@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+/* Chai theme (from Admin_Ui designs): browns + warm orange. */
+@theme {
+  --color-brand-50: #fbf3ec;
+  --color-brand-100: #f6e4d3;
+  --color-brand-200: #ecc9a8;
+  --color-brand-500: #8a3d12;
+  --color-brand-600: #5c2809;
+  --color-brand-700: #4a2006;
+  --color-brand-900: #3c1908;
+  --color-accent-400: #f9a53a;
+  --color-accent-500: #e07b2c;
+  --color-accent-600: #c25a10;
+  --color-cream: #f9f1ec;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  @apply bg-cream text-slate-800 antialiased;
+}

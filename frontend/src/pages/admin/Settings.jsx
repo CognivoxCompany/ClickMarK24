@@ -1,0 +1,511 @@
+import { useState } from 'react';
+import { Bike, Clock, CloudUpload, Coffee, Eye, EyeOff, Info, LayoutGrid, Lock, Mail, MapPin, Menu, Phone, RotateCcw, Save, Search, ShoppingCart, Store, User, X } from 'lucide-react';
+import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
+import { Toggle } from '../../components/ui';
+
+// Design: Admin_Ui/ClickMark24 Store Settings Dashboard.png
+
+const card = 'min-w-0 rounded-2xl bg-white/90 p-6 shadow-sm ring-1 ring-black/5';
+const inputCls = 'w-full rounded-xl bg-white px-4 py-2.5 text-[17px] text-slate-900 ring-1 ring-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-accent-500 disabled:bg-slate-50';
+
+const TABS = [
+  { key: 'store', label: 'Store Settings', icon: Store },
+  { key: 'profile', label: 'Admin Profile', icon: User },
+  { key: 'password', label: 'Change Password', icon: Lock },
+];
+
+// "08:00" -> "08:00 AM"
+const time12 = (t = '00:00') => {
+  const [h, m] = t.split(':').map(Number);
+  return `${String(h % 12 || 12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+};
+const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+
+// Open now = switched on and the current time is inside opening hours.
+const isOpenNow = (s, now = new Date()) => {
+  if (!s.isOpen) return false;
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const o = toMin(s.openingTime || '00:00');
+  const c = toMin(s.closingTime || '23:59');
+  return o <= c ? mins >= o && mins < c : mins >= o || mins < c;
+};
+
+function Label({ children, required = true, error }) {
+  return (
+    <p className="mb-2 text-[17px] font-semibold text-slate-900">
+      {children} {required && <span className="text-rose-600">*</span>}
+      {error && <span className="ml-2 text-sm font-normal text-rose-600">{error}</span>}
+    </p>
+  );
+}
+
+function IconInput({ icon: Icon, children }) {
+  return (
+    <div className="flex items-center overflow-hidden rounded-xl bg-white ring-1 ring-slate-300 focus-within:ring-2 focus-within:ring-accent-500">
+      <span className="flex items-center self-stretch border-r border-slate-200 px-3.5 text-slate-700">
+        <Icon className="h-5 w-5" />
+      </span>
+      {children}
+    </div>
+  );
+}
+const bare = 'w-full bg-transparent px-3 py-2.5 text-[17px] text-slate-900 focus:outline-none';
+
+function TimeSelect({ value, onChange, label }) {
+  return (
+    <label className="relative block">
+      <Clock className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-700" />
+      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} className={`${inputCls} appearance-none pl-11 font-medium`}>
+        {TIMES.map((t) => (
+          <option key={t} value={t}>
+            {time12(t)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function StoreTab({ settings, categories, onSave }) {
+  const [form, setForm] = useState(settings);
+  const [errors, setErrors] = useState({});
+  const [saved, setSaved] = useState(false);
+  const set = (k) => (e) => {
+    setSaved(false);
+    setForm({ ...form, [k]: e.target.value });
+  };
+  const num = (k) => (e) => {
+    setSaved(false);
+    setForm({ ...form, [k]: e.target.value.replace(/\D/g, '') });
+  };
+
+  const onLogo = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png'].includes(file.type)) return setErrors({ ...errors, logo: 'Use JPG or PNG' });
+    if (file.size > 2 * 1024 * 1024) return setErrors({ ...errors, logo: 'Max 2 MB' });
+    const reader = new FileReader();
+    reader.onload = () => setForm((f) => ({ ...f, logo: reader.result }));
+    reader.readAsDataURL(file);
+    setErrors({ ...errors, logo: undefined });
+  };
+
+  const save = () => {
+    const errs = {};
+    if (!form.storeName.trim()) errs.storeName = 'Required';
+    if (!form.logo) errs.logo = 'Add a logo';
+    if (!/^\d{10}$/.test(form.phone)) errs.phone = '10 digits';
+    if (!/^\S+@\S+\.\S+$/.test(form.email || '')) errs.email = 'Enter a valid email';
+    if (!form.address?.trim()) errs.address = 'Required';
+    if (form.minOrderValue === '') errs.minOrderValue = 'Required';
+    if (form.deliveryCharge === '') errs.deliveryCharge = 'Required';
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    onSave({
+      ...form,
+      storeName: form.storeName.trim(),
+      address: form.address.trim(),
+      minOrderValue: Number(form.minOrderValue),
+      deliveryCharge: Number(form.deliveryCharge),
+      freeDeliveryAbove: Number(form.freeDeliveryAbove) || 0,
+    });
+    setSaved(true);
+  };
+
+  const openNow = isOpenNow(form);
+  const shown = [...categories].filter((c) => c.active).sort((a, b) => a.sortOrder - b.sortOrder).slice(0, 4);
+
+  return (
+    <>
+      <div className="grid gap-5 2xl:grid-cols-[1fr_450px]">
+        <section className={card}>
+          <div className="mb-5 flex items-start gap-3 border-b border-slate-200 pb-4">
+            <Store className="mt-1 h-9 w-9 text-[#7a2e14]" strokeWidth={1.6} />
+            <div>
+              <h2 className="text-2xl font-bold text-slate-900">Store Settings</h2>
+              <p className="text-slate-700">Update your store details, contact information and business configuration.</p>
+            </div>
+          </div>
+
+          <div className="grid gap-x-6 gap-y-5 md:grid-cols-2">
+            <div>
+              <Label error={errors.storeName}>Store Name</Label>
+              <input value={form.storeName} onChange={set('storeName')} className={inputCls} />
+            </div>
+            <div className="md:row-span-2">
+              <Label error={errors.logo}>Store Logo</Label>
+              <div className="flex gap-3">
+                <div className="relative h-32 w-32 shrink-0">
+                  {form.logo ? (
+                    <>
+                      <img src={form.logo} alt="Store logo" className="h-full w-full rounded-2xl bg-white object-contain p-1 ring-1 ring-slate-200" />
+                      <button
+                        type="button"
+                        onClick={() => setForm({ ...form, logo: '' })}
+                        className="absolute -right-2 -top-2 rounded-full bg-white p-1 text-slate-900 shadow ring-1 ring-slate-200"
+                        aria-label="Remove logo"
+                      >
+                        <X className="h-4 w-4" strokeWidth={2.5} />
+                      </button>
+                    </>
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center rounded-2xl bg-slate-50 ring-1 ring-slate-200">
+                      <Coffee className="h-10 w-10 text-slate-400" />
+                    </div>
+                  )}
+                </div>
+                <label className="flex h-32 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 text-center hover:border-accent-500">
+                  <CloudUpload className="h-7 w-7 text-slate-600" strokeWidth={1.5} />
+                  <span className="font-medium text-slate-800">Upload Logo</span>
+                  <span className="text-xs text-slate-600">JPG, PNG (Max 2 MB)</span>
+                  <input type="file" accept="image/png,image/jpeg" className="hidden" onChange={onLogo} />
+                </label>
+              </div>
+            </div>
+            <div className="hidden md:block" />
+
+            <div>
+              <Label error={errors.phone}>Phone Number</Label>
+              <IconInput icon={Phone}>
+                <span className="pl-3 text-[17px] text-slate-700">+91</span>
+                <input inputMode="numeric" maxLength={10} value={form.phone} onChange={num('phone')} className={bare} />
+              </IconInput>
+            </div>
+            <div>
+              <Label error={errors.email}>Email Address</Label>
+              <IconInput icon={Mail}>
+                <input type="email" value={form.email || ''} onChange={set('email')} className={bare} />
+              </IconInput>
+            </div>
+
+            <div className="md:col-span-2">
+              <Label error={errors.address}>Store Address</Label>
+              <div className="flex overflow-hidden rounded-xl bg-white ring-1 ring-slate-300 focus-within:ring-2 focus-within:ring-accent-500">
+                <MapPin className="ml-3.5 mt-3 h-5 w-5 shrink-0 text-slate-700" />
+                <textarea rows={2} value={form.address || ''} onChange={set('address')} className={`${bare} resize-y`} />
+              </div>
+            </div>
+
+            <div>
+              <Label error={errors.minOrderValue}>Minimum Order Value (₹)</Label>
+              <IconInput icon={ShoppingCart}>
+                <span className="pl-3 text-[17px]">₹</span>
+                <input inputMode="numeric" value={form.minOrderValue ?? ''} onChange={num('minOrderValue')} className={bare} />
+              </IconInput>
+            </div>
+            <div>
+              <Label error={errors.deliveryCharge}>Delivery Charge (₹)</Label>
+              <IconInput icon={Bike}>
+                <span className="pl-3 text-[17px]">₹</span>
+                <input inputMode="numeric" value={form.deliveryCharge ?? ''} onChange={num('deliveryCharge')} className={bare} />
+              </IconInput>
+              <p className="mt-1.5 flex flex-wrap items-center gap-2 whitespace-nowrap text-sm text-slate-600">
+                Free delivery above ₹
+                <input
+                  inputMode="numeric"
+                  value={form.freeDeliveryAbove ?? ''}
+                  onChange={num('freeDeliveryAbove')}
+                  placeholder="0"
+                  className="w-20 rounded-md px-2 py-0.5 ring-1 ring-slate-300 focus:outline-none focus:ring-2 focus:ring-accent-500"
+                  aria-label="Free delivery above"
+                />
+                <span className="text-slate-400">(0 = never)</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5">
+            <p className="mb-2 flex items-center gap-2 text-[17px] font-semibold text-slate-900">
+              <Clock className="h-5 w-5" /> Store Operating Hours <span className="text-rose-600">*</span>
+            </p>
+            <div className="grid items-end gap-4 md:grid-cols-[1fr_1fr_1.3fr]">
+              <div>
+                <p className="mb-1 text-slate-700">Opening Time</p>
+                <TimeSelect value={form.openingTime || '08:00'} onChange={(v) => setForm({ ...form, openingTime: v })} label="Opening time" />
+              </div>
+              <div>
+                <p className="mb-1 text-slate-700">Closing Time</p>
+                <TimeSelect value={form.closingTime || '22:00'} onChange={(v) => setForm({ ...form, closingTime: v })} label="Closing time" />
+              </div>
+              <div className={`rounded-xl px-4 py-2.5 ${form.isOpen ? 'bg-green-50' : 'bg-rose-50'}`}>
+                <div className="flex items-center gap-3">
+                  <Toggle checked={!!form.isOpen} onChange={(v) => setForm({ ...form, isOpen: v })} label="Store open" />
+                  <span className={`text-[17px] font-semibold ${form.isOpen ? 'text-green-800' : 'text-rose-700'}`}>{form.isOpen ? 'Store is Open' : 'Store is Closed'}</span>
+                </div>
+                <p className="mt-0.5 text-sm text-slate-600">{form.isOpen ? 'Customers can place orders in opening hours.' : 'Customers cannot place orders now.'}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Preview of the customer app home */}
+        <div className="space-y-5">
+          <section className={card}>
+            <div className="mb-4 flex items-start gap-3 border-b border-slate-200 pb-3">
+              <Eye className="mt-1 h-8 w-8 text-[#7a2e14]" strokeWidth={1.6} />
+              <div>
+                <h2 className="text-2xl font-bold text-slate-900">Store Preview</h2>
+                <p className="text-slate-700">How your store looks to customers.</p>
+              </div>
+            </div>
+            <div className="overflow-hidden rounded-2xl bg-[#3c1908]">
+              <div className="flex items-center gap-3 px-4 py-3 text-white">
+                <Menu className="h-6 w-6" />
+                <span className="flex flex-1 items-center justify-center gap-2 text-xl font-bold">
+                  {form.logo && <img src={form.logo} alt="" className="h-7 max-w-16 rounded-md bg-white object-contain" />}
+                  <span className="truncate">{form.storeName || 'Store name'}</span>
+                </span>
+                <Search className="h-5 w-5" />
+                <ShoppingCart className="h-5 w-5" />
+              </div>
+              <img src="/app-preview-banner.jpg" alt="" className="w-full" />
+            </div>
+            <div className="mt-4 grid grid-cols-5 gap-2 text-center">
+              {shown.map((c) => (
+                <div key={c.id}>
+                  <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#fdf0e1] text-2xl">{c.emoji}</span>
+                  <p className="mt-1 truncate text-sm font-medium text-slate-800">{c.name}</p>
+                </div>
+              ))}
+              <div>
+                <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#fdf0e1] text-[#d9662a]">
+                  <LayoutGrid className="h-7 w-7" />
+                </span>
+                <p className="mt-1 text-sm font-medium text-slate-800">More</p>
+              </div>
+            </div>
+          </section>
+
+          <section className={card}>
+            <h2 className="mb-3 flex items-center gap-3 text-xl font-bold text-[#3a1605]">
+              <Info className="h-7 w-7" strokeWidth={1.8} /> Quick Info
+            </h2>
+            <dl className="divide-y divide-slate-100 text-[16px]">
+              <div className="flex items-center gap-3 py-2">
+                <ShoppingCart className="h-5 w-5" />
+                <dt className="flex-1">Minimum Order</dt>
+                <dd className="font-medium">₹{form.minOrderValue || 0}</dd>
+              </div>
+              <div className="flex items-center gap-3 py-2">
+                <Bike className="h-5 w-5" />
+                <dt className="flex-1">Delivery Charge</dt>
+                <dd className="font-medium">
+                  ₹{form.deliveryCharge || 0}
+                  {Number(form.freeDeliveryAbove) > 0 && <span className="text-sm text-slate-500"> (free above ₹{form.freeDeliveryAbove})</span>}
+                </dd>
+              </div>
+              <div className="flex items-center gap-3 py-2">
+                <Clock className="h-5 w-5" />
+                <dt className="flex-1">Store Hours</dt>
+                <dd className="font-medium">
+                  {time12(form.openingTime)} – {time12(form.closingTime)}
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-3 text-center">
+              <span className={`inline-flex items-center gap-2 rounded-lg px-4 py-1 font-semibold ${openNow ? 'bg-green-100 text-green-700' : 'bg-rose-100 text-rose-700'}`}>
+                <span className={`h-2.5 w-2.5 rounded-full ${openNow ? 'bg-green-600' : 'bg-rose-600'}`} /> {openNow ? 'Open now' : 'Closed now'}
+              </span>
+            </p>
+          </section>
+        </div>
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-black/10 pt-5">
+        <button
+          type="button"
+          onClick={() => {
+            setForm(settings);
+            setErrors({});
+            setSaved(false);
+          }}
+          className="flex items-center gap-2 rounded-xl bg-white px-10 py-3 text-lg font-semibold text-[#7a2e14] ring-1 ring-[#d9a58a] hover:bg-[#fdf6ef]"
+        >
+          <RotateCcw className="h-5 w-5" /> Reset
+        </button>
+        <div className="flex items-center gap-4">
+          {saved && <span className="font-medium text-green-700">Saved ✓</span>}
+          {Object.keys(errors).some((k) => errors[k]) && <span className="text-sm text-rose-600">Please fix the highlighted fields.</span>}
+          <button type="button" onClick={save} className="flex items-center gap-3 rounded-xl bg-brand-600 px-16 py-3 text-lg font-semibold text-white shadow-md hover:bg-brand-700">
+            <Save className="h-6 w-6" /> Save Changes
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function ProfileTab({ profile, onSave }) {
+  const [form, setForm] = useState(profile);
+  const [errors, setErrors] = useState({});
+  const [saved, setSaved] = useState(false);
+  const save = () => {
+    const errs = {};
+    if (!form.name.trim()) errs.name = 'Required';
+    if (form.phone && !/^\d{10}$/.test(form.phone)) errs.phone = '10 digits';
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    onSave({ ...form, name: form.name.trim() });
+    setSaved(true);
+  };
+  return (
+    <section className={`${card} max-w-3xl`}>
+      <div className="mb-5 flex items-start gap-3 border-b border-slate-200 pb-4">
+        <User className="mt-1 h-9 w-9 text-[#7a2e14]" strokeWidth={1.6} />
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">Admin Profile</h2>
+          <p className="text-slate-700">Your name and role are shown in the top bar.</p>
+        </div>
+      </div>
+      <div className="mb-6 flex items-center gap-4">
+        <span className="flex h-20 w-20 items-center justify-center rounded-full bg-brand-600 text-3xl font-bold text-white">{(form.name || 'A')[0].toUpperCase()}</span>
+        <div>
+          <p className="text-xl font-bold text-slate-900">{form.name || 'Admin'}</p>
+          <p className="text-slate-600">{form.role}</p>
+        </div>
+      </div>
+      <div className="grid gap-5 md:grid-cols-2">
+        <div>
+          <Label error={errors.name}>Full Name</Label>
+          <input
+            value={form.name}
+            onChange={(e) => {
+              setSaved(false);
+              setForm({ ...form, name: e.target.value });
+            }}
+            className={inputCls}
+          />
+        </div>
+        <div>
+          <Label required={false} error={errors.phone}>
+            Mobile Number
+          </Label>
+          <IconInput icon={Phone}>
+            <input
+              inputMode="numeric"
+              maxLength={10}
+              value={form.phone || ''}
+              onChange={(e) => {
+                setSaved(false);
+                setForm({ ...form, phone: e.target.value.replace(/\D/g, '') });
+              }}
+              className={bare}
+            />
+          </IconInput>
+        </div>
+        <div className="md:col-span-2">
+          <Label required={false}>Login Email</Label>
+          <IconInput icon={Mail}>
+            <input value={form.email} disabled className={`${bare} text-slate-500`} />
+          </IconInput>
+          <p className="mt-1 text-sm text-slate-500">The login email is changed in Firebase Authentication, not here.</p>
+        </div>
+      </div>
+      <div className="mt-6 flex items-center justify-end gap-4 border-t border-slate-200 pt-5">
+        {saved && <span className="font-medium text-green-700">Saved ✓</span>}
+        <button type="button" onClick={save} className="flex items-center gap-3 rounded-xl bg-brand-600 px-10 py-3 text-lg font-semibold text-white shadow-md hover:bg-brand-700">
+          <Save className="h-6 w-6" /> Save Profile
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function PasswordField({ label, value, onChange, error }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div>
+      <Label error={error}>{label}</Label>
+      <IconInput icon={Lock}>
+        <input type={show ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)} className={bare} autoComplete="off" />
+        <button type="button" onClick={() => setShow(!show)} className="px-3 text-slate-600" aria-label={show ? 'Hide password' : 'Show password'}>
+          {show ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+        </button>
+      </IconInput>
+    </div>
+  );
+}
+
+function PasswordTab() {
+  const { changeAdminPassword } = useAuth();
+  const [form, setForm] = useState({ current: '', next: '', confirm: '' });
+  const [errors, setErrors] = useState({});
+  const [state, setState] = useState('idle'); // idle | saving | done
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const errs = {};
+    if (!form.current) errs.current = 'Required';
+    if (form.next.length < 8) errs.next = 'At least 8 characters';
+    else if (!/\d/.test(form.next) || !/[a-z]/i.test(form.next)) errs.next = 'Use letters and numbers';
+    if (form.confirm !== form.next) errs.confirm = 'Passwords do not match';
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    setState('saving');
+    try {
+      await changeAdminPassword(form.current, form.next);
+      setForm({ current: '', next: '', confirm: '' });
+      setState('done');
+    } catch (err) {
+      setErrors({ current: err.message });
+      setState('idle');
+    }
+  };
+
+  const set = (k) => (v) => {
+    setState('idle');
+    setForm({ ...form, [k]: v });
+  };
+
+  return (
+    <form onSubmit={submit} className={`${card} max-w-2xl`}>
+      <div className="mb-5 flex items-start gap-3 border-b border-slate-200 pb-4">
+        <Lock className="mt-1 h-9 w-9 text-[#7a2e14]" strokeWidth={1.6} />
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">Change Password</h2>
+          <p className="text-slate-700">Use at least 8 characters with letters and numbers.</p>
+        </div>
+      </div>
+      <div className="space-y-5">
+        <PasswordField label="Current Password" value={form.current} onChange={set('current')} error={errors.current} />
+        <PasswordField label="New Password" value={form.next} onChange={set('next')} error={errors.next} />
+        <PasswordField label="Confirm New Password" value={form.confirm} onChange={set('confirm')} error={errors.confirm} />
+      </div>
+      <div className="mt-6 flex items-center justify-end gap-4 border-t border-slate-200 pt-5">
+        {state === 'done' && <span className="font-medium text-green-700">Password changed ✓</span>}
+        <button type="submit" disabled={state === 'saving'} className="flex items-center gap-3 rounded-xl bg-brand-600 px-10 py-3 text-lg font-semibold text-white shadow-md hover:bg-brand-700 disabled:opacity-60">
+          <Lock className="h-5 w-5" /> {state === 'saving' ? 'Updating…' : 'Update Password'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export default function Settings() {
+  const { settings, categories, adminProfile, saveSettings, saveAdminProfile } = useData();
+  const [tab, setTab] = useState('store');
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
+      <nav className="h-fit rounded-2xl bg-white/90 p-2 shadow-sm ring-1 ring-black/5">
+        {TABS.map(({ key, label, icon: Icon }) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            className={`flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-4 py-3 text-left text-[17px] font-medium ${tab === key ? 'bg-[#fbe3d3] font-semibold text-[#3a1605]' : 'text-slate-800 hover:bg-slate-50'}`}
+          >
+            <Icon className="h-6 w-6" strokeWidth={1.7} /> {label}
+          </button>
+        ))}
+      </nav>
+      <div className="min-w-0">
+        {tab === 'store' && <StoreTab settings={settings} categories={categories} onSave={saveSettings} />}
+        {tab === 'profile' && <ProfileTab profile={adminProfile} onSave={saveAdminProfile} />}
+        {tab === 'password' && <PasswordTab />}
+      </div>
+    </div>
+  );
+}

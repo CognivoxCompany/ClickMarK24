@@ -40,7 +40,7 @@ export default function DeliveryProfile() {
           <p className="text-sm text-brand-100">Delivery Partner · {delivered} deliveries</p>
         </div>
       </TopBar>
-      <Sheet className="space-y-3">
+      <Sheet className="mx-auto w-full space-y-3 md:max-w-2xl md:rounded-3xl md:px-6 md:pb-8 md:pt-6">
         <ul className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
           {rows.map(({ icon: Icon, label, value }) => (
             <li key={label} className="flex items-center gap-3 px-4 py-3">

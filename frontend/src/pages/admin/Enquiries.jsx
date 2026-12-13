@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { CalendarDays, ChevronDown, CircleCheck, Eye, FilePlus2, Filter, MapPin, MessageSquareText, Phone, Store, Trash2 } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { Button, ConfirmDialog, EmptyState, Field, Modal, Textarea } from '../../components/ui';
-import { Avatar, BigStat, Pagination, SearchBox, SelectBox, tableCard, theadRow } from '../../components/admin/kit';
+import { Avatar, BigStat, Pagination, SearchBox, SelectBox, tableCard, theadRow, ResponsiveTable } from '../../components/admin/kit';
 import { phoneFmt } from '../../lib/format';
 import { ENQUIRY_STATUSES } from '../../lib/constants';
 
@@ -177,8 +177,7 @@ export default function Enquiries() {
         {visible.length === 0 ? (
           <EmptyState icon={Store} title="No enquiries found" text="Enquiries from the app's franchise form appear here." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-[16px]">
+          <ResponsiveTable className="min-w-full text-[16px]">
               <thead>
                 <tr className={theadRow}>
                   <th className="rounded-l-xl px-4 py-3 font-semibold">#</th>
@@ -208,9 +207,9 @@ export default function Enquiries() {
                         <Phone className="h-4 w-4 text-[#c2410c]" /> {phoneFmt(e.phone)}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-2.5">
+                    <td className="px-4 py-2.5">
                       <span className="flex items-center gap-2">
-                        <MapPin className="h-4 w-4 text-[#c2410c]" /> {place(e)}
+                        <MapPin className="h-4 w-4 shrink-0 text-[#c2410c]" /> {place(e)}
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5">
@@ -234,8 +233,7 @@ export default function Enquiries() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </ResponsiveTable>
         )}
       </div>
 

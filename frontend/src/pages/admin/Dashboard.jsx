@@ -22,6 +22,7 @@ import {
 import { useData } from '../../context/DataContext';
 import { Badge } from '../../components/ui';
 import { formatCurrency, isToday, timeAgo } from '../../lib/format';
+import { ResponsiveTable } from '../../components/admin/kit';
 
 // Design: Admin_Ui/ClickMark24 Chai Admin Dashboard.png
 
@@ -298,36 +299,34 @@ export default function Dashboard() {
               View All <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-          <div className="mt-4 overflow-x-auto">
-            <table className="min-w-full text-[15px]">
+          <ResponsiveTable className="min-w-full text-[15px]" wrapClassName="mt-4">
               <thead>
                 <tr className="bg-slate-100 text-left text-slate-800">
-                  <th className="rounded-l-lg px-3 py-2.5 font-semibold">Order ID</th>
-                  <th className="px-3 py-2.5 font-semibold">Customer</th>
-                  <th className="px-3 py-2.5 font-semibold">Amount</th>
-                  <th className="px-3 py-2.5 font-semibold">Status</th>
-                  <th className="px-3 py-2.5 font-semibold">Assigned To</th>
-                  <th className="rounded-r-lg px-3 py-2.5 font-semibold">Time</th>
+                  <th className="rounded-l-lg px-2.5 py-2.5 font-semibold">Order ID</th>
+                  <th className="px-2.5 py-2.5 font-semibold">Customer</th>
+                  <th className="px-2.5 py-2.5 font-semibold">Amount</th>
+                  <th className="px-2.5 py-2.5 font-semibold">Status</th>
+                  <th className="px-2.5 py-2.5 font-semibold">Assigned To</th>
+                  <th className="rounded-r-lg px-2.5 py-2.5 font-semibold">Time</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {recent.map((o) => (
                   <tr key={o.id} onClick={() => navigate(`/admin/orders/${o.id}`)} className="cursor-pointer hover:bg-brand-50/60">
-                    <td className="px-3 py-2.5">
+                    <td className="px-2.5 py-2.5">
                       <span className="rounded-md bg-[#f9ebe5] px-2 py-1 font-semibold text-[#261718]">#{o.id}</span>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-slate-800">{o.customerName}</td>
-                    <td className="px-3 py-2.5 font-bold text-slate-900">{formatCurrency(o.total)}</td>
-                    <td className="px-3 py-2.5">
+                    <td className="whitespace-nowrap px-2.5 py-2.5 text-slate-800">{o.customerName}</td>
+                    <td className="px-2.5 py-2.5 font-bold text-slate-900">{formatCurrency(o.total)}</td>
+                    <td className="px-2.5 py-2.5">
                       <Badge status={o.status} />
                     </td>
-                    <td className="px-3 py-2.5 text-slate-800">{staffFirstName(o.deliveryPersonId) || '—'}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-slate-700">{timeAgo(o.createdAt)}</td>
+                    <td className="px-2.5 py-2.5 text-slate-800">{staffFirstName(o.deliveryPersonId) || '—'}</td>
+                    <td className="whitespace-nowrap px-2.5 py-2.5 text-slate-700">{timeAgo(o.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </ResponsiveTable>
         </section>
 
         <div className="min-w-0 space-y-4 xl:col-span-5">

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp, Ban, CheckCircle2, ChefHat, ChevronDown, ChevronLeft, ChevronRight, Clock, MoreVertical, PackageCheck, Search, Truck, XCircle } from 'lucide-react';
 import { STATUS_STYLES, statusLabel } from '../../lib/constants';
 import { initials } from '../../lib/format';
@@ -40,13 +40,13 @@ export function SelectBox({ icon: Icon, value, onChange, children, label }) {
 // Big stat card with a tinted gradient. `trend` shows a small green "↑ +n".
 export function BigStat({ label, value, icon: Icon, tone, bg, trend, badge }) {
   return (
-    <div className={`flex items-center gap-5 rounded-2xl bg-gradient-to-r ${bg} p-5 shadow-sm ring-1 ring-black/5`}>
-      <span className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl ${tone}`}>
-        <Icon className="h-9 w-9" strokeWidth={1.8} />
+    <div className={`flex items-center gap-4 rounded-2xl bg-gradient-to-r ${bg} p-4 shadow-sm ring-1 ring-black/5 sm:gap-5 sm:p-5`}>
+      <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl sm:h-16 sm:w-16 ${tone}`}>
+        <Icon className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={1.8} />
       </span>
       <div className="min-w-0">
-        <p className="text-[17px] text-slate-800">{label}</p>
-        <p className="flex flex-wrap items-baseline gap-x-3 text-4xl font-bold text-slate-900">
+        <p className="text-base text-slate-800 sm:text-[17px]">{label}</p>
+        <p className="flex flex-wrap items-baseline gap-x-3 text-3xl font-bold text-slate-900 sm:text-4xl">
           {value}
           {trend > 0 && (
             <span className="inline-flex items-center gap-0.5 text-base font-semibold text-green-600">
@@ -80,8 +80,8 @@ export function Pagination({ page, pages, total, pageSize, noun, onPage, note })
         {total ? `Showing ${from}–${Math.min(page * pageSize, total)} of ${total.toLocaleString('en-IN')} ${noun}` : `No ${noun}`}
         {note && <span className="ml-2 text-sm text-slate-500">· {note}</span>}
       </p>
-      <div className="flex items-center gap-2">
-        <button onClick={() => onPage(page - 1)} disabled={page <= 1} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 disabled:opacity-40" aria-label="Previous page">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button onClick={() => onPage(page - 1)} disabled={page <= 1} className="rounded-xl bg-white p-2.5 shadow-sm ring-1 ring-slate-200 disabled:opacity-40 sm:p-3" aria-label="Previous page">
           <ChevronLeft className="h-5 w-5" />
         </button>
         {pageList(page, pages).map((p, i) =>
@@ -93,13 +93,13 @@ export function Pagination({ page, pages, total, pageSize, noun, onPage, note })
             <button
               key={p}
               onClick={() => onPage(p)}
-              className={`h-11 min-w-11 rounded-xl px-3 font-semibold shadow-sm ring-1 ${p === page ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-slate-800 ring-slate-200 hover:bg-slate-50'}`}
+              className={`h-10 min-w-10 rounded-xl px-2.5 font-semibold sm:h-11 sm:min-w-11 sm:px-3 shadow-sm ring-1 ${p === page ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-slate-800 ring-slate-200 hover:bg-slate-50'}`}
             >
               {p}
             </button>
           ),
         )}
-        <button onClick={() => onPage(page + 1)} disabled={page >= pages} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 disabled:opacity-40" aria-label="Next page">
+        <button onClick={() => onPage(page + 1)} disabled={page >= pages} className="rounded-xl bg-white p-2.5 shadow-sm ring-1 ring-slate-200 disabled:opacity-40 sm:p-3" aria-label="Next page">
           <ChevronRight className="h-5 w-5" />
         </button>
       </div>
@@ -114,6 +114,27 @@ export function CategoryChip({ category }) {
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#fbe9dc] px-3 py-1 font-semibold text-[#7a2e14]">
       <span>{category.emoji}</span> {category.name}
     </span>
+  );
+}
+
+// Table that scrolls sideways from 1024px up (if it must) and turns each row into a labelled card below 1024px
+// (see .stack-table in index.css). Labels come from the header cells; a <th data-label="…"> overrides the text.
+export function ResponsiveTable({ className = '', wrapClassName = '', children }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const table = ref.current;
+    if (!table) return;
+    const heads = [...table.querySelectorAll('thead th')].map((th) => th.dataset.label ?? th.textContent.trim());
+    table.querySelectorAll('tbody tr').forEach((tr) => {
+      [...tr.children].forEach((td, i) => td.setAttribute('data-label', td.colSpan > 1 ? '' : heads[i] || ''));
+    });
+  });
+  return (
+    <div className={`overflow-x-auto ${wrapClassName}`}>
+      <table ref={ref} className={`stack-table ${className}`}>
+        {children}
+      </table>
+    </div>
   );
 }
 

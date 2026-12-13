@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { CircleCheck, ClipboardList, UserRound } from 'lucide-react';
 
-// Phone-width shell for the delivery partner pages. Each page draws its own brown header;
+// Delivery partner shell: phone width on phones, wider on tablets/desktops (cards go two-up there). Each page draws its own brown header;
 // the layout adds the bottom tab bar (hidden on order details, as in the mockup).
 const TABS = [
   { to: '/delivery', end: true, label: 'Orders', icon: ClipboardList },
@@ -14,13 +14,15 @@ export default function DeliveryLayout() {
   const showNav = !pathname.startsWith('/delivery/orders/');
 
   return (
-    <div className="mx-auto min-h-screen max-w-md bg-cream shadow-xl shadow-brand-900/10">
-      <main className={showNav ? 'pb-24' : 'pb-4'}>
-        <Outlet />
-      </main>
+    <div className="min-h-screen md:bg-[#efe2d6]">
+      <div className="mx-auto min-h-screen max-w-md bg-cream shadow-xl shadow-brand-900/10 md:max-w-3xl lg:max-w-5xl">
+        <main className={showNav ? 'pb-24 md:pb-28' : 'pb-4 md:pb-8'}>
+          <Outlet />
+        </main>
+      </div>
 
       {showNav && (
-        <nav className="fixed bottom-0 left-1/2 z-30 flex w-full max-w-md -translate-x-1/2 gap-1 rounded-t-3xl bg-brand-600 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
+        <nav className="fixed bottom-0 left-1/2 z-30 flex w-full max-w-md -translate-x-1/2 gap-1 rounded-t-3xl bg-brand-600 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 md:bottom-4 md:rounded-3xl md:pb-2 md:shadow-xl md:shadow-brand-900/30">
           {TABS.map(({ to, end, label, icon: Icon }) => (
             <NavLink
               key={to}

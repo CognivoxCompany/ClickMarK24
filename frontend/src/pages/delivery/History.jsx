@@ -22,7 +22,7 @@ export default function DeliveryHistory() {
   return (
     <>
       <TopBar left={<BackButton />} right={<BellButton count={s?.active.assigned || 0} />}>
-        <div className="relative z-10 mt-4 pr-24">
+        <div className="relative z-10 mt-4 pr-24 sm:pr-32">
           <h1 className="text-2xl font-bold">Delivered History</h1>
           <p className="mt-1 text-sm text-brand-100">View your completed delivery orders and collections.</p>
         </div>
@@ -48,7 +48,7 @@ export default function DeliveryHistory() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by Order ID, Customer…"
+              placeholder="Search order ID, name"
               className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-slate-500"
             />
           </label>
@@ -91,32 +91,36 @@ export default function DeliveryHistory() {
             )}
           </div>
         ) : (
-          <ul className={`mt-4 space-y-3 transition-opacity ${list.loading ? 'opacity-60' : ''}`}>
+          <ul className={`mt-4 grid gap-3 transition-opacity md:grid-cols-2 ${list.loading ? 'opacity-60' : ''}`}>
             {shown.map((o) => (
-              <li key={o.id} className="flex gap-2 rounded-2xl border-l-4 border-l-green-600 bg-white p-3 shadow-sm ring-1 ring-slate-200">
-                <span className="h-fit rounded-xl bg-green-50 p-1.5">
-                  <Package className="h-5 w-5 text-green-700" />
-                </span>
-                <div className="min-w-0 flex-1 space-y-1 text-sm">
-                  <p className="whitespace-nowrap text-[15px] font-bold text-brand-900">Order ID: {o.id}</p>
+              <li key={o.id} className="rounded-2xl border-l-4 border-l-green-600 bg-white p-3 shadow-sm ring-1 ring-slate-200">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="flex min-w-0 items-center gap-2 text-[15px] font-bold text-brand-900">
+                    <span className="shrink-0 rounded-lg bg-green-50 p-1">
+                      <Package className="h-4 w-4 text-green-700" />
+                    </span>
+                    <span className="truncate">Order ID: {o.id}</span>
+                  </p>
+                  <p className="shrink-0 text-lg font-extrabold leading-tight text-brand-900">{formatCurrency(o.total)}</p>
+                </div>
+                <div className="mt-2 space-y-1 text-sm">
                   <p className="flex items-center gap-2 font-semibold text-slate-900">
                     <UserRound className="h-4 w-4 shrink-0 text-slate-600" /> <span className="truncate">{o.customerName}</span>
                   </p>
-                  <a href={`tel:${o.phone}`} className="flex items-center gap-2 text-slate-700">
+                  <a href={`tel:${o.phone}`} className="flex w-fit items-center gap-2 text-slate-700">
                     <Phone className="h-4 w-4 shrink-0 text-slate-600" /> {phoneFmt(o.phone)}
                   </a>
-                  <p className="flex items-center gap-2 whitespace-nowrap text-xs text-slate-700">
+                  <p className="flex items-center gap-2 text-xs text-slate-700">
                     <CalendarDays className="h-4 w-4 shrink-0 text-slate-600" /> {formatStamp(o.deliveredAt)}
                   </p>
                 </div>
-                <div className="flex flex-col items-center justify-center gap-1.5 border-l border-slate-200 pl-2">
-                  <p className="text-lg font-extrabold text-brand-900">{formatCurrency(o.total)}</p>
-                  <span className="flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-xs font-semibold text-green-700">
-                    <CircleCheck className="h-4 w-4 fill-green-600 text-white" /> Collected
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                  <span className="flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
+                    <CircleCheck className="h-4 w-4 fill-green-600 text-white" /> COD Collected
                   </span>
                   <Link
                     to={`/delivery/orders/${o.id}`}
-                    className="flex items-center gap-1 whitespace-nowrap rounded-xl border border-accent-500 px-2.5 py-1.5 text-xs font-semibold text-accent-600"
+                    className="flex items-center gap-1 whitespace-nowrap rounded-xl border border-accent-500 px-3 py-1.5 text-sm font-semibold text-accent-600 hover:bg-accent-400/10"
                   >
                     <Eye className="h-4 w-4" /> View Details
                   </Link>

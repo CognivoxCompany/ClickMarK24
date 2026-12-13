@@ -28,6 +28,7 @@ import { useData } from '../../context/DataContext';
 import { Button, ConfirmDialog, EmptyState, Field, Input, Modal, Select, Textarea } from '../../components/ui';
 import { NEXT_STATUS, ORDER_STATUSES, STATUS_STYLES, statusLabel } from '../../lib/constants';
 import { formatCurrency, timeAgo } from '../../lib/format';
+import { ResponsiveTable } from '../../components/admin/kit';
 
 // Design: Admin_Ui/ClickMark24 Orders Dashboard.png
 
@@ -335,13 +336,13 @@ export default function Orders() {
             className="w-full rounded-xl bg-white py-3 pl-12 pr-4 text-[16px] shadow-sm ring-1 ring-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-accent-500"
           />
         </label>
-        <div className="flex gap-3">
-          <label className="relative">
+        <div className="grid grid-cols-2 gap-3 sm:flex">
+          <label className="relative min-w-0">
             <CalendarDays className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-700" />
             <select
               value={dateKey}
               onChange={(e) => setDateKey(e.target.value)}
-              className="appearance-none rounded-xl bg-white py-3 pl-11 pr-10 text-[16px] text-slate-800 shadow-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-accent-500"
+              className="w-full appearance-none rounded-xl bg-white py-3 pl-11 pr-10 text-[16px] text-slate-800 shadow-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-accent-500"
             >
               {Object.entries(DATE_FILTERS).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -351,12 +352,12 @@ export default function Orders() {
             </select>
             <ChevronRight className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 rotate-90 text-slate-700" />
           </label>
-          <label className="relative">
+          <label className="relative min-w-0">
             <Filter className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-700" />
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className="appearance-none rounded-xl bg-white py-3 pl-11 pr-10 text-[16px] text-slate-800 shadow-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-accent-500"
+              className="w-full appearance-none rounded-xl bg-white py-3 pl-11 pr-10 text-[16px] text-slate-800 shadow-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-accent-500"
             >
               <option value="all">All Status</option>
               {ORDER_STATUSES.map((s) => (
@@ -369,7 +370,7 @@ export default function Orders() {
           </label>
           <button
             onClick={() => setAdding(true)}
-            className="flex items-center gap-2 whitespace-nowrap rounded-xl bg-brand-600 px-5 py-3 text-[16px] font-semibold text-white shadow-sm hover:bg-brand-700"
+            className="col-span-2 flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-brand-600 px-5 py-3 text-[16px] font-semibold text-white shadow-sm hover:bg-brand-700"
           >
             <Plus className="h-5 w-5" /> Add Order
           </button>
@@ -405,18 +406,17 @@ export default function Orders() {
         {rows.length === 0 ? (
           <EmptyState icon={ShoppingBag} title="No orders found" text="Try another filter or search." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
+          <ResponsiveTable className="min-w-full text-sm">
               <thead className="bg-slate-100 text-left text-slate-900">
                 <tr>
                   <th className="w-10 px-2.5 py-3">
                     <input type="checkbox" checked={allOnPage} onChange={toggleAll} className="h-5 w-5 accent-brand-600" aria-label="Select all on page" />
                   </th>
-                  <th className="px-2.5 py-3 font-semibold">
-                    <span className="mr-3">#</span>Order ID
+                  <th className="px-2.5 py-3 font-semibold" data-label="Order ID">
+                    <span className="mr-1">#</span>Order ID
                   </th>
                   <th className="px-2.5 py-3 font-semibold">Customer</th>
-                  <th className="px-2.5 py-3 font-semibold">Phone</th>
+                  <th className="hidden px-2.5 py-3 font-semibold 2xl:table-cell">Phone</th>
                   <th className="px-2.5 py-3 font-semibold">Amount</th>
                   <th className="px-2.5 py-3 font-semibold">Items</th>
                   <th className="px-2.5 py-3 font-semibold">Status</th>
@@ -435,7 +435,7 @@ export default function Orders() {
                         <input type="checkbox" checked={selected.includes(o.id)} onChange={() => toggle(o.id)} className="h-5 w-5 accent-brand-600" aria-label={`Select ${o.id}`} />
                       </td>
                       <td className="px-2.5 py-2.5">
-                        <Link to={`/admin/orders/${o.id}`} className="ml-4 inline-block whitespace-nowrap rounded-md bg-[#f9ebe5] px-2.5 py-1.5 font-bold text-[#7a2e14] hover:bg-[#f4dccf]">
+                        <Link to={`/admin/orders/${o.id}`} className="inline-block whitespace-nowrap rounded-md bg-[#f9ebe5] px-2.5 py-1.5 font-bold text-[#7a2e14] hover:bg-[#f4dccf]">
                           #{o.id}
                         </Link>
                       </td>
@@ -444,8 +444,11 @@ export default function Orders() {
                         <p className="flex items-center gap-1 text-sm text-slate-600">
                           <MapPin className="h-4 w-4 fill-orange-500 text-white" /> {area(o.address)}
                         </p>
+                        <a href={`tel:${o.phone}`} className="hidden items-center gap-1 text-sm text-slate-600 hover:text-brand-600 lg:flex 2xl:hidden">
+                          <Phone className="h-3.5 w-3.5" /> {phoneFmt(o.phone)}
+                        </a>
                       </td>
-                      <td className="whitespace-nowrap px-2.5 py-2.5">
+                      <td className="hidden whitespace-nowrap px-2.5 py-2.5 2xl:table-cell">
                         <a href={`tel:${o.phone}`} className="flex items-center gap-1.5 text-slate-800 hover:text-brand-600">
                           <Phone className="h-4 w-4" /> {phoneFmt(o.phone)}
                         </a>
@@ -480,7 +483,7 @@ export default function Orders() {
                         <p className="text-sm text-slate-500">{timeAgo(o.createdAt)}</p>
                       </td>
                       <td className="px-2.5 py-2.5">
-                        <div className="flex gap-2">
+                        <div className="flex gap-1.5">
                           <button onClick={() => navigate(`/admin/orders/${o.id}`)} className="rounded-lg p-2 text-slate-800 ring-1 ring-slate-200 hover:bg-slate-50" aria-label="View">
                             <Eye className="h-5 w-5" />
                           </button>
@@ -496,8 +499,7 @@ export default function Orders() {
                   );
                 })}
               </tbody>
-            </table>
-          </div>
+            </ResponsiveTable>
         )}
       </div>
 
@@ -507,7 +509,7 @@ export default function Orders() {
           <p className="text-slate-700">
             Showing {(current - 1) * PAGE_SIZE + 1}–{Math.min(current * PAGE_SIZE, filtered.length)} of {filtered.length} orders
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               onClick={() => setPage(current - 1)}
               disabled={current === 1}

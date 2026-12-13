@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { CircleCheck, Flame, Mail, MapPin, Package, Pencil, Phone, Plus, Trash2, UserCog, Users, XCircle } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { Button, ConfirmDialog, EmptyState, Field, Input, Modal, Toggle } from '../../components/ui';
-import { Avatar, BigStat, Pagination, SearchBox, SelectBox, tableCard, theadRow } from '../../components/admin/kit';
+import { Avatar, BigStat, Pagination, SearchBox, SelectBox, tableCard, theadRow, ResponsiveTable } from '../../components/admin/kit';
 import { phoneFmt } from '../../lib/format';
 import { ACTIVE_STATUSES } from '../../lib/constants';
 
@@ -144,20 +144,19 @@ export default function DeliveryStaff() {
         {visible.length === 0 ? (
           <EmptyState icon={Users} title="No delivery staff found" text="Change the search or filters, or add a delivery person." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-[15px]">
+          <ResponsiveTable className="min-w-full text-[15px]">
               <thead>
                 <tr className={theadRow}>
                   <th className="rounded-l-xl px-3 py-3 font-semibold">#</th>
                   <th className="px-3 py-3 font-semibold">Delivery Staff</th>
                   <th className="px-3 py-3 font-semibold">Mobile Number</th>
-                  <th className="px-3 py-3 font-semibold">Email Address</th>
-                  <th className="px-3 py-3 text-center font-semibold leading-tight">
+                  <th className="hidden px-3 py-3 font-semibold 2xl:table-cell">Email Address</th>
+                  <th className="px-3 py-3 text-center font-semibold leading-tight" data-label="Assigned">
                     Assigned
                     <br />
                     Orders
                   </th>
-                  <th className="px-3 py-3 text-center font-semibold leading-tight">
+                  <th className="px-3 py-3 text-center font-semibold leading-tight" data-label="Completed">
                     Completed
                     <br />
                     Deliveries
@@ -179,6 +178,9 @@ export default function DeliveryStaff() {
                           <p className="flex items-center gap-1 text-sm text-slate-600">
                             <MapPin className="h-3.5 w-3.5 fill-[#7a2e14] text-white" /> {d.area || '—'}
                           </p>
+                          <p className="hidden items-center gap-1 text-sm text-slate-600 lg:flex 2xl:hidden">
+                            <Mail className="h-3.5 w-3.5 shrink-0 text-[#7a2e14]" /> {d.email}
+                          </p>
                         </div>
                       </div>
                     </td>
@@ -187,8 +189,8 @@ export default function DeliveryStaff() {
                         <Phone className="h-4 w-4 text-[#7a2e14]" /> {phoneFmt(d.phone)}
                       </a>
                     </td>
-                    <td className="px-3 py-2.5">
-                      <span className="flex items-center gap-2">
+                    <td className="hidden px-3 py-2.5 2xl:table-cell">
+                      <span className="flex items-center gap-2 [overflow-wrap:anywhere]">
                         <Mail className="h-4 w-4 shrink-0 text-[#7a2e14]" /> {d.email}
                       </span>
                     </td>
@@ -236,8 +238,7 @@ export default function DeliveryStaff() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </ResponsiveTable>
         )}
       </div>
 

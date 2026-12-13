@@ -19,3 +19,68 @@
 body {
   @apply bg-cream text-slate-800 antialiased;
 }
+
+/* Admin tables (ResponsiveTable): below 1024px each row becomes a card of "label  value" lines,
+   one column on phones and two columns from 640px. */
+@media (max-width: 1023.98px) {
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tr {
+    display: block;
+    width: 100%;
+  }
+  .stack-table thead {
+    display: none;
+  }
+  .stack-table tr {
+    padding: 0.75rem 0.25rem;
+  }
+  .stack-table td {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    column-gap: 0.75rem;
+    padding: 0.3rem 0.5rem !important;
+    text-align: left !important;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .stack-table td > * {
+    grid-column: 2;
+    margin-left: 0 !important;
+    max-width: 100%;
+  }
+  .stack-table td::before {
+    content: attr(data-label);
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    align-self: start;
+    padding-top: 0.15rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #64748b;
+  }
+  .stack-table td[data-label=''] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stack-table td[data-label='']::before {
+    display: none;
+  }
+  .stack-table td[data-label=''] > * {
+    grid-column: 1;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .stack-table tbody {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  .stack-table tr {
+    border: 1px solid #ece3dc !important;
+    border-radius: 1rem;
+    background: #fff;
+  }
+}

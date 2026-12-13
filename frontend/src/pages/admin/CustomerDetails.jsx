@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { Button, ConfirmDialog, EmptyState, Field, Input, Modal, Select } from '../../components/ui';
-import { Avatar, MoreMenu, OrderStatusPill, Pagination } from '../../components/admin/kit';
+import { Avatar, MoreMenu, OrderStatusPill, Pagination, ResponsiveTable } from '../../components/admin/kit';
 import { ORDER_STATUSES, statusLabel } from '../../lib/constants';
 import { formatCurrency, phoneFmt } from '../../lib/format';
 
@@ -36,6 +36,20 @@ const dateTime = (iso) =>
     .toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })
     .replace(' at', ',')
     .replace(/am|pm/, (m) => m.toUpperCase());
+
+// Date on one line, time under it, so the order table stays narrow.
+function DateTimeCell({ iso }) {
+  const [date, time] = dateTime(iso).split(', ');
+  return (
+    <span className="flex items-start gap-2">
+      <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-[#7a2e14]" />
+      <span>
+        <span className="block whitespace-nowrap">{date}</span>
+        <span className="block whitespace-nowrap text-sm text-slate-500">{time}</span>
+      </span>
+    </span>
+  );
+}
 
 function EditCustomerModal({ customer, onClose, onSave }) {
   const [form, setForm] = useState({ name: customer.name, phone: customer.phone, email: customer.email || '' });
@@ -349,12 +363,11 @@ export default function CustomerDetails() {
           {rows.length === 0 ? (
             <EmptyState icon={ShoppingBag} title={mine.length ? 'No orders match' : 'No orders yet'} />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-[15px]">
+            <ResponsiveTable className="min-w-full text-[15px]">
                 <thead>
                   <tr className="bg-slate-100 text-left text-slate-900">
-                    <th className="rounded-l-lg px-3 py-2.5 font-semibold">#</th>
-                    <th className="px-3 py-2.5 font-semibold">Order ID</th>
+                    <th className="hidden rounded-l-lg px-3 py-2.5 font-semibold 2xl:table-cell">#</th>
+                    <th className="rounded-l-lg px-3 py-2.5 font-semibold 2xl:rounded-none">Order ID</th>
                     <th className="px-3 py-2.5 font-semibold">Order Date</th>
                     <th className="px-3 py-2.5 font-semibold">Items</th>
                     <th className="px-3 py-2.5 font-semibold">Amount</th>
@@ -366,14 +379,12 @@ export default function CustomerDetails() {
                 <tbody className="divide-y divide-slate-100">
                   {rows.map((o, i) => (
                     <tr key={o.id}>
-                      <td className="px-3 py-2.5">{(current - 1) * PAGE_SIZE + i + 1}</td>
-                      <td className="px-3 py-2.5 font-bold text-slate-900">#{o.id}</td>
-                      <td className="whitespace-nowrap px-3 py-2.5">
-                        <span className="flex items-center gap-2">
-                          <CalendarDays className="h-4 w-4 text-[#7a2e14]" /> {dateTime(o.createdAt)}
-                        </span>
+                      <td className="hidden px-3 py-2.5 2xl:table-cell">{(current - 1) * PAGE_SIZE + i + 1}</td>
+                      <td className="whitespace-nowrap px-3 py-2.5 font-bold text-slate-900">#{o.id}</td>
+                      <td className="px-3 py-2.5">
+                        <DateTimeCell iso={o.createdAt} />
                       </td>
-                      <td className="max-w-64 truncate px-3 py-2.5" title={o.items.map((it) => `${it.name} ×${it.qty}`).join(', ')}>
+                      <td className="max-w-32 truncate px-3 py-2.5 2xl:max-w-64" title={o.items.map((it) => `${it.name} ×${it.qty}`).join(', ')}>
                         {o.items.map((it) => `${it.name} ×${it.qty}`).join(', ')}
                       </td>
                       <td className="px-3 py-2.5 text-base font-bold">{formatCurrency(o.total)}</td>
@@ -391,8 +402,7 @@ export default function CustomerDetails() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+              </ResponsiveTable>
           )}
           {filtered.length > 0 && (
             <div className="mt-4">

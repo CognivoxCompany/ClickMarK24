@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ArrowUpDown, Ban, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Filter, GripVertical, ImagePlus, Layers, Package, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { Button, ConfirmDialog, EmptyState, Field, Input, Modal, Textarea, Toggle } from '../../components/ui';
+import { ResponsiveTable } from '../../components/admin/kit';
 
 // Design: Admin_Ui/ClickMark24 Category Management Dashboard.png
 
@@ -224,8 +225,7 @@ export default function Categories() {
         {visible.length === 0 ? (
           <EmptyState icon={Layers} title="No categories found" text="Change the search or filter, or add a new category." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-[16px]">
+          <ResponsiveTable className="min-w-full text-[16px]">
               <thead>
                 <tr className="bg-slate-100 text-left text-slate-900">
                   <th className="rounded-l-xl px-4 py-3 font-semibold">#</th>
@@ -293,8 +293,7 @@ export default function Categories() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </ResponsiveTable>
         )}
       </div>
 

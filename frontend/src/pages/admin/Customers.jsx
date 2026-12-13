@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowUpDown, CalendarCheck, CalendarDays, CircleCheck, Eye, MoreVertical, Phone, UserCheck, UserPlus, Users, UserX } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { EmptyState } from '../../components/ui';
-import { BigStat, Pagination, SearchBox, SelectBox, tableCard, theadRow } from '../../components/admin/kit';
+import { BigStat, Pagination, SearchBox, SelectBox, tableCard, theadRow, ResponsiveTable } from '../../components/admin/kit';
 import { formatCurrency } from '../../lib/format';
 
 // Design: Admin_Ui/Warm Chai Customer Management Dashboard.png
@@ -166,8 +166,7 @@ export default function Customers() {
         {visible.length === 0 ? (
           <EmptyState icon={Users} title="No customers found" text="Customers appear here after they sign up in the app." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-[16px]">
+          <ResponsiveTable className="min-w-full text-[16px]">
               <thead>
                 <tr className={theadRow}>
                   <th className="rounded-l-xl px-4 py-3 font-semibold">#</th>
@@ -221,8 +220,7 @@ export default function Customers() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </ResponsiveTable>
         )}
       </div>
 

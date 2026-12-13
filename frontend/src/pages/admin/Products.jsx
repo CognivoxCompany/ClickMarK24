@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowUpDown, CheckCircle2, Copy, Filter, LayoutGrid, Package, PackageX, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { ConfirmDialog, EmptyState, Toggle } from '../../components/ui';
-import { BigStat, CategoryChip, Pagination, SearchBox, SelectBox, tableCard, theadRow } from '../../components/admin/kit';
+import { BigStat, CategoryChip, Pagination, SearchBox, SelectBox, tableCard, theadRow, ResponsiveTable } from '../../components/admin/kit';
 import { formatCurrency } from '../../lib/format';
 
 // Design: Admin_Ui/ClickMark24 Product Management Dashboard-1.png (stat trends from Dashboard-2)
@@ -120,8 +120,7 @@ export default function Products() {
         {visible.length === 0 ? (
           <EmptyState icon={Package} title="No products found" text="Change the search or filters, or add a new product." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-[15px]">
+          <ResponsiveTable className="min-w-full text-[15px]">
               <thead>
                 <tr className={theadRow}>
                   <th className="rounded-l-xl px-4 py-3 font-semibold">#</th>
@@ -142,7 +141,7 @@ export default function Products() {
                         <ProductImage product={p} category={catOf(p.categoryId)} />
                         <div className="min-w-0">
                           <p className="font-bold text-slate-900">{p.name}</p>
-                          <p className="max-w-sm truncate text-sm text-slate-700">{p.description}</p>
+                          <p className="max-w-56 truncate text-sm text-slate-700 2xl:max-w-sm">{p.description}</p>
                         </div>
                       </div>
                     </td>
@@ -175,8 +174,7 @@ export default function Products() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </ResponsiveTable>
         )}
       </div>
 

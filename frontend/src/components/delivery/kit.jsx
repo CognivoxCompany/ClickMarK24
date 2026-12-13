@@ -25,7 +25,7 @@ export function BrandMark({ className }) {
 // Brown header with left / centre logo / right slots. Children render under the logo row.
 export function TopBar({ left, right, children }) {
   return (
-    <header className={cx('relative overflow-hidden px-4 pb-9 pt-4 text-white', HEADER_BG)}>
+    <header className={cx('relative overflow-hidden px-4 pb-9 pt-4 text-white sm:px-6 lg:px-8', HEADER_BG)}>
       <div className="relative z-10 grid grid-cols-[2.75rem_1fr_2.75rem] items-center">
         <div>{left}</div>
         <div className="flex justify-center">
@@ -40,7 +40,7 @@ export function TopBar({ left, right, children }) {
 
 // Cream sheet that overlaps the header with rounded top corners.
 export function Sheet({ className, children }) {
-  return <div className={cx('relative z-10 -mt-6 rounded-t-3xl bg-cream px-3 pb-6 pt-4', className)}>{children}</div>;
+  return <div className={cx('relative z-10 -mt-6 rounded-t-3xl bg-cream px-3 pb-6 pt-4 sm:px-5 lg:px-8 lg:pt-6', className)}>{children}</div>;
 }
 
 export function BackButton({ fallback = '/delivery' }) {

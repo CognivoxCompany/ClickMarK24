@@ -89,16 +89,16 @@ function Sidebar({ counts, onNavigate }) {
       <div className="pointer-events-none absolute inset-x-0 bottom-[38%] h-24 bg-gradient-to-b from-[#3d2115] to-transparent" />
 
       <Link to="/admin" onClick={onNavigate} className="relative flex items-center gap-3 px-6 pb-6 pt-5">
-        <Coffee className="h-12 w-12 text-accent-400" strokeWidth={2.2} />
+        <Coffee className="h-11 w-11 shrink-0 text-accent-400" strokeWidth={2.2} />
         <div>
-          <p className="text-[26px] font-bold leading-none text-white">
+          <p className="text-2xl font-bold leading-none text-white">
             ClickMark<span className="text-accent-400">24</span>
           </p>
           <p className="mt-1 text-sm text-white/80">Chai &amp; Everyday Items</p>
         </div>
       </Link>
 
-      <nav className="relative space-y-1 px-3">
+      <nav className="relative min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-6">
         {NAV.map(({ to, label, icon: Icon, end, countKey }) => {
           const count = countKey ? counts[countKey] : 0;
           return (
@@ -108,13 +108,13 @@ function Sidebar({ counts, onNavigate }) {
               end={end}
               onClick={onNavigate}
               className={({ isActive }) =>
-                `flex items-center gap-4 rounded-xl px-4 py-3 text-[17px] transition ${
+                `flex items-center gap-3.5 rounded-xl px-4 py-2.5 text-base transition ${
                   isActive ? 'bg-gradient-to-r from-[#cc640f] to-[#ba560b] font-semibold text-white shadow-lg shadow-black/20' : 'text-white/90 hover:bg-white/10'
                 }`
               }
             >
-              <Icon className="h-6 w-6 shrink-0" strokeWidth={1.8} />
-              <span className="flex-1">{label}</span>
+              <Icon className="h-[22px] w-[22px] shrink-0" strokeWidth={1.8} />
+              <span className="min-w-0 flex-1 truncate">{label}</span>
               {count > 0 && <span className="rounded-full bg-[#fe2b32] px-2 py-0.5 text-xs font-bold text-white">{count}</span>}
             </NavLink>
           );
@@ -144,16 +144,16 @@ export default function AdminLayout() {
     navigate('/admin/login');
   };
 
-  const toggleMenu = () => (window.innerWidth >= 1024 ? setCollapsed((c) => !c) : setDrawer(true));
+  const toggleMenu = () => (window.innerWidth >= 1280 ? setCollapsed((c) => !c) : setDrawer(true));
 
   return (
-    <div className={`min-h-screen bg-cream transition-[padding] ${collapsed ? 'lg:pl-0' : 'lg:pl-[300px]'}`}>
-      <aside className={`fixed inset-y-0 left-0 z-30 hidden w-[300px] transition-transform lg:block ${collapsed ? '-translate-x-full' : ''}`}>
+    <div className={`min-h-screen bg-cream transition-[padding] ${collapsed ? 'xl:pl-0' : 'xl:pl-[272px]'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-30 hidden w-[272px] transition-transform xl:block ${collapsed ? '-translate-x-full' : ''}`}>
         <Sidebar counts={counts} />
       </aside>
 
       {drawer && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50 xl:hidden">
           <div className="absolute inset-0 bg-black/50" onClick={() => setDrawer(false)} />
           <aside className="absolute inset-y-0 left-0 w-[280px]">
             <Sidebar counts={counts} onNavigate={() => setDrawer(false)} />
@@ -165,31 +165,31 @@ export default function AdminLayout() {
       )}
 
       {/* Top bar */}
-      <header className="sticky top-0 z-20 flex items-center gap-4 bg-cream/95 px-4 py-3 backdrop-blur sm:px-6 lg:py-4">
-        <button onClick={toggleMenu} className="rounded-lg p-2 text-slate-800 hover:bg-black/5" aria-label="Toggle menu">
-          <Menu className="h-7 w-7" />
+      <header className="sticky top-0 z-20 flex items-center gap-2 bg-cream/95 px-3 py-3 backdrop-blur sm:gap-3 sm:px-6 lg:gap-4 lg:py-4">
+        <button onClick={toggleMenu} className="shrink-0 rounded-lg p-2 text-slate-800 hover:bg-black/5" aria-label="Toggle menu">
+          <Menu className="h-6 w-6 sm:h-7 sm:w-7" />
         </button>
         {page.back && (
-          <button onClick={() => navigate(page.back)} className="rounded-lg p-1.5 text-slate-800 hover:bg-black/5" aria-label="Back">
-            <ArrowLeft className="h-8 w-8" strokeWidth={1.8} />
+          <button onClick={() => navigate(page.back)} className="shrink-0 rounded-lg p-1.5 text-slate-800 hover:bg-black/5" aria-label="Back">
+            <ArrowLeft className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={1.8} />
           </button>
         )}
-        {page.icon && <page.icon className={`hidden h-10 w-10 sm:block ${page.iconClass || 'text-slate-800'}`} strokeWidth={1.6} />}
+        {page.icon && <page.icon className={`hidden h-9 w-9 shrink-0 md:block ${page.iconClass || 'text-slate-800'}`} strokeWidth={1.6} />}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-bold text-slate-900 sm:text-3xl">{typeof page.title === 'function' ? page.title(firstName) : page.title}</h1>
-          <p className="hidden truncate text-slate-600 sm:block sm:text-lg">{page.subtitle}</p>
+          <h1 className="line-clamp-2 text-lg font-bold leading-tight text-slate-900 sm:text-2xl xl:text-3xl">{typeof page.title === 'function' ? page.title(firstName) : page.title}</h1>
+          <p className="mt-0.5 hidden text-sm text-slate-600 sm:line-clamp-2 lg:text-base">{page.subtitle}</p>
         </div>
 
-        <div className="hidden items-center gap-3 rounded-xl bg-white px-4 py-3 shadow-sm ring-1 ring-black/5 md:flex">
+        <div className="hidden shrink-0 items-center gap-2.5 rounded-xl bg-white px-4 py-2.5 shadow-sm ring-1 ring-black/5 xl:flex">
           <CalendarDays className="h-5 w-5 text-slate-700" />
-          <span className="text-[17px] text-slate-800">Today, {today}</span>
+          <span className="whitespace-nowrap text-base text-slate-800">Today, {today}</span>
         </div>
 
         <Dropdown
           button={(open, toggle) => (
-            <button onClick={toggle} className="relative rounded-xl bg-white p-3 shadow-sm ring-1 ring-black/5 hover:bg-slate-50" aria-label="Notifications">
+            <button onClick={toggle} className="relative shrink-0 rounded-xl bg-white p-2.5 shadow-sm ring-1 ring-black/5 hover:bg-slate-50" aria-label="Notifications">
               <Bell className="h-6 w-6 text-slate-800" />
-              {newOrders.length > 0 && <span className="absolute right-2.5 top-2.5 h-2.5 w-2.5 rounded-full bg-[#fe2b32] ring-2 ring-white" />}
+              {newOrders.length > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-[#fe2b32] ring-2 ring-white" />}
             </button>
           )}
         >
@@ -206,17 +206,17 @@ export default function AdminLayout() {
           )}
         </Dropdown>
 
-        <div className="hidden h-10 w-px bg-black/10 sm:block" />
+        <div className="hidden h-10 w-px shrink-0 bg-black/10 lg:block" />
 
         <Dropdown
           button={(open, toggle) => (
-            <button onClick={toggle} className="flex items-center gap-3 rounded-xl p-1 pr-2 hover:bg-black/5">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-lg font-bold text-white">{firstName[0].toUpperCase()}</span>
-              <span className="hidden text-left sm:block">
+            <button onClick={toggle} className="flex shrink-0 items-center gap-3 rounded-xl p-1 hover:bg-black/5 lg:pr-2" aria-label="Account menu">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-lg font-bold text-white sm:h-11 sm:w-11">{firstName[0].toUpperCase()}</span>
+              <span className="hidden text-left lg:block">
                 <span className="block text-lg font-bold leading-tight text-slate-900">{firstName}</span>
                 <span className="block text-slate-500">{adminProfile?.role || 'Super Admin'}</span>
               </span>
-              <ChevronDown className={`hidden h-5 w-5 text-slate-700 transition sm:block ${open ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`hidden h-5 w-5 text-slate-700 transition lg:block ${open ? 'rotate-180' : ''}`} />
             </button>
           )}
         >
@@ -242,7 +242,7 @@ export default function AdminLayout() {
         </Dropdown>
       </header>
 
-      <main className="px-4 pb-8 pt-2 sm:px-6">
+      <main className="px-3 pb-8 pt-2 sm:px-6">
         <Outlet />
       </main>
     </div>

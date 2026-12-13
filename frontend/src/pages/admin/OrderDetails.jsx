@@ -28,6 +28,7 @@ import { useData } from '../../context/DataContext';
 import { Button, EmptyState, Field, Modal, Textarea } from '../../components/ui';
 import { NEXT_STATUS, STATUS_STYLES, statusLabel } from '../../lib/constants';
 import { formatCurrency } from '../../lib/format';
+import { ResponsiveTable } from '../../components/admin/kit';
 
 // Design: Admin_Ui/ClickMark24 Order Details Dashboard.png
 
@@ -165,7 +166,7 @@ export default function OrderDetails() {
           </span>
           <div>
             <p className="text-slate-700">Order ID</p>
-            <p className="text-3xl font-bold text-slate-900">#{order.id}</p>
+            <p className="text-2xl font-bold text-slate-900 sm:text-3xl">#{order.id}</p>
           </div>
         </div>
         <div className="flex items-center gap-4 lg:pl-8">
@@ -190,8 +191,8 @@ export default function OrderDetails() {
 
       <div className="grid gap-5 xl:grid-cols-12">
         {/* Left two columns */}
-        <div className="grid gap-5 md:grid-cols-2 xl:col-span-8">
-          <div className="space-y-5">
+        <div className="grid min-w-0 gap-5 md:grid-cols-2 xl:col-span-8">
+          <div className="min-w-0 space-y-5">
             <section className={card}>
               <CardTitle icon={User} iconClass="text-slate-800">
                 Customer Information
@@ -215,7 +216,7 @@ export default function OrderDetails() {
                     </p>
                   )}
                 </div>
-                <a href={`tel:${order.phone}`} className="rounded-xl bg-[#fde8c8] p-3 text-[#c2410c] hover:bg-[#fbdcae]" aria-label="Call customer">
+                <a href={`tel:${order.phone}`} className="shrink-0 rounded-xl bg-[#fde8c8] p-3 text-[#c2410c] hover:bg-[#fbdcae]" aria-label="Call customer">
                   <Phone className="h-5 w-5" />
                 </a>
               </div>
@@ -248,7 +249,7 @@ export default function OrderDetails() {
             </section>
           </div>
 
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             <section className={card}>
               <CardTitle icon={ShoppingCart}>Ordered Items ({itemCount})</CardTitle>
               <table className="w-full text-[15px]">
@@ -299,8 +300,7 @@ export default function OrderDetails() {
           {/* Order history spans both columns */}
           <section className={`${card} md:col-span-2`}>
             <CardTitle icon={History}>Order History</CardTitle>
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-[15px]">
+            <ResponsiveTable className="min-w-full text-[15px]">
                 <thead>
                   <tr className="bg-slate-100 text-left text-slate-900">
                     <th className="rounded-l-lg px-3 py-2 font-semibold">#</th>
@@ -323,13 +323,12 @@ export default function OrderDetails() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+              </ResponsiveTable>
           </section>
         </div>
 
         {/* Right column */}
-        <div className="space-y-5 xl:col-span-4">
+        <div className="min-w-0 space-y-5 xl:col-span-4">
           <section className={card}>
             <CardTitle icon={Zap} iconClass="text-accent-500">
               Order Status &amp; Actions

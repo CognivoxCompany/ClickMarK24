@@ -172,7 +172,7 @@ export default function AssignedOrders() {
             </p>
           </div>
         ) : (
-          <ul className="mt-4 space-y-3">
+          <ul className="mt-4 grid gap-3 md:grid-cols-2">
             {shown.map((o) => (
               <OrderCard key={o.id} order={o} />
             ))}
@@ -187,7 +187,7 @@ function OrderCard({ order: o }) {
   const status = riderStatus(o.status);
   const done = o.status === 'Delivered';
   return (
-    <li className={`rounded-2xl border-l-4 bg-white p-3 shadow-sm ring-1 ring-slate-200 ${done ? 'border-l-green-600' : 'border-l-accent-500'}`}>
+    <li className={`flex flex-col rounded-2xl border-l-4 bg-white p-3 shadow-sm ring-1 ring-slate-200 ${done ? 'border-l-green-600' : 'border-l-accent-500'}`}>
       <div className="flex gap-3">
         <span className="h-fit rounded-xl bg-accent-400/15 p-2.5">
           <ShoppingBag className="h-6 w-6 text-accent-600" />
@@ -197,7 +197,7 @@ function OrderCard({ order: o }) {
             <p className="font-bold text-brand-900">Order ID: {o.id}</p>
             <StatusChip status={status === 'Assigned' ? 'New' : status} label={status === 'Assigned' ? 'New' : status} />
           </div>
-          <p className="mt-1.5 flex items-center gap-2 text-sm">
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
             <UserRound className="h-4 w-4 shrink-0 text-slate-600" />
             <span className="font-semibold text-slate-900">{o.customerName}</span>
             <span className="text-slate-300">|</span>
@@ -213,7 +213,7 @@ function OrderCard({ order: o }) {
           </p>
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
         <span className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-accent-400/15 px-3 py-2 text-sm font-semibold text-brand-900">
           <WalletMinimal className="h-5 w-5 shrink-0 text-brand-600" />
           <span className="whitespace-nowrap">

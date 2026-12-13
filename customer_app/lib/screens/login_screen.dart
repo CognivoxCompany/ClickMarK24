@@ -1,7 +1,10 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+import '../data/api.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/animations.dart';
@@ -124,17 +127,19 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 18),
           const Text('By continuing, you agree to our', style: TextStyle(color: Brand.muted)),
           const SizedBox(height: 4),
-          const Text.rich(
+          Text.rich(
             TextSpan(
               children: [
                 TextSpan(
                   text: 'Terms & Conditions',
-                  style: TextStyle(color: Brand.brownMid, fontWeight: FontWeight.w700),
+                  style: const TextStyle(color: Brand.brownMid, fontWeight: FontWeight.w700, decoration: TextDecoration.underline),
+                  recognizer: TapGestureRecognizer()..onTap = () => launchUrl(Uri.parse(termsUrl)),
                 ),
-                TextSpan(text: ' and '),
+                const TextSpan(text: ' and '),
                 TextSpan(
                   text: 'Privacy Policy',
-                  style: TextStyle(color: Brand.brownMid, fontWeight: FontWeight.w700),
+                  style: const TextStyle(color: Brand.brownMid, fontWeight: FontWeight.w700, decoration: TextDecoration.underline),
+                  recognizer: TapGestureRecognizer()..onTap = () => launchUrl(Uri.parse(privacyUrl)),
                 ),
               ],
             ),

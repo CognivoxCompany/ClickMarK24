@@ -22,7 +22,17 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   late final AnimationController _progress = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))
     ..forward().whenComplete(_next);
 
-  void _next() {
+  // Loads Firebase, the saved session, the catalog and (if signed in) the profile while the animation plays.
+  late final Future<void> _init = context.read<AppState>().init().catchError((_) {});
+
+  @override
+  void initState() {
+    super.initState();
+    _init; // start loading now
+  }
+
+  Future<void> _next() async {
+    await _init;
     if (!mounted) return;
     final loggedIn = context.read<AppState>().isLoggedIn;
     Navigator.pushReplacement(

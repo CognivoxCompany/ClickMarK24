@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/api.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/animations.dart';
@@ -176,24 +177,24 @@ class ProfileScreen extends StatelessWidget {
                       icon: Icons.description_outlined,
                       title: 'Terms & Conditions',
                       subtitle: 'Read our terms and service conditions',
-                      onTap: () => _comingSoon(context, 'Terms & Conditions'),
+                      onTap: () => launchUrl(Uri.parse(termsUrl)),
                     ),
                     _MenuRow(
                       icon: Icons.verified_user_outlined,
                       title: 'Privacy Policy',
                       subtitle: 'Learn how we protect your data',
-                      onTap: () => _comingSoon(context, 'Privacy Policy'),
+                      onTap: () => launchUrl(Uri.parse(privacyUrl)),
                     ),
                     _MenuRow(
                       icon: Icons.info_outline,
                       title: 'About ClickMark24',
                       subtitle: 'Know more about our platform',
-                      trailingText: 'v0.1.0',
+                      trailingText: 'v1.0.0',
                       last: true,
                       onTap: () => showAboutDialog(
                         context: context,
                         applicationName: 'ClickMark24',
-                        applicationVersion: '0.1.0',
+                        applicationVersion: '1.0.0',
                         applicationLegalese: 'Chai & Everyday Items. Order online, fast delivery.',
                       ),
                     ),
@@ -213,6 +214,13 @@ class ProfileScreen extends StatelessWidget {
                 icon: const Icon(Icons.logout),
                 label: const Text('Logout'),
               ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () => _deleteAccount(context, app),
+                style: TextButton.styleFrom(foregroundColor: Brand.muted),
+                icon: const Icon(Icons.delete_forever_outlined, size: 20),
+                label: const Text('Delete account'),
+              ),
               const SizedBox(height: 24),
             ],
           ),
@@ -221,23 +229,34 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  void _comingSoon(BuildContext context, String title) {
-    showModalBottomSheet<void>(
+  Future<void> _deleteAccount(BuildContext context, AppState app) async {
+    final ok = await showDialog<bool>(
       context: context,
-      showDragHandle: true,
-      builder: (_) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            const Text('This page will show the store\'s official text once it is provided.', style: TextStyle(color: Brand.muted)),
-          ],
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete your account?'),
+        content: const Text(
+          'Your name, mobile number, email and saved addresses will be permanently deleted, and you will be signed out. '
+          'Past orders are kept for the store\'s records without your details. This cannot be undone.',
         ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete', style: TextStyle(color: Brand.red, fontWeight: FontWeight.w800)),
+          ),
+        ],
       ),
     );
+    if (ok != true || !context.mounted) return;
+    try {
+      await app.deleteAccount();
+    } catch (e) {
+      if (context.mounted) showError(context, e);
+      return;
+    }
+    if (!context.mounted) return;
+    showToast(context, 'Your account has been deleted');
+    Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
   }
 
   Future<void> _logout(BuildContext context, AppState app) async {
@@ -256,7 +275,8 @@ class ProfileScreen extends StatelessWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
-    app.logout();
+    await app.logout();
+    if (!context.mounted) return;
     Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
   }
 }

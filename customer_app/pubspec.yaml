@@ -1,7 +1,7 @@
 name: clickmark24
 description: "ClickMark24 customer app: order chai, snacks and everyday items."
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ^3.14.0

@@ -130,6 +130,15 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             SliverToBoxAdapter(child: _PromiseStrip(isOpen: app.settings.isOpen)),
+            if (app.catalogError != null && app.products.isEmpty)
+              SliverToBoxAdapter(
+                child: EmptyView(
+                  icon: Icons.wifi_off_rounded,
+                  title: "Couldn't load the menu",
+                  text: app.catalogError,
+                  action: TextButton(onPressed: app.refresh, child: const Text('Try again')),
+                ),
+              ),
             SliverToBoxAdapter(child: _CategoryStrip(categories: app.categories)),
             SliverToBoxAdapter(
               child: FadeSlideIn(

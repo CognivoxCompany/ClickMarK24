@@ -26,7 +26,7 @@ class AddressesScreen extends StatelessWidget {
             child: Column(
               children: [
                 for (var i = 0; i < app.addresses.length; i++)
-                  AddressCard(index: i, selected: i == app.defaultAddress, onTap: () => app.setDefaultAddress(i), showDelete: true),
+                  AddressCard(index: i, selected: i == app.defaultAddress, onTap: () => _run(context, () => app.setDefaultAddress(i)), showDelete: true),
                 const SizedBox(height: 6),
                 OutlinedButton.icon(
                   onPressed: add,
@@ -88,7 +88,7 @@ class AddressCard extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true) app.removeAddress(index);
+    if (ok == true && context.mounted) await _run(context, () => app.removeAddress(index));
   }
 
   @override
@@ -158,3 +158,12 @@ IconData addressIcon(String label) => switch (label) {
   'Office' => Icons.apartment_outlined,
   _ => Icons.location_on_outlined,
 };
+
+/// Runs a server call and shows its error, if any.
+Future<void> _run(BuildContext context, Future<void> Function() action) async {
+  try {
+    await action();
+  } catch (e) {
+    if (context.mounted) showError(context, e);
+  }
+}

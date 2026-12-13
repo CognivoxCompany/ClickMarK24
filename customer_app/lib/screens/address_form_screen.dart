@@ -56,6 +56,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   late double? _lat = _old?.lat;
   late double? _lng = _old?.lng;
   bool _locating = false;
+  bool _saving = false;
 
   Future<void> _useCurrentLocation() async {
     FocusScope.of(context).unfocus();
@@ -105,8 +106,8 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     super.dispose();
   }
 
-  void _save() {
-    if (!_form.currentState!.validate()) return;
+  Future<void> _save() async {
+    if (_saving || !_form.currentState!.validate()) return;
     final a = Address(
       label: _label,
       name: _name.text.trim(),
@@ -119,12 +120,21 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
       lat: _lat,
       lng: _lng,
     );
-    if (_editing) {
-      _app.updateAddress(widget.editIndex!, a);
-      if (_makeDefault) _app.setDefaultAddress(widget.editIndex!);
-    } else {
-      _app.addAddress(a, makeDefault: _makeDefault);
+    setState(() => _saving = true);
+    try {
+      if (_editing) {
+        await _app.updateAddress(widget.editIndex!, a, makeDefault: _makeDefault);
+      } else {
+        await _app.addAddress(a, makeDefault: _makeDefault);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        showError(context, e);
+      }
+      return;
     }
+    if (!mounted) return;
     Navigator.pop(context);
     showToast(context, _editing ? 'Address updated' : 'Address saved');
   }
@@ -299,6 +309,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                 label: _editing ? 'Update Address' : 'Save Address',
                 icon: _editing ? Icons.check_circle_outline : Icons.save_outlined,
                 onPressed: _save,
+                loading: _saving,
               ),
             ),
           ],

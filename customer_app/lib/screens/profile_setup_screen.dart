@@ -20,6 +20,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   late final AppState _app = context.read<AppState>();
   late final _name = TextEditingController(text: _app.name);
   late final _email = TextEditingController(text: _app.email);
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -28,13 +29,24 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
+    if (_saving) return;
     final email = _email.text.trim();
     if (email.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
       showError(context, 'Enter a valid email address');
       return;
     }
-    _app.saveProfile(newName: _name.text, newEmail: email);
+    setState(() => _saving = true);
+    try {
+      await _app.saveProfile(newName: _name.text, newEmail: email);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        showError(context, e);
+      }
+      return;
+    }
+    if (!mounted) return;
     if (widget.editing) {
       Navigator.pop(context);
       showToast(context, 'Profile updated');
@@ -105,7 +117,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           ),
         ),
         const SizedBox(height: 22),
-        GradientButton(label: 'Save Profile', icon: Icons.how_to_reg_outlined, onPressed: _name.text.trim().length >= 2 ? _save : null),
+        GradientButton(label: 'Save Profile', icon: Icons.how_to_reg_outlined, onPressed: _name.text.trim().length >= 2 ? _save : null, loading: _saving),
       ],
     );
 

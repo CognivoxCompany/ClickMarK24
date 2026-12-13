@@ -194,3 +194,32 @@ describe('customer app extras', () => {
     assert.equal((await byPhone('7000000001').expect(200)).body.id, fresh.id); // same account next time
   });
 });
+
+describe('account deletion', () => {
+  const asPhone = (phone) => ({
+    get: (url) => request(app).get(url).set('x-dev-role', 'customer').set('x-dev-phone', phone),
+    post: (url) => request(app).post(url).set('x-dev-role', 'customer').set('x-dev-phone', phone),
+    put: (url) => request(app).put(url).set('x-dev-role', 'customer').set('x-dev-phone', phone),
+    del: (url) => request(app).delete(url).set('x-dev-role', 'customer').set('x-dev-phone', phone),
+  });
+
+  it('refuses while an order is in progress, then erases the account once it is closed', async () => {
+    const c = asPhone('7000000099');
+    const first = (await c.get('/api/customer/me').expect(200)).body;
+    await c.put('/api/customer/me').send({ name: 'Delete Me' }).expect(200);
+    await c.post('/api/customer/addresses').send(home).expect(201);
+    const placed = await c.post('/api/customer/orders').send({ items: [{ productId: 'p-1', qty: 4 }], address: home });
+    assert.equal(placed.status, 201, JSON.stringify(placed.body));
+    const o = placed.body;
+
+    await c.del('/api/customer/me').expect(409);
+    await c.post(`/api/customer/orders/${o.id}/cancel`).send({}).expect(200);
+    await c.del('/api/customer/me').expect(204);
+
+    // Same number again = a brand-new, empty account; the old order stays but has no personal link left.
+    const again = (await c.get('/api/customer/me').expect(200)).body;
+    assert.notEqual(again.id, first.id);
+    assert.equal(again.addresses.length, 0);
+    assert.equal((await c.get('/api/customer/orders').expect(200)).body.items?.length ?? 0, 0);
+  });
+});

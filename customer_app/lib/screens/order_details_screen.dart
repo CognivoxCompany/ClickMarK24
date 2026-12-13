@@ -30,7 +30,13 @@ class OrderDetailsScreen extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true) app.cancelOrder(o);
+    if (ok != true) return;
+    try {
+      await app.cancelOrder(o);
+      if (context.mounted) showToast(context, 'Order cancelled');
+    } catch (e) {
+      if (context.mounted) showError(context, e);
+    }
   }
 
   @override

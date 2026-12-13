@@ -10,6 +10,21 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import 'animations.dart';
 
+/// A product or category picture: a web link (images uploaded in the admin panel) or a bundled asset.
+Widget appImage(String src, {BoxFit fit = BoxFit.cover, FilterQuality filterQuality = FilterQuality.medium}) {
+  if (!src.startsWith('http')) return Image.asset(src, fit: fit, filterQuality: filterQuality);
+  return Image.network(
+    src,
+    fit: fit,
+    filterQuality: filterQuality,
+    loadingBuilder: (_, child, progress) => progress == null ? child : const ColoredBox(color: Brand.cream),
+    errorBuilder: (_, _, _) => const ColoredBox(
+      color: Brand.cream,
+      child: Center(child: Icon(Icons.image_not_supported_outlined, color: Brand.muted)),
+    ),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Brand
 // ---------------------------------------------------------------------------
@@ -641,12 +656,12 @@ class _WholePhoto extends StatelessWidget {
         children: [
           ImageFiltered(
             imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14, tileMode: TileMode.mirror),
-            child: Image.asset(asset, fit: BoxFit.cover, filterQuality: FilterQuality.low),
+            child: appImage(asset, fit: BoxFit.cover, filterQuality: FilterQuality.low),
           ),
           ColoredBox(color: Colors.black.withValues(alpha: 0.06)),
           Padding(
             padding: padding,
-            child: Image.asset(asset, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+            child: appImage(asset, fit: BoxFit.contain),
           ),
         ],
       ),

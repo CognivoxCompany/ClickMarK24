@@ -2,13 +2,34 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 
-import '../data/mock_data.dart' as mock;
+import '../data/api.dart';
 import '../data/models.dart';
 
 /// App-wide state: login, profile, cart, orders and franchise enquiries.
-/// Everything is in memory for now. When the backend is ready, replace the
-/// method bodies with API calls (and Firebase phone auth for login).
+/// Catalog, profile, addresses and orders come from the backend (/api/customer/*);
+/// the cart, favourites, recent searches and ratings are kept on the phone.
 class AppState extends ChangeNotifier {
+  final Api _api = Api.instance;
+
+  // ---------- Start-up ----------
+  bool ready = false;
+
+  /// Set when the catalog could not be loaded (no internet / server down). Pull to refresh retries.
+  String? catalogError;
+
+  /// Called once by the splash screen: Firebase, saved session, catalog and (if signed in) profile + orders.
+  Future<void> init() async {
+    if (ready) return;
+    await _api.init();
+    _restoreLocal();
+    await Future.wait([
+      loadCatalog(),
+      if (_api.isSignedIn) _loadAccount(),
+    ]);
+    ready = true;
+    notifyListeners();
+  }
+
   // ---------- Bottom bar ----------
   int tab = 0;
 
@@ -18,15 +39,50 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------- Catalog ----------
-  List<Category> get categories => [...mock.categories]..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-  List<Product> get products => mock.products;
-  StoreSettings get settings => mock.storeSettings;
+  List<Category> _categories = [];
+  List<Product> _products = [];
+  StoreSettings settings = const StoreSettings(storeName: 'ClickMark24', phone: '', deliveryCharge: 0, freeDeliveryAbove: 0);
 
-  Category? categoryById(String id) => mock.categories.where((c) => c.id == id).firstOrNull;
-  Product? productById(String id) => mock.products.where((p) => p.id == id).firstOrNull;
-  List<Product> get popular => [for (final id in mock.popularIds) ?productById(id)];
-  List<Product> get recommended => [for (final id in mock.recommendedIds) ?productById(id)];
-  List<String> get popularSearches => mock.popularSearches;
+  List<Category> get categories => _categories;
+  List<Product> get products => _products;
+
+  Future<void> loadCatalog() async {
+    try {
+      final results = await Future.wait([
+        _api.get('/api/customer/store'),
+        _api.get('/api/customer/categories'),
+        _api.get('/api/customer/products'),
+      ]);
+      settings = StoreSettings.fromJson(results[0] as Map);
+      _categories = [for (final c in results[1] as List) Category.fromJson(c as Map)]
+        ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+      _products = [for (final p in results[2] as List) Product.fromJson(p as Map)];
+      catalogError = null;
+    } catch (e) {
+      catalogError = e.toString();
+    }
+    notifyListeners();
+  }
+
+  Category? categoryById(String id) => _categories.where((c) => c.id == id).firstOrNull;
+  Product? productById(String id) => _products.where((p) => p.id == id).firstOrNull;
+
+  /// "Popular" on Home: tagged products (Bestseller, New Arrival...) first, then other in-stock items.
+  List<Product> get popular {
+    final tagged = _products.where((p) => p.available && p.tag != null);
+    final rest = _products.where((p) => p.available && p.tag == null);
+    return [...tagged, ...rest].take(6).toList();
+  }
+
+  /// "Recommended for You": in-stock items not already shown in Popular, discounted ones first.
+  List<Product> get recommended {
+    final shown = popular.map((p) => p.id).toSet();
+    final list = _products.where((p) => p.available && !shown.contains(p.id)).toList()
+      ..sort((a, b) => b.discountPercent.compareTo(a.discountPercent));
+    return list.take(6).toList();
+  }
+
+  List<String> get popularSearches => [for (final c in _categories.take(6)) c.name];
 
   List<Product> search(String query) {
     final q = query.trim().toLowerCase();
@@ -46,11 +102,13 @@ class AppState extends ChangeNotifier {
       ..removeWhere((e) => e.toLowerCase() == q.toLowerCase())
       ..insert(0, q);
     if (recentSearches.length > 6) recentSearches.removeLast();
+    _saveLocal();
     notifyListeners();
   }
 
   void clearRecentSearches() {
     recentSearches.clear();
+    _saveLocal();
     notifyListeners();
   }
 
@@ -62,65 +120,111 @@ class AppState extends ChangeNotifier {
   String name = '';
   String email = '';
   final List<Address> addresses = [];
-  int defaultAddress = 0;
 
-  Address? get selectedAddress => addresses.isEmpty ? null : addresses[defaultAddress.clamp(0, addresses.length - 1)];
-
-  bool get isLoggedIn => phone != null && name.isNotEmpty;
-
-  Future<void> sendOtp(String number) async {
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (!RegExp(r'^\d{10}$').hasMatch(number)) throw 'Enter a valid 10-digit mobile number';
+  int get defaultAddress {
+    final i = addresses.indexWhere((a) => a.isDefault);
+    return i < 0 ? 0 : i;
   }
+
+  Address? get selectedAddress => addresses.isEmpty ? null : addresses[defaultAddress];
+
+  bool get isLoggedIn => _api.isSignedIn && phone != null && name.isNotEmpty;
+
+  Future<void> sendOtp(String number) => _api.sendOtp(number);
+
+  /// True when Android read the OTP SMS by itself.
+  bool get otpAutoFilled => _api.hasAutoCredential;
 
   /// Returns true when this is a new customer (needs name).
   Future<bool> verifyOtp(String number, String otp) async {
-    await Future.delayed(const Duration(milliseconds: 500));
-    if (otp != mock.demoOtp) throw 'Wrong OTP, please try again';
-    phone = number;
-    notifyListeners();
+    await _api.verifyOtp(number, otp);
+    await _loadAccount();
     return name.isEmpty;
   }
 
-  void saveProfile({required String newName, String newEmail = ''}) {
-    name = newName.trim();
-    email = newEmail.trim();
+  Future<void> _loadAccount() async {
+    try {
+      _applyProfile(await _api.get('/api/customer/me') as Map);
+    } on ApiException catch (e) {
+      if (e.status == 401 || e.status == 403) {
+        await _api.signOut(); // token no longer valid, or account blocked
+        _clearAccount();
+        notifyListeners();
+        if (e.status == 403) rethrow;
+        return;
+      }
+      rethrow;
+    }
+    await loadOrders();
+  }
+
+  void _applyProfile(Map j) {
+    phone = '${j['phone'] ?? ''}';
+    name = '${j['name'] ?? ''}';
+    email = '${j['email'] ?? ''}';
+    _setAddresses(j['addresses']);
     notifyListeners();
   }
 
-  void addAddress(Address a, {bool makeDefault = false}) {
-    addresses.add(a);
-    if (makeDefault || addresses.length == 1) defaultAddress = addresses.length - 1;
-    _addDemoHistory();
+  void _setAddresses(Object? list) {
+    addresses
+      ..clear()
+      ..addAll([for (final a in (list as List? ?? const [])) Address.fromJson(a as Map)]);
+  }
+
+  Future<void> saveProfile({required String newName, String newEmail = ''}) async {
+    _applyProfile(await _api.put('/api/customer/me', {'name': newName.trim(), 'email': newEmail.trim()}) as Map);
+  }
+
+  Future<void> addAddress(Address a, {bool makeDefault = false}) async {
+    await _api.post('/api/customer/addresses', a.toJson(makeDefault: makeDefault || addresses.isEmpty));
+    await _reloadAddresses();
+  }
+
+  Future<void> updateAddress(int index, Address a, {bool makeDefault = false}) async {
+    final id = addresses[index].id;
+    await _api.put('/api/customer/addresses/$id', a.toJson(makeDefault: makeDefault || addresses[index].isDefault));
+    await _reloadAddresses();
+  }
+
+  Future<void> removeAddress(int index) async {
+    _setAddresses(await _api.delete('/api/customer/addresses/${addresses[index].id}'));
     notifyListeners();
   }
 
-  void updateAddress(int index, Address a) {
-    addresses[index] = a;
+  Future<void> setDefaultAddress(int index) async {
+    if (addresses[index].isDefault) return;
+    _setAddresses(await _api.patch('/api/customer/addresses/${addresses[index].id}/default'));
     notifyListeners();
   }
 
-  void removeAddress(int index) {
-    addresses.removeAt(index);
-    if (defaultAddress >= addresses.length) defaultAddress = 0;
+  Future<void> _reloadAddresses() async {
+    _setAddresses(await _api.get('/api/customer/addresses'));
     notifyListeners();
   }
 
-  void setDefaultAddress(int index) {
-    defaultAddress = index;
+  /// Deletes the customer's account on the server (name, number, email, addresses, login), then signs out.
+  Future<void> deleteAccount() async {
+    await _api.delete('/api/customer/me');
+    await logout();
+  }
+
+  Future<void> logout() async {
+    await _api.signOut();
+    _clearAccount();
+    tab = 0;
+    cart.clear();
+    _saveLocal();
     notifyListeners();
   }
 
-  void logout() {
+  void _clearAccount() {
     phone = null;
     name = '';
     email = '';
     addresses.clear();
-    defaultAddress = 0;
-    tab = 0;
-    favourites.clear();
-    cart.clear();
-    notifyListeners();
+    orders.clear();
+    _pollTimer?.cancel();
   }
 
   // ---------- Notifications ----------
@@ -132,16 +236,18 @@ class AppState extends ChangeNotifier {
 
   void markNotificationsSeen() {
     notificationsSeenAt = DateTime.now();
+    _saveLocal();
     notifyListeners();
   }
 
-  // ---------- Favourites (kept on the phone for now) ----------
+  // ---------- Favourites (kept on the phone) ----------
   final Set<String> favourites = {};
 
   bool isFavourite(String productId) => favourites.contains(productId);
 
   void toggleFavourite(String productId) {
     if (!favourites.remove(productId)) favourites.add(productId);
+    _saveLocal();
     notifyListeners();
   }
 
@@ -160,10 +266,12 @@ class AppState extends ChangeNotifier {
     return out;
   }
 
-  /// Fake refresh until the API exists (pull-to-refresh).
+  /// Pull-to-refresh: catalog, and orders when signed in.
   Future<void> refresh() async {
-    await Future.delayed(const Duration(milliseconds: 900));
-    notifyListeners();
+    await Future.wait([
+      loadCatalog(),
+      if (isLoggedIn) loadOrders().catchError((_) {}),
+    ]);
   }
 
   // ---------- Cart ----------
@@ -178,6 +286,7 @@ class AppState extends ChangeNotifier {
     } else {
       cart[productId] = qty;
     }
+    _saveLocal();
     notifyListeners();
   }
 
@@ -185,6 +294,7 @@ class AppState extends ChangeNotifier {
 
   void clearCart() {
     cart.clear();
+    _saveLocal();
     notifyListeners();
   }
 
@@ -207,53 +317,67 @@ class AppState extends ChangeNotifier {
   int get belowMinimum => cart.isEmpty ? 0 : (settings.minOrderValue - subtotal).clamp(0, settings.minOrderValue);
   bool get canCheckout => cart.isNotEmpty && !cartHasUnavailable && belowMinimum == 0;
 
-  // ---------- Ratings (kept on the phone for now) ----------
+  // ---------- Ratings (kept on the phone) ----------
   final Map<String, int> ratings = {};
   void rateOrder(String orderId, int stars) {
     ratings[orderId] = stars;
+    _saveLocal();
     notifyListeners();
   }
 
   // ---------- Orders ----------
   final List<Order> orders = [];
-  int _nextOrderNo = 1015;
+  Timer? _pollTimer;
 
   List<Order> get activeOrders => orders.where((o) => o.isActive).toList();
   List<Order> get completedOrders => orders.where((o) => o.status == 'Delivered').toList();
   List<Order> get cancelledOrders => orders.where((o) => o.isClosed).toList();
 
-  /// DEMO ONLY: two past orders so My Orders is not empty after the first login.
-  void _addDemoHistory() {
-    if (orders.isNotEmpty || addresses.isEmpty) return;
-    final a = addresses.first;
-    OrderItem item(String id, int qty) {
-      final p = productById(id)!;
-      return OrderItem(productId: p.id, name: p.name, price: p.price, qty: qty);
+  Future<void> loadOrders() async {
+    final res = await _api.get('/api/customer/orders?limit=50') as Map;
+    final list = [for (final o in res['orders'] as List) Order.fromJson(o as Map)];
+    // The list has no delivery partner details: keep the ones already known, fetch the rest for active orders.
+    for (final o in list) {
+      final old = orderById(o.id);
+      o.deliveryPersonName ??= old?.deliveryPersonName;
+      o.deliveryPersonPhone ??= old?.deliveryPersonPhone;
     }
+    orders
+      ..clear()
+      ..addAll(list);
+    notifyListeners();
+    await Future.wait([for (final o in activeOrders) loadOrder(o.id).catchError((_) {})]);
+    _schedulePolling();
+  }
 
-    Order make(String id, int daysAgo, String status, List<OrderItem> items) {
-      final at = DateTime.now().subtract(Duration(days: daysAgo, hours: 3));
-      final sub = items.fold(0, (s, i) => s + i.total);
-      return Order(
-        id: id,
-        customerName: name,
-        phone: phone ?? '',
-        address: a,
-        notes: '',
-        items: items,
-        subtotal: sub,
-        deliveryCharge: sub >= settings.freeDeliveryAbove ? 0 : settings.deliveryCharge,
-        createdAt: at,
-        status: status,
-        history: [StatusEvent('Placed', at), StatusEvent(status, at.add(const Duration(minutes: 40)))],
-        deliveryPersonName: status == 'Delivered' ? 'Ramesh Kumar' : null,
-      );
+  /// Fresh details and tracking for one order (status history + delivery partner).
+  Future<void> loadOrder(String id) async {
+    final o = Order.fromJson(await _api.get('/api/customer/orders/$id') as Map);
+    final i = orders.indexWhere((e) => e.id == id);
+    if (i < 0) {
+      orders.insert(0, o);
+    } else {
+      orders[i] = o;
     }
+    notifyListeners();
+  }
 
-    orders.addAll([
-      make('CM1012', 2, 'Delivered', [item('p-1', 2), item('p-9', 2), item('p-12', 1)]),
-      make('CM1009', 5, 'Cancelled', [item('p-8', 1)]),
-    ]);
+  /// While an order is on its way, check for status updates every 20 seconds.
+  void _schedulePolling() {
+    _pollTimer?.cancel();
+    if (activeOrders.isEmpty || !_api.isSignedIn) return;
+    _pollTimer = Timer.periodic(const Duration(seconds: 20), (t) async {
+      if (activeOrders.isEmpty || !_api.isSignedIn) {
+        t.cancel();
+        return;
+      }
+      try {
+        await Future.wait([for (final o in activeOrders) loadOrder(o.id)]);
+      } catch (_) {
+        // offline for now: try again on the next tick
+      }
+      if (activeOrders.isEmpty) t.cancel();
+    });
   }
 
   /// Adds the available items of a past order to the cart again.
@@ -266,66 +390,39 @@ class AppState extends ChangeNotifier {
         added++;
       }
     }
+    _saveLocal();
     notifyListeners();
     return added;
   }
 
-  /// Customer can cancel only before the store accepts. Later: PATCH /api/orders/:id/cancel
-  void cancelOrder(Order o) {
+  /// Customer can cancel only before the store accepts.
+  Future<void> cancelOrder(Order o) async {
     if (!o.canCancel) return;
-    o.status = 'Cancelled';
-    o.history.add(StatusEvent('Cancelled', DateTime.now(), note: 'Cancelled by customer'));
+    final updated = Order.fromJson(await _api.post('/api/customer/orders/${o.id}/cancel', {'reason': 'Cancelled by customer'}) as Map);
+    final i = orders.indexWhere((e) => e.id == o.id);
+    if (i >= 0) orders[i] = updated;
     notifyListeners();
   }
 
   Order? orderById(String id) => orders.where((o) => o.id == id).firstOrNull;
 
+  /// Places a Cash on Delivery order. Prices and the delivery charge are checked by the server.
   Future<String> placeOrder({required String customerName, required String phoneNo, required Address address, String notes = ''}) async {
-    await Future.delayed(const Duration(milliseconds: 700));
-    final now = DateTime.now();
-    final order = Order(
-      id: 'CM${_nextOrderNo++}',
-      customerName: customerName,
-      phone: phoneNo,
-      address: address,
-      notes: notes,
-      items: [for (final l in cartLines) OrderItem(productId: l.product.id, name: l.product.name, price: l.product.price, qty: l.qty)],
-      subtotal: subtotal,
-      deliveryCharge: deliveryCharge,
-      createdAt: now,
-      status: 'Placed',
-      history: [StatusEvent('Placed', now)],
-    );
+    final body = <String, Object?>{
+      'items': [for (final l in cartLines) {'productId': l.product.id, 'qty': l.qty}],
+      'notes': notes,
+      if (address.id != null) 'addressId': address.id else 'address': address.toJson(),
+    };
+    final order = Order.fromJson(await _api.post('/api/customer/orders', body) as Map);
     orders.insert(0, order);
     cart.clear();
+    _saveLocal();
     notifyListeners();
-    _simulateProgress(order);
+    _schedulePolling();
     return order.id;
   }
 
-  /// DEMO ONLY: moves the order through the statuses so tracking can be seen
-  /// without a backend. Remove when real status updates come from the API.
-  void _simulateProgress(Order order) {
-    const steps = ['Accepted', 'Preparing', 'Picked Up', 'Out for Delivery', 'Delivered'];
-    var i = 0;
-    Timer.periodic(const Duration(seconds: 8), (t) {
-      if (i >= steps.length || order.isClosed) {
-        t.cancel();
-        return;
-      }
-      order.status = steps[i++];
-      order.history.add(StatusEvent(order.status, DateTime.now()));
-      if (order.status == 'Picked Up' || order.status == 'Out for Delivery') {
-        order.deliveryPersonName = 'Ramesh Kumar';
-        order.deliveryPersonPhone = '9000000001';
-      }
-      notifyListeners();
-    });
-  }
-
   // ---------- Franchise ----------
-  int _nextEnquiryNo = 2041;
-
   /// Returns the enquiry reference ID.
   Future<String> submitFranchiseEnquiry({
     required String name,
@@ -336,8 +433,55 @@ class AppState extends ChangeNotifier {
     String investment = '',
     String message = '',
   }) async {
-    // Later: POST /api/franchise-enquiries
-    await Future.delayed(const Duration(milliseconds: 700));
-    return 'FRQ${_nextEnquiryNo++}';
+    final res = await _api.post('/api/customer/enquiries', {
+      'name': name,
+      'phone': phone.replaceAll(RegExp(r'\D'), ''),
+      'city': city,
+      'email': email,
+      'address': address,
+      'investment': investment,
+      'message': message,
+    }) as Map;
+    return '${res['referenceId'] ?? res['id']}';
+  }
+
+  // ---------- Saved on the phone ----------
+  void _restoreLocal() {
+    final p = _api.prefs;
+    favourites
+      ..clear()
+      ..addAll(p.getStringList('favourites') ?? const []);
+    recentSearches
+      ..clear()
+      ..addAll(p.getStringList('recentSearches') ?? const []);
+    cart.clear();
+    for (final e in p.getStringList('cart') ?? const <String>[]) {
+      final parts = e.split('=');
+      final qty = parts.length == 2 ? int.tryParse(parts[1]) : null;
+      if (qty != null && qty > 0) cart[parts[0]] = qty;
+    }
+    ratings.clear();
+    for (final e in p.getStringList('ratings') ?? const <String>[]) {
+      final parts = e.split('=');
+      final stars = parts.length == 2 ? int.tryParse(parts[1]) : null;
+      if (stars != null) ratings[parts[0]] = stars;
+    }
+    final seen = p.getString('notificationsSeenAt');
+    notificationsSeenAt = seen == null ? null : DateTime.tryParse(seen);
+  }
+
+  void _saveLocal() {
+    final p = _api.prefs;
+    p.setStringList('favourites', favourites.toList());
+    p.setStringList('recentSearches', recentSearches);
+    p.setStringList('cart', [for (final e in cart.entries) '${e.key}=${e.value}']);
+    p.setStringList('ratings', [for (final e in ratings.entries) '${e.key}=${e.value}']);
+    if (notificationsSeenAt != null) p.setString('notificationsSeenAt', notificationsSeenAt!.toIso8601String());
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
   }
 }

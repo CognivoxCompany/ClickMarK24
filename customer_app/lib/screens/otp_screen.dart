@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../data/mock_data.dart' show demoOtp;
+import '../data/api.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/animations.dart';
@@ -38,6 +38,8 @@ class _OtpScreenState extends State<OtpScreen> {
     for (final n in _nodes) {
       n.addListener(() => setState(() {}));
     }
+    // Android read the SMS by itself: sign in without typing.
+    if (context.read<AppState>().otpAutoFilled) WidgetsBinding.instance.addPostFrameCallback((_) => _verify());
   }
 
   void _startTimer() {
@@ -180,8 +182,10 @@ class _OtpScreenState extends State<OtpScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 14),
-          Pill(text: 'Demo OTP: $demoOtp', icon: Icons.info_outline, bg: Brand.greenLight, fg: Brand.green, fontSize: 13),
+          if (Api.instance.devMode) ...[
+            const SizedBox(height: 14),
+            Pill(text: 'Test login OTP: $devOtp', icon: Icons.info_outline, bg: Brand.greenLight, fg: Brand.green, fontSize: 13),
+          ],
           const SizedBox(height: 14),
           Row(
             children: [

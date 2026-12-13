@@ -184,7 +184,7 @@ class _CategoryHeader extends StatelessWidget {
                         shaderCallback: (r) =>
                             const LinearGradient(colors: [Colors.transparent, Colors.black], stops: [0, 0.5]).createShader(r),
                         blendMode: BlendMode.dstIn,
-                        child: Image.asset(category.image!, fit: BoxFit.cover),
+                        child: appImage(category.image!),
                       ),
                     ),
                   ),

@@ -129,7 +129,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   : Column(
                       children: [
                         for (var i = 0; i < app.addresses.length; i++)
-                          AddressCard(index: i, selected: i == app.defaultAddress, onTap: () => app.setDefaultAddress(i)),
+                          AddressCard(index: i, selected: i == app.defaultAddress, onTap: () => app.setDefaultAddress(i).catchError((Object e) {
+                            if (context.mounted) showError(context, e);
+                          })),
                       ],
                     ),
             ),

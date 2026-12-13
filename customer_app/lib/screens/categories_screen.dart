@@ -137,7 +137,7 @@ class _CategoryCard extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     if (category.image != null)
-                      Image.asset(category.image!, fit: BoxFit.cover, filterQuality: FilterQuality.medium)
+                      appImage(category.image!)
                     else
                       DecoratedBox(decoration: BoxDecoration(color: colors.accent.withValues(alpha: 0.15))),
                     DecoratedBox(
@@ -221,7 +221,7 @@ class _CategoryCard extends StatelessWidget {
                                   shape: BoxShape.circle,
                                   border: Border.all(color: Colors.white, width: 2),
                                 ),
-                                child: ClipOval(child: Image.asset(p.image!, fit: BoxFit.cover)),
+                                child: ClipOval(child: appImage(p.image!)),
                               ),
                             ),
                           if (more > 0)

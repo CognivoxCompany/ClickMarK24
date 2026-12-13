@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { notFound } from '../../lib/errors.js';
+import { conflict, notFound } from '../../lib/errors.js';
+import { firebaseAdminAuth, hasServiceAccount } from '../../lib/firebase.js';
+import { ACTIVE_STATUSES } from '../../lib/orderFlow.js';
+import { Order } from '../../models/Order.js';
 import { addressInput, normaliseAddresses, optionalEmail, validate } from '../../middleware/validate.js';
 import { newId } from '../../models/plugins.js';
 
@@ -37,6 +40,28 @@ router.put(
     res.json(profileJson(req.user));
   },
 );
+
+// DELETE /api/customer/me: deletes the customer's account (Play Store account-deletion requirement).
+// Their name, phone, email and saved addresses are erased and their Firebase login is removed.
+// Past orders stay for the store's accounts, no longer linked to a person. Signing in again
+// with the same number starts a brand-new account.
+router.delete('/me', async (req, res) => {
+  const u = req.user;
+  if (await Order.exists({ customerId: u._id, status: { $in: ACTIVE_STATUSES } })) {
+    throw conflict('You have an order in progress. You can delete your account once it is delivered or cancelled.');
+  }
+  const uids = [...new Set([u.firebaseUid, ...(u.firebaseUids || [])].filter(Boolean))];
+  if (hasServiceAccount()) await Promise.all(uids.map((uid) => firebaseAdminAuth().deleteUser(uid).catch(() => {})));
+  u.name = 'Deleted account';
+  u.phone = '';
+  u.email = '';
+  u.addresses = [];
+  u.active = false;
+  u.firebaseUid = undefined;
+  u.firebaseUids = undefined;
+  await u.save();
+  res.status(204).end();
+});
 
 // GET /api/customer/addresses
 router.get('/addresses', (req, res) => res.json(plain(req.user)));

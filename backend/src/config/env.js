@@ -44,6 +44,7 @@ export const env = {
   },
 
   // Dev-only: lets you call the API with an "x-dev-role" header instead of a Firebase token.
-  // Ignored when NODE_ENV=production.
-  authDevBypass: !isProd && bool(process.env.AUTH_DEV_BYPASS, false),
+  // Works only when NODE_ENV is explicitly "development" or "test". A server with NODE_ENV unset
+  // (as on most hosts) or "production" ignores AUTH_DEV_BYPASS, so a copied .env can't open the API.
+  authDevBypass: ['development', 'test'].includes(process.env.NODE_ENV) && bool(process.env.AUTH_DEV_BYPASS, false),
 };

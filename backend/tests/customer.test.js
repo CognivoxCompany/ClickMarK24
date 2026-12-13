@@ -168,3 +168,29 @@ describe('franchise enquiry', () => {
     await me().post('/api/customer/enquiries').send({ name: 'A', phone: '12', city: '' }).expect(400);
   });
 });
+
+describe('customer app extras', () => {
+  it('returns MRP and badge on products', async () => {
+    const p = (await request(app).get('/api/customer/products/p-1').expect(200)).body;
+    assert.equal(p.mrp, 25);
+    assert.equal(p.tag, 'Bestseller');
+  });
+
+  it('keeps the GPS position of an address on the order', async () => {
+    const a = (await me().post('/api/customer/addresses').send({ ...home, lat: 31.22, lng: 75.77 }).expect(201)).body;
+    assert.equal(a.lat, 31.22);
+    const o = (await me().post('/api/customer/orders').send({ items: [{ productId: 'p-1', qty: 3 }], addressId: a.id }).expect(201)).body;
+    assert.equal(o.address.lat, 31.22);
+    assert.equal(o.address.lng, 75.77);
+  });
+
+  it('dev login by phone signs in (and creates) the customer with that number', async () => {
+    const byPhone = (phone) => request(app).get('/api/customer/me').set('x-dev-role', 'customer').set('x-dev-phone', phone);
+    const existing = (await byPhone('+91 98765 43210').expect(200)).body;
+    assert.equal(existing.id, 'u-1');
+    const fresh = (await byPhone('7000000001').expect(200)).body;
+    assert.equal(fresh.phone, '7000000001');
+    assert.equal(fresh.profileComplete, false);
+    assert.equal((await byPhone('7000000001').expect(200)).body.id, fresh.id); // same account next time
+  });
+});

@@ -12,6 +12,8 @@ const productBody = z.object({
   name: z.string().trim().min(2).max(80),
   categoryId: z.string().min(1).nullable(),
   price: z.number().min(0).max(100000),
+  mrp: z.number().min(0).max(100000).nullable().default(null),
+  tag: z.string().trim().max(30).default(''),
   description: z.string().trim().max(1000).default(''),
   image: z.string().max(500).default(''),
   available: z.boolean().default(true),

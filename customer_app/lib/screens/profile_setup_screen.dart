@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/animations.dart';
 import '../widgets/common.dart';
 import 'main_shell.dart';
 
@@ -46,72 +47,87 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   Widget build(BuildContext context) {
     final phone = _app.phone ?? '';
     final initial = _name.text.trim().isEmpty ? '?' : _name.text.trim()[0].toUpperCase();
-    return AuthScaffold(
-      topLeft: widget.editing
-          ? IconButton(
-              icon: const Icon(Icons.arrow_back, color: Colors.white, size: 28),
-              onPressed: () => Navigator.pop(context),
-            )
-          : null,
-      card: Column(
-        children: [
-          Text(
-            widget.editing ? 'Edit Profile' : 'Set Up Your Profile',
-            style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800, color: Brand.brownDark),
+    final form = Column(
+      children: [
+        Text(
+          widget.editing ? 'Edit Profile' : 'Set Up Your Profile',
+          style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800, color: Brand.brownDark),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          widget.editing ? 'Update your name and email' : 'Just a few details to get you started on ClickMark24',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Brand.muted),
+        ),
+        const SizedBox(height: 18),
+        Container(
+          width: 110,
+          height: 110,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Brand.creamDeep,
+            border: Border.all(color: Colors.white, width: 5),
+            boxShadow: [BoxShadow(color: Brand.orange.withValues(alpha: 0.2), blurRadius: 14)],
           ),
-          const SizedBox(height: 6),
-          const Text(
-            'Just a few details to get you started on ClickMark24',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Brand.muted),
+          child: Text(
+            initial,
+            style: const TextStyle(fontSize: 46, fontWeight: FontWeight.w800, color: Brand.brownMid),
           ),
-          const SizedBox(height: 18),
-          Container(
-            width: 110,
-            height: 110,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Brand.creamDeep,
-              border: Border.all(color: Colors.white, width: 5),
-              boxShadow: [BoxShadow(color: Brand.orange.withValues(alpha: 0.2), blurRadius: 14)],
-            ),
-            child: Text(
-              initial,
-              style: const TextStyle(fontSize: 46, fontWeight: FontWeight.w800, color: Brand.brownMid),
-            ),
+        ),
+        const SizedBox(height: 20),
+        _Field(icon: Icons.person_outline, label: 'Full Name', required: true, controller: _name, onChanged: () => setState(() {})),
+        const SizedBox(height: 12),
+        _Field(icon: Icons.mail_outline, label: 'Email Address (Optional)', controller: _email, keyboard: TextInputType.emailAddress),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F8EC),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFD4E7C5)),
           ),
-          const SizedBox(height: 20),
-          _Field(icon: Icons.person_outline, label: 'Full Name', required: true, controller: _name, onChanged: () => setState(() {})),
-          const SizedBox(height: 12),
-          _Field(icon: Icons.mail_outline, label: 'Email Address (Optional)', controller: _email, keyboard: TextInputType.emailAddress),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F8EC),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFD4E7C5)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.phone_outlined, color: Brand.brownMid),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Mobile Number', style: TextStyle(fontSize: 12.5, color: Brand.muted)),
-                      Text('+91 $phone', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                    ],
-                  ),
+          child: Row(
+            children: [
+              const Icon(Icons.phone_outlined, color: Brand.brownMid),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Mobile Number', style: TextStyle(fontSize: 12.5, color: Brand.muted)),
+                    Text('+91 $phone', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  ],
                 ),
-                const Pill(text: 'Verified', icon: Icons.check_circle, bg: Brand.greenLight, fg: Brand.green, fontSize: 13),
-              ],
+              ),
+              const Pill(text: 'Verified', icon: Icons.check_circle, bg: Brand.greenLight, fg: Brand.green, fontSize: 13),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        GradientButton(label: 'Save Profile', icon: Icons.how_to_reg_outlined, onPressed: _name.text.trim().length >= 2 ? _save : null),
+      ],
+    );
+
+    if (!widget.editing) return AuthScaffold(card: form);
+
+    // Edit Profile: same look as the other inner pages; the header stays put and only the form can scroll.
+    return Scaffold(
+      body: Column(
+        children: [
+          const BrandHeader(showCart: false),
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+              child: FadeSlideIn(
+                child: Card(
+                  child: Padding(padding: const EdgeInsets.fromLTRB(18, 22, 18, 20), child: form),
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 22),
-          GradientButton(label: 'Save Profile', icon: Icons.how_to_reg_outlined, onPressed: _name.text.trim().length >= 2 ? _save : null),
         ],
       ),
     );

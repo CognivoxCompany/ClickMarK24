@@ -57,6 +57,8 @@ export const addressInput = z
     city: z.string().trim().max(80).default(''),
     state: z.string().trim().max(80).default(''),
     pincode: z.string().trim().max(10).default(''),
+    lat: z.number().min(-90).max(90).nullable().default(null),
+    lng: z.number().min(-180).max(180).nullable().default(null),
     isDefault: z.boolean().default(false),
   })
   .refine((a) => addressLine(a).length >= 3, { message: 'Enter the house / street (or line) of the address', path: ['house'] })

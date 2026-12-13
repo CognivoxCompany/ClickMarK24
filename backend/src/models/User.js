@@ -16,6 +16,8 @@ const addressSchema = new mongoose.Schema(
     city: { type: String, default: '' },
     state: { type: String, default: '' },
     pincode: { type: String, default: '' },
+    lat: { type: Number, default: null }, // GPS position from "Use my current location"
+    lng: { type: Number, default: null },
     isDefault: { type: Boolean, default: false },
   },
   { toJSON },

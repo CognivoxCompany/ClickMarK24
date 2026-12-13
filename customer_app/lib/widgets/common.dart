@@ -206,28 +206,36 @@ class AuthScaffold extends StatelessWidget {
           SafeArea(
             child: Stack(
               children: [
-                SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(22, 24, 22, 220),
-                  child: Column(
-                    children: [
-                      const BrandLogo(vertical: true, size: 1.2),
-                      const SizedBox(height: 28),
-                      FadeSlideIn(
-                        delay: const Duration(milliseconds: 250),
-                        duration: const Duration(milliseconds: 600),
-                        offset: const Offset(0, 0.2),
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF8F1),
-                            borderRadius: BorderRadius.circular(28),
-                            boxShadow: [BoxShadow(color: Brand.orange.withValues(alpha: 0.25), blurRadius: 30, spreadRadius: 2)],
+                LayoutBuilder(
+                  builder: (context, box) => SingleChildScrollView(
+                    physics: const ClampingScrollPhysics(),
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.fromLTRB(22, 24, 22, 24),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: box.maxHeight - 48),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const BrandLogo(vertical: true, size: 1.2),
+                          const SizedBox(height: 28),
+                          FadeSlideIn(
+                            delay: const Duration(milliseconds: 250),
+                            duration: const Duration(milliseconds: 600),
+                            offset: const Offset(0, 0.2),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFF8F1),
+                                borderRadius: BorderRadius.circular(28),
+                                boxShadow: [BoxShadow(color: Brand.orange.withValues(alpha: 0.25), blurRadius: 30, spreadRadius: 2)],
+                              ),
+                              child: card,
+                            ),
                           ),
-                          child: card,
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
                 if (topLeft != null) Positioned(left: 4, top: 4, child: topLeft!),

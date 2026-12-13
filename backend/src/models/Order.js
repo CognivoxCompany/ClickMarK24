@@ -24,6 +24,8 @@ const addressSchema = new mongoose.Schema(
     city: String,
     state: String,
     pincode: String,
+    lat: Number,
+    lng: Number,
   },
   { _id: false },
 );

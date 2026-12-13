@@ -25,21 +25,21 @@ export const categories = [
 
 // Added-on dates are spread over the last few weeks (days ago).
 export const products = [
-  { id: 'p-1', name: 'Masala Chai', categoryId: 'cat-1', price: 20, description: 'Traditional Indian masala chai with aromatic spices.', image: '/products/masala-chai.jpg', available: true, active: true, createdAt: minutesAgo(2 * 60 * 24 - 11 * 60) },
+  { id: 'p-1', mrp: 25, tag: 'Bestseller', name: 'Masala Chai', categoryId: 'cat-1', price: 20, description: 'Traditional Indian masala chai with aromatic spices.', image: '/products/masala-chai.jpg', available: true, active: true, createdAt: minutesAgo(2 * 60 * 24 - 11 * 60) },
   { id: 'p-2', name: 'Adrak Chai', categoryId: 'cat-1', price: 20, description: 'Ginger chai, fresh and hot.', image: '/products/ginger-tea.jpg', available: true, active: true, createdAt: minutesAgo(5 * 60 * 24 - 11 * 60) },
-  { id: 'p-3', name: 'Elaichi Chai', categoryId: 'cat-1', price: 25, description: 'Rich elaichi flavoured milk tea.', image: '/products/elaichi-chai.jpg', available: true, active: true, createdAt: minutesAgo(9 * 60 * 24 - 11 * 60) },
-  { id: 'p-4', name: 'Kulhad Chai', categoryId: 'cat-1', price: 30, description: 'Masala chai served in a clay cup.', image: '', available: true, active: true, createdAt: minutesAgo(14 * 60 * 24 - 11 * 60) },
+  { id: 'p-3', mrp: 30, name: 'Elaichi Chai', categoryId: 'cat-1', price: 25, description: 'Rich elaichi flavoured milk tea.', image: '/products/elaichi-chai.jpg', available: true, active: true, createdAt: minutesAgo(9 * 60 * 24 - 11 * 60) },
+  { id: 'p-4', tag: 'New Arrival', name: 'Kulhad Chai', categoryId: 'cat-1', price: 30, description: 'Masala chai served in a clay cup.', image: '', available: true, active: true, createdAt: minutesAgo(14 * 60 * 24 - 11 * 60) },
   { id: 'p-5', name: 'Green Tea', categoryId: 'cat-2', price: 30, description: 'Healthy and refreshing green tea.', image: '/products/green-tea.jpg', available: true, active: true, createdAt: minutesAgo(7 * 60 * 24 - 11 * 60) },
   { id: 'p-6', name: 'Lemon Tea', categoryId: 'cat-2', price: 25, description: 'Black tea with lemon and honey.', image: '', available: true, active: true, createdAt: minutesAgo(20 * 60 * 24 - 11 * 60) },
   { id: 'p-7', name: 'Strong Coffee', categoryId: 'cat-3', price: 40, description: 'Premium strong black coffee.', image: '/products/strong-coffee.jpg', available: true, active: true, createdAt: minutesAgo(25 * 60 * 24 - 11 * 60) },
-  { id: 'p-8', name: 'Cold Coffee', categoryId: 'cat-3', price: 80, description: 'Chilled and refreshing coffee.', image: '/products/cold-coffee.jpg', available: true, active: true, createdAt: minutesAgo(28 * 60 * 24 - 11 * 60) },
-  { id: 'p-9', name: 'Samosa', categoryId: 'cat-4', price: 30, description: 'Crispy and spicy potato samosa.', image: '/products/samosa.jpg', available: true, active: true, createdAt: minutesAgo(15 * 60 * 24 - 11 * 60) },
+  { id: 'p-8', mrp: 90, tag: 'Bestseller', name: 'Cold Coffee', categoryId: 'cat-3', price: 80, description: 'Chilled and refreshing coffee.', image: '/products/cold-coffee.jpg', available: true, active: true, createdAt: minutesAgo(28 * 60 * 24 - 11 * 60) },
+  { id: 'p-9', mrp: 35, tag: 'Bestseller', name: 'Samosa', categoryId: 'cat-4', price: 30, description: 'Crispy and spicy potato samosa.', image: '/products/samosa.jpg', available: true, active: true, createdAt: minutesAgo(15 * 60 * 24 - 11 * 60) },
   { id: 'p-10', name: 'Kachori', categoryId: 'cat-4', price: 25, description: 'Stuffed kachori with masala filling.', image: '/products/kachori.jpg', available: true, active: true, createdAt: minutesAgo(19 * 60 * 24 - 11 * 60) },
   { id: 'p-11', name: 'Veg Sandwich', categoryId: 'cat-4', price: 50, description: 'Fresh and healthy vegetable sandwich.', image: '/products/veg-sandwich.jpg', available: false, active: true, createdAt: minutesAgo(30 * 60 * 24 - 11 * 60) },
   { id: 'p-12', name: 'Biscuits', categoryId: 'cat-5', price: 15, description: 'Assorted everyday biscuits.', image: '/products/biscuits.jpg', available: true, active: true, createdAt: minutesAgo(40 * 60 * 24 - 11 * 60) },
-  { id: 'p-13', name: 'Cappuccino', categoryId: 'cat-3', price: 60, description: 'Rich and creamy coffee with fresh milk.', image: '/products/cappuccino.jpg', available: true, active: true, createdAt: minutesAgo(3 * 60 * 24 - 11 * 60) },
+  { id: 'p-13', tag: 'New Arrival', name: 'Cappuccino', categoryId: 'cat-3', price: 60, description: 'Rich and creamy coffee with fresh milk.', image: '/products/cappuccino.jpg', available: true, active: true, createdAt: minutesAgo(3 * 60 * 24 - 11 * 60) },
   { id: 'p-14', name: 'Veg Burger', categoryId: 'cat-4', price: 70, description: 'Classic veg burger with fresh veggies.', image: '/products/veg-burger.jpg', available: false, active: true, createdAt: minutesAgo(26 * 60 * 24 - 11 * 60) },
-  { id: 'p-15', name: 'Butter Cookies', categoryId: 'cat-5', price: 60, description: 'Premium butter cookies.', image: '/products/butter-cookies.jpg', available: true, active: true, createdAt: minutesAgo(45 * 60 * 24 - 11 * 60) },
+  { id: 'p-15', mrp: 70, name: 'Butter Cookies', categoryId: 'cat-5', price: 60, description: 'Premium butter cookies.', image: '/products/butter-cookies.jpg', available: true, active: true, createdAt: minutesAgo(45 * 60 * 24 - 11 * 60) },
   { id: 'p-16', name: 'Ginger Tea', categoryId: 'cat-2', price: 25, description: 'Hot tea with a fresh ginger flavour.', image: '/products/ginger-tea.jpg', available: true, active: true, createdAt: minutesAgo(33 * 60 * 24 - 11 * 60) },
 ];
 

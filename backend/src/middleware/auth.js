@@ -48,6 +48,15 @@ const userForToken = async (decoded) => {
 const devUser = async (req) => {
   const role = String(req.get('x-dev-role')).toLowerCase();
   if (!ROLES.includes(role)) throw unauthorized(`x-dev-role must be one of: ${ROLES.join(', ')}`);
+  // Customer app testing: "x-dev-phone: 9876543210" signs in as the customer with that number
+  // (created on first use), like a real phone OTP login would.
+  const devPhone = last10(req.get('x-dev-phone') || '');
+  if (role === 'customer' && /^\d{10}$/.test(devPhone)) {
+    return (
+      (await User.findOne({ role: 'customer', phone: devPhone })) ||
+      (await User.create({ _id: newId('u'), role: 'customer', phone: devPhone, name: '' }))
+    );
+  }
   const id = req.get('x-dev-user-id');
   if (id) {
     const user = await User.findById(id);

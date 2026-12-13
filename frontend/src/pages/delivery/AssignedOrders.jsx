@@ -16,12 +16,11 @@ import {
   WalletMinimal,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useData } from '../../context/DataContext';
-import { BellButton, Sheet, StatusChip, TopBar, deliveredAt, riderStatus } from '../../components/delivery/kit';
-import { ACTIVE_STATUSES } from '../../lib/constants';
-import { formatCurrency, formatDate, initials, isToday, phoneFmt } from '../../lib/format';
+import { BellButton, LoadError, Loading, Sheet, StatusChip, TopBar, riderStatus } from '../../components/delivery/kit';
+import { useApiData, useDeliveryRequest } from '../../components/delivery/useDeliveryApi';
+import { formatCurrency, formatDate, initials, phoneFmt } from '../../lib/format';
 
-const ONLINE_KEY = 'cm24-delivery-online';
+const POLL_MS = 30000; // pick up newly assigned orders without a manual refresh
 
 const TABS = [
   { key: 'assigned', label: 'Assigned Orders', tile: 'Assigned', icon: ClipboardList, tone: 'border-blue-200 bg-blue-50 text-blue-600' },
@@ -32,29 +31,43 @@ const TABS = [
 
 export default function AssignedOrders() {
   const { delivery, logout } = useAuth();
-  const { orders, deliveryStaff } = useData();
+  const request = useDeliveryRequest();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = TABS.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'assigned';
-  const [online, setOnline] = useState(() => localStorage.getItem(ONLINE_KEY) !== 'off');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [onlineSaving, setOnlineSaving] = useState(null); // the value being saved, shown right away
 
-  useEffect(() => localStorage.setItem(ONLINE_KEY, online ? 'on' : 'off'), [online]);
+  const summary = useApiData('/api/delivery/summary', { pollMs: POLL_MS });
+  const activeReq = useApiData('/api/delivery/orders?scope=active', { pollMs: POLL_MS });
+  const day = summary.data?.date;
+  const todayReq = useApiData(day ? `/api/delivery/orders?scope=history&date=${day}` : null, { pollMs: POLL_MS });
 
-  const me = deliveryStaff.find((d) => d.id === delivery.id) || delivery;
-  const mine = orders.filter((o) => o.deliveryPersonId === delivery.id);
-  const active = mine
-    .filter((o) => ACTIVE_STATUSES.includes(o.status))
-    .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
-  const delivered = mine.filter((o) => o.status === 'Delivered');
+  const me = delivery;
+  const active = activeReq.data || [];
   const lists = {
     assigned: active,
     picked: active.filter((o) => o.status === 'Picked Up'),
     out: active.filter((o) => o.status === 'Out for Delivery'),
-    done: delivered.filter((o) => isToday(deliveredAt(o))).sort((a, b) => new Date(deliveredAt(b)) - new Date(deliveredAt(a))),
+    done: todayReq.data || [],
   };
   const newCount = active.filter((o) => riderStatus(o.status) === 'Assigned').length;
   const shown = lists[tab];
+  const listReq = tab === 'done' ? todayReq : activeReq;
+  const online = onlineSaving ?? Boolean(summary.data?.online);
+
+  const toggleOnline = async () => {
+    const next = !online;
+    setOnlineSaving(next);
+    try {
+      await request('/api/delivery/me/online', { method: 'PATCH', body: { online: next } });
+      await summary.reload();
+    } catch {
+      /* keep the old value; the switch flips back below */
+    } finally {
+      setOnlineSaving(null);
+    }
+  };
 
   const selectTab = (key) => setParams(key === 'assigned' ? {} : { tab: key }, { replace: true });
 
@@ -82,12 +95,13 @@ export default function AssignedOrders() {
             <span className="mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-semibold text-brand-600">
               <Bike className="h-3.5 w-3.5 text-accent-600" /> Delivery Partner
             </span>
-            <p className="mt-1 text-xs text-brand-100">{delivered.length} deliveries completed</p>
+            <p className="mt-1 text-xs text-brand-100">{summary.data ? `${summary.data.totalDelivered} deliveries completed` : '\u00a0'}</p>
           </div>
           <button
             role="switch"
             aria-checked={online}
-            onClick={() => setOnline((v) => !v)}
+            onClick={toggleOnline}
+            disabled={!summary.data || onlineSaving !== null}
             className="flex shrink-0 items-center gap-1.5 rounded-full bg-white py-1 pl-2.5 pr-1 text-xs font-bold"
           >
             <span className={online ? 'text-green-700' : 'text-slate-500'}>{online ? 'Online' : 'Offline'}</span>
@@ -137,11 +151,19 @@ export default function AssignedOrders() {
           ))}
         </div>
 
-        {!online && tab !== 'done' && (
+        {summary.data && !online && tab !== 'done' && (
           <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">You are offline. Go online to get new orders.</p>
         )}
 
-        {shown.length === 0 ? (
+        {listReq.error && !listReq.data ? (
+          <div className="mt-4">
+            <LoadError error={listReq.error} onRetry={listReq.reload} />
+          </div>
+        ) : listReq.loading && !listReq.data ? (
+          <div className="mt-4">
+            <Loading text="Loading your orders…" />
+          </div>
+        ) : shown.length === 0 ? (
           <div className="mt-4 flex flex-col items-center rounded-2xl bg-white px-6 py-10 text-center ring-1 ring-slate-200">
             <PackageCheck className="h-10 w-10 text-slate-300" />
             <p className="mt-2 font-semibold text-slate-800">No orders here</p>

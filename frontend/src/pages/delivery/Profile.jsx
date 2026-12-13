@@ -1,17 +1,26 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Headset, LogOut, Mail, MapPin, Phone, CalendarDays } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useData } from '../../context/DataContext';
+import { apiFetch } from '../../lib/api';
+import { useApiData } from '../../components/delivery/useDeliveryApi';
 import { BackButton, Sheet, TopBar } from '../../components/delivery/kit';
 import { formatDate, initials, phoneFmt } from '../../lib/format';
 
 // Small profile screen (not in the mockups) so the bottom "Profile" tab and logout have a home.
 export default function DeliveryProfile() {
   const { delivery, logout } = useAuth();
-  const { deliveryStaff, orders, settings } = useData();
   const navigate = useNavigate();
-  const me = deliveryStaff.find((d) => d.id === delivery.id) || delivery;
-  const delivered = orders.filter((o) => o.deliveryPersonId === delivery.id && o.status === 'Delivered').length;
+  const meReq = useApiData('/api/delivery/me');
+  const summary = useApiData('/api/delivery/summary');
+  const [helpPhone, setHelpPhone] = useState('');
+  useEffect(() => {
+    apiFetch('/api/customer/store')
+      .then((s) => setHelpPhone(s.phone))
+      .catch(() => {});
+  }, []);
+  const me = meReq.data || delivery;
+  const delivered = summary.data?.totalDelivered ?? '–';
 
   const rows = [
     { icon: Mail, label: 'Email', value: me.email },
@@ -42,7 +51,7 @@ export default function DeliveryProfile() {
           ))}
         </ul>
         <a
-          href={`tel:${settings.phone}`}
+          href={helpPhone ? `tel:${helpPhone}` : undefined}
           className="flex items-center gap-3 rounded-2xl border border-accent-500/60 bg-brand-50 px-4 py-3 font-semibold text-brand-900"
         >
           <Headset className="h-5 w-5 text-accent-600" /> Need Help? Contact Admin

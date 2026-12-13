@@ -17,10 +17,9 @@ import {
   UserRound,
   WalletMinimal,
 } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
-import { useData } from '../../context/DataContext';
 import { ConfirmDialog, ProductThumb } from '../../components/ui';
-import { BackButton, Sheet, StatusChip, TopBar, formatStamp, fullAddress, historyAt, mapsLink, riderStatus } from '../../components/delivery/kit';
+import { useApiData, useDeliveryRequest } from '../../components/delivery/useDeliveryApi';
+import { BackButton, LoadError, Loading, Sheet, StatusChip, TopBar, formatStamp, fullAddress, historyAt, mapsLink, riderStatus } from '../../components/delivery/kit';
 import { formatCurrency, phoneFmt } from '../../lib/format';
 
 // The rider moves the order: Preparing -> Picked Up -> Out for Delivery -> Delivered.
@@ -41,11 +40,13 @@ const TIMELINE = [
 
 export default function DeliveryOrderDetails() {
   const { id } = useParams();
-  const { delivery } = useAuth();
-  const { orders, products, categories, settings, updateOrderStatus } = useData();
+  const request = useDeliveryRequest();
+  const details = useApiData(`/api/delivery/orders/${encodeURIComponent(id)}`);
   const [confirmDeliver, setConfirmDeliver] = useState(false);
   const [copied, setCopied] = useState(false);
-  const order = orders.find((o) => o.id === id && o.deliveryPersonId === delivery.id);
+  const [saving, setSaving] = useState(null); // status being saved
+  const [saveError, setSaveError] = useState('');
+  const order = details.data?.order;
 
   const header = (
     <TopBar left={<BackButton />}>
@@ -58,14 +59,35 @@ export default function DeliveryOrderDetails() {
       <>
         {header}
         <Sheet>
-          <div className="rounded-2xl bg-white px-6 py-10 text-center ring-1 ring-slate-200">
-            <p className="font-semibold text-slate-800">Order not found</p>
-            <p className="mt-1 text-sm text-slate-500">This order is not assigned to you.</p>
-          </div>
+          {details.loading ? (
+            <Loading text="Loading order…" />
+          ) : details.error?.status === 404 ? (
+            <div className="rounded-2xl bg-white px-6 py-10 text-center ring-1 ring-slate-200">
+              <p className="font-semibold text-slate-800">Order not found</p>
+              <p className="mt-1 text-sm text-slate-500">This order is not assigned to you.</p>
+            </div>
+          ) : (
+            <LoadError error={details.error} onRetry={details.reload} />
+          )}
         </Sheet>
       </>
     );
   }
+
+  const { items, pickup } = details.data;
+
+  const setStatus = async (next) => {
+    setSaving(next);
+    setSaveError('');
+    try {
+      await request(`/api/delivery/orders/${encodeURIComponent(order.id)}/status`, { method: 'PATCH', body: { status: next } });
+    } catch (err) {
+      setSaveError(err.message); // e.g. 409 when the admin changed the order meanwhile
+    } finally {
+      await details.reload();
+      setSaving(null);
+    }
+  };
 
   const status = riderStatus(order.status);
   const flowIdx = FLOW.indexOf(order.status);
@@ -75,7 +97,7 @@ export default function DeliveryOrderDetails() {
 
   const advance = (step) => {
     if (step.status === 'Delivered') setConfirmDeliver(true);
-    else updateOrderStatus(order.id, step.status, undefined, delivery.name);
+    else setStatus(step.status);
   };
 
   const copyId = async () => {
@@ -175,12 +197,11 @@ export default function DeliveryOrderDetails() {
             Ordered Products ({itemCount} {itemCount === 1 ? 'Item' : 'Items'})
           </h2>
           <ul className="divide-y divide-slate-100 px-3">
-            {order.items.map((i) => {
-              const product = products.find((p) => p.id === i.productId);
-              const category = categories.find((c) => c.id === product?.categoryId);
+            {items.map((i) => {
+              const category = i.category;
               return (
                 <li key={i.productId} className="flex items-center gap-3 py-2.5">
-                  <ProductThumb product={product ? { ...product, name: i.name } : null} emoji={category?.emoji} />
+                  <ProductThumb product={i.image ? { image: i.image, name: i.name } : null} emoji={category?.emoji} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-slate-900">{i.name}</p>
                     <p className="text-xs text-slate-500">{category?.name || 'Item'}</p>
@@ -215,13 +236,13 @@ export default function DeliveryOrderDetails() {
           </span>
           <div className="min-w-0 flex-1">
             <p className="font-bold text-slate-900">Pickup Details</p>
-            <p className="text-sm text-slate-700">{settings.storeName} – Main Store</p>
+            <p className="text-sm text-slate-700">{pickup.storeName} – Main Store</p>
           </div>
           <a
-            href={`tel:${settings.phone}`}
+            href={`tel:${pickup.phone}`}
             className="flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-violet-500 bg-white px-3 py-2 text-sm font-semibold text-violet-700"
           >
-            <Phone className="h-4 w-4" /> {phoneFmt(settings.phone)}
+            <Phone className="h-4 w-4" /> {phoneFmt(pickup.phone)}
           </a>
         </section>
 
@@ -240,7 +261,7 @@ export default function DeliveryOrderDetails() {
                 return (
                   <button
                     key={step.status}
-                    disabled={!next}
+                    disabled={!next || saving !== null}
                     onClick={() => advance(step)}
                     className={`flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2.5 text-sm font-bold transition ${
                       done
@@ -248,14 +269,15 @@ export default function DeliveryOrderDetails() {
                         : next
                           ? 'bg-linear-to-b from-accent-500 to-accent-600 text-white shadow-lg shadow-accent-600/30 active:scale-[0.98]'
                           : 'border-2 border-slate-300 bg-slate-100 text-slate-500'
-                    }`}
+                    } ${saving === step.status ? 'animate-pulse' : ''}`}
                   >
                     <Icon className="h-6 w-6" />
-                    <span className="leading-tight">{step.label}</span>
+                    <span className="leading-tight">{saving === step.status ? 'Saving…' : step.label}</span>
                   </button>
                 );
               })}
             </div>
+            {saveError && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{saveError}</p>}
             {order.status === 'Accepted' && (
               <p className="text-center text-sm text-slate-500">The store is about to prepare this order. Pick it up once it is ready.</p>
             )}
@@ -310,7 +332,7 @@ export default function DeliveryOrderDetails() {
         message={`Confirm you have collected ${formatCurrency(order.total)} in cash from ${order.customerName} and handed over the order.`}
         confirmLabel="Yes, delivered"
         danger={false}
-        onConfirm={() => updateOrderStatus(order.id, 'Delivered', undefined, delivery.name)}
+        onConfirm={() => setStatus('Delivered')}
       />
     </>
   );

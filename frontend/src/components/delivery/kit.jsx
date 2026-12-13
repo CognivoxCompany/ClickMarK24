@@ -113,3 +113,27 @@ export const localYmd = (iso) => {
   const d = new Date(iso);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+// Loading / error placeholders for API-backed sections.
+export function Loading({ text = 'Loading…' }) {
+  return (
+    <div className="flex flex-col items-center rounded-2xl bg-white px-6 py-10 text-center ring-1 ring-slate-200">
+      <span className="h-8 w-8 animate-spin rounded-full border-4 border-accent-400/30 border-t-accent-500" />
+      <p className="mt-3 text-sm text-slate-500">{text}</p>
+    </div>
+  );
+}
+
+export function LoadError({ error, onRetry }) {
+  return (
+    <div className="flex flex-col items-center rounded-2xl bg-rose-50 px-6 py-8 text-center ring-1 ring-rose-200">
+      <p className="font-semibold text-rose-800">Couldn&apos;t load this</p>
+      <p className="mt-1 text-sm text-rose-700">{error?.message || 'Something went wrong'}</p>
+      {onRetry && (
+        <button onClick={onRetry} className="mt-3 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-rose-700 ring-1 ring-rose-200">
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}

@@ -1,37 +1,27 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bike, CalendarDays, CircleCheck, Eye, Package, Phone, Search, UserRound, WalletMinimal, X } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
-import { useData } from '../../context/DataContext';
-import { BackButton, BellButton, Sheet, TopBar, deliveredAt, formatStamp, localYmd } from '../../components/delivery/kit';
-import { ACTIVE_STATUSES } from '../../lib/constants';
-import { formatCurrency, formatDate, isToday, phoneFmt } from '../../lib/format';
+import { BackButton, BellButton, LoadError, Loading, Sheet, TopBar, formatStamp, localYmd } from '../../components/delivery/kit';
+import { useApiData, useDebounced } from '../../components/delivery/useDeliveryApi';
+import { formatCurrency, formatDate, phoneFmt } from '../../lib/format';
 
 export default function DeliveryHistory() {
-  const { delivery } = useAuth();
-  const { orders } = useData();
   const [query, setQuery] = useState('');
   const [date, setDate] = useState('');
+  const q = useDebounced(query.trim());
 
-  const mine = orders.filter((o) => o.deliveryPersonId === delivery.id);
-  const done = mine
-    .filter((o) => o.status === 'Delivered')
-    .map((o) => ({ ...o, deliveredAt: deliveredAt(o) }))
-    .sort((a, b) => new Date(b.deliveredAt) - new Date(a.deliveredAt));
-  const today = done.filter((o) => isToday(o.deliveredAt));
-  const newCount = mine.filter((o) => o.status === 'Accepted' || o.status === 'Preparing').length;
+  const summary = useApiData('/api/delivery/summary');
+  const params = new URLSearchParams({ scope: 'history', ...(date ? { date } : { days: '365' }), ...(q ? { q } : {}) });
+  const list = useApiData(`/api/delivery/orders?${params}`);
 
-  const q = query.trim().toLowerCase();
-  const shown = done.filter(
-    (o) =>
-      (!date || localYmd(o.deliveredAt) === date) &&
-      (!q || o.id.toLowerCase().includes(q) || o.customerName.toLowerCase().includes(q) || o.phone.includes(q)),
-  );
-  const pending = mine.filter((o) => ACTIVE_STATUSES.includes(o.status)).length;
+  const s = summary.data;
+  const shown = list.data || [];
+  const filtered = Boolean(q || date);
+  const pending = s?.active.total || 0;
 
   return (
     <>
-      <TopBar left={<BackButton />} right={<BellButton count={newCount} />}>
+      <TopBar left={<BackButton />} right={<BellButton count={s?.active.assigned || 0} />}>
         <div className="relative z-10 mt-4 pr-24">
           <h1 className="text-2xl font-bold">Delivered History</h1>
           <p className="mt-1 text-sm text-brand-100">View your completed delivery orders and collections.</p>
@@ -41,14 +31,14 @@ export default function DeliveryHistory() {
 
       <Sheet>
         <div className="grid grid-cols-3 gap-2">
-          <Stat icon={CircleCheck} tone="bg-green-50 text-green-600" value={today.length} label="Delivered Today" />
+          <Stat icon={CircleCheck} tone="bg-green-50 text-green-600" value={s ? s.today.delivered : '–'} label="Delivered Today" />
           <Stat
             icon={WalletMinimal}
             tone="bg-blue-50 text-blue-600"
-            value={formatCurrency(today.reduce((s, o) => s + o.total, 0))}
+            value={s ? formatCurrency(s.today.codCollected) : '–'}
             label="COD Collected Today"
           />
-          <Stat icon={CalendarDays} tone="bg-violet-50 text-violet-600" value={done.length} label="Total Delivered" />
+          <Stat icon={CalendarDays} tone="bg-violet-50 text-violet-600" value={s ? s.totalDelivered : '–'} label="Total Delivered" />
         </div>
 
         <div className="mt-3 flex gap-2">
@@ -70,7 +60,7 @@ export default function DeliveryHistory() {
               type="date"
               aria-label="Filter by date"
               value={date}
-              max={localYmd(new Date().toISOString())}
+              max={s?.date || localYmd(new Date().toISOString())}
               onChange={(e) => setDate(e.target.value)}
               className="absolute inset-0 cursor-pointer opacity-0"
             />
@@ -82,18 +72,26 @@ export default function DeliveryHistory() {
           )}
         </div>
 
-        {shown.length === 0 ? (
+        {list.error && !list.data ? (
+          <div className="mt-4">
+            <LoadError error={list.error} onRetry={list.reload} />
+          </div>
+        ) : list.loading && !list.data ? (
+          <div className="mt-4">
+            <Loading text="Loading deliveries…" />
+          </div>
+        ) : shown.length === 0 ? (
           <div className="mt-4 flex flex-col items-center rounded-2xl bg-white px-6 py-10 text-center ring-1 ring-slate-200">
             <Package className="h-10 w-10 text-slate-300" />
-            <p className="mt-2 font-semibold text-slate-800">{done.length ? 'No matching deliveries' : 'No deliveries yet'}</p>
-            {!done.length && pending > 0 && (
+            <p className="mt-2 font-semibold text-slate-800">{filtered ? 'No matching deliveries' : 'No deliveries yet'}</p>
+            {!filtered && pending > 0 && (
               <Link to="/delivery" className="mt-2 text-sm font-semibold text-accent-600">
                 You have {pending} order{pending > 1 ? 's' : ''} to deliver →
               </Link>
             )}
           </div>
         ) : (
-          <ul className="mt-4 space-y-3">
+          <ul className={`mt-4 space-y-3 transition-opacity ${list.loading ? 'opacity-60' : ''}`}>
             {shown.map((o) => (
               <li key={o.id} className="flex gap-2 rounded-2xl border-l-4 border-l-green-600 bg-white p-3 shadow-sm ring-1 ring-slate-200">
                 <span className="h-fit rounded-xl bg-green-50 p-1.5">

@@ -15,14 +15,17 @@ import {
   signOut,
   updatePassword,
 } from 'firebase/auth';
-import { DEMO_ADMIN, DEMO_DELIVERY_PASSWORD } from '../data/mockData';
+import { DEMO_ADMIN, DEMO_DELIVERY_PASSWORD, deliveryStaff as seededStaff } from '../data/mockData';
 import { auth, authMessage, firebaseEnabled, googleProvider } from '../lib/firebase';
 import { apiFetch } from '../lib/api';
+import { deliveryAuth, devHeaders, devLoginEnabled } from '../lib/deliveryApi';
 
 // Login for the admin and delivery pages. Each role keeps its own session so both can be tested in one browser.
 // Admin: Firebase Auth (email + password, Google, phone OTP), then the backend (GET /api/auth/me) confirms the
 // role is "admin". Without Firebase config in frontend/.env it falls back to the demo login below.
-// Delivery: still the demo login (mock data).
+// Delivery: Firebase Auth (email + password or phone OTP) on its own Firebase app instance (lib/deliveryApi.js),
+// then GET /api/auth/me confirms the role is "delivery". In `npm run dev` with VITE_DELIVERY_DEV_LOGIN=true the demo
+// password also works, through the backend's dev bypass.
 // The customer app is built separately in Flutter (customer_app/).
 const STORAGE_KEY = 'cm24-sessions';
 // Demo only: lets "Change Password" in Settings work without Firebase.
@@ -38,6 +41,7 @@ const fail = (err) => {
 export function AuthProvider({ children }) {
   const [sessions, setSessions] = useState(() => JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'));
   const recaptcha = useRef(null);
+  const deliveryRecaptcha = useRef(null);
 
   const setSession = (role, session) =>
     setSessions((prev) => {
@@ -53,6 +57,14 @@ export function AuthProvider({ children }) {
     if (!firebaseEnabled) return undefined;
     return onAuthStateChanged(auth, (fbUser) => {
       if (!fbUser) setSessions((prev) => (prev.admin?.provider ? (setSessionSync('admin', null, prev)) : prev));
+    });
+  }, []);
+
+  // Same for the delivery session when its Firebase login ends.
+  useEffect(() => {
+    if (!deliveryAuth) return undefined;
+    return onAuthStateChanged(deliveryAuth, (fbUser) => {
+      if (!fbUser) setSessions((prev) => (prev.delivery?.mode === 'firebase' ? setSessionSync('delivery', null, prev) : prev));
     });
   }, []);
 
@@ -124,18 +136,75 @@ export function AuthProvider({ children }) {
   // A fresh Firebase ID token for backend calls (null in demo mode).
   const getAdminToken = () => (firebaseEnabled && auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null));
 
-  // staffList comes from DataContext so newly added delivery staff can log in too.
-  const loginDelivery = async (email, password, staffList) => {
-    await wait(400);
-    const person = staffList.find((d) => d.email === email.trim().toLowerCase());
-    if (!person || password !== DEMO_DELIVERY_PASSWORD) throw new Error('Invalid email or password');
-    if (!person.active) throw new Error('Your account is inactive. Contact the admin.');
-    if (person.loginCreated === false) throw new Error('Your login has not been created yet. Contact the admin.');
-    setSession('delivery', { id: person.id, name: person.name, email: person.email, role: 'delivery' });
+  // After a Firebase sign-in on the delivery app: only role "delivery" may open the delivery pages.
+  const finishDeliveryLogin = async (fbUser, provider) => {
+    let me;
+    try {
+      me = await apiFetch('/api/auth/me', { token: await fbUser.getIdToken() });
+    } catch (err) {
+      if (err.details?.code === 'EMAIL_NOT_VERIFIED') {
+        await sendEmailVerification(fbUser).catch(() => {});
+        await signOut(deliveryAuth);
+        throw new Error(`We sent a verification link to ${fbUser.email}. Open it, then log in again.`);
+      }
+      await signOut(deliveryAuth);
+      throw err;
+    }
+    if (me.role !== 'delivery') {
+      await signOut(deliveryAuth);
+      throw new Error('This account is not a delivery partner account.');
+    }
+    const u = me.user;
+    setSession('delivery', { id: u.id, name: u.name, email: u.email, phone: u.phone, role: 'delivery', mode: 'firebase', provider });
+  };
+
+  // Dev login: demo password + a seeded staff email or mobile number (backend AUTH_DEV_BYPASS).
+  const devDeliveryLogin = async (login) => {
+    const digits = login.replace(/\D/g, '').slice(-10);
+    const person = seededStaff.find((d) => d.email === login.trim().toLowerCase() || (digits.length === 10 && d.phone === digits));
+    if (!person) throw new Error('No delivery partner with that email or mobile number.');
+    const me = await apiFetch('/api/auth/me', { headers: devHeaders(person.id) });
+    if (me.role !== 'delivery') throw new Error('This account is not a delivery partner account.');
+    const u = me.user;
+    setSession('delivery', { id: u.id, name: u.name, email: u.email, phone: u.phone, role: 'delivery', mode: 'dev' });
+  };
+
+  const loginDelivery = async (email, password, remember = true) => {
+    if (devLoginEnabled && password === DEMO_DELIVERY_PASSWORD) return devDeliveryLogin(email);
+    if (!deliveryAuth) throw new Error('Login is not set up yet (Firebase config missing in frontend/.env).');
+    await setPersistence(deliveryAuth, remember ? browserLocalPersistence : browserSessionPersistence);
+    const cred = await signInWithEmailAndPassword(deliveryAuth, email.trim(), password).catch(fail);
+    await finishDeliveryLogin(cred.user, 'password');
+  };
+
+  // Phone OTP, step 1 (delivery). `containerId` is an element for the invisible reCAPTCHA.
+  const sendDeliveryOtp = async (phone10, containerId, remember = true) => {
+    if (!deliveryAuth) throw new Error('Login is not set up yet (Firebase config missing in frontend/.env).');
+    await setPersistence(deliveryAuth, remember ? browserLocalPersistence : browserSessionPersistence);
+    if (!deliveryRecaptcha.current) deliveryRecaptcha.current = new RecaptchaVerifier(deliveryAuth, containerId, { size: 'invisible' });
+    try {
+      return await signInWithPhoneNumber(deliveryAuth, `+91${phone10}`, deliveryRecaptcha.current);
+    } catch (err) {
+      deliveryRecaptcha.current?.clear();
+      deliveryRecaptcha.current = null;
+      return fail(err);
+    }
+  };
+
+  // Phone OTP, step 2 (delivery).
+  const verifyDeliveryOtp = async (confirmation, code) => {
+    const cred = await confirmation.confirm(code).catch(fail);
+    await finishDeliveryLogin(cred.user, 'phone');
+  };
+
+  const resetDeliveryPassword = async (email) => {
+    if (!deliveryAuth) throw new Error('Password reset needs Firebase.');
+    await sendPasswordResetEmail(deliveryAuth, email.trim()).catch(fail);
   };
 
   const logout = (role) => {
     if (role === 'admin' && firebaseEnabled && sessions.admin?.provider) signOut(auth).catch(() => {});
+    if (role === 'delivery' && deliveryAuth && sessions.delivery?.mode === 'firebase') signOut(deliveryAuth).catch(() => {});
     setSession(role, null);
   };
 
@@ -166,6 +235,10 @@ export function AuthProvider({ children }) {
         resetAdminPassword,
         getAdminToken,
         loginDelivery,
+        sendDeliveryOtp,
+        verifyDeliveryOtp,
+        resetDeliveryPassword,
+        devLoginEnabled,
         logout,
         changeAdminPassword,
       }}

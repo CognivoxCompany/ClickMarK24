@@ -9,7 +9,8 @@ export class ApiError extends Error {
   }
 }
 
-export const apiFetch = async (path, { token, method = 'GET', body } = {}) => {
+// `headers` adds extra request headers (e.g. the backend's dev-bypass headers).
+export const apiFetch = async (path, { token, method = 'GET', body, headers } = {}) => {
   let res;
   try {
     res = await fetch(`${API_URL}${path}`, {
@@ -17,6 +18,7 @@ export const apiFetch = async (path, { token, method = 'GET', body } = {}) => {
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#2E46FF"/>
+    <stop offset="1" stop-color="#0A16B0"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="0.35" cy="0.3" r="0.8">
+    <stop offset="0" stop-color="#5D72FF" stop-opacity="0.55"/>
+    <stop offset="1" stop-color="#5D72FF" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="orange" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFD21F"/>
+    <stop offset="1" stop-color="#FF6A00"/>
+  </linearGradient>
+  <linearGradient id="orangeH" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#FFC400"/>
+    <stop offset="1" stop-color="#FF6A00"/>
+  </linearGradient>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000033" flood-opacity="0.35"/>
+  </filter>
+</defs><rect width="512" height="512" fill="url(#bg)"/><rect width="512" height="512" fill="url(#glow)"/><path d="M107.0,348.0 A172,172 0 1 1 387.8,372.6" fill="none" stroke="url(#orangeH)" stroke-width="30" stroke-linecap="round"/><path d="M416.5,396.7 L358.8,407.0 L359.0,348.5 Z" fill="#FF7A00" stroke="#FF7A00" stroke-width="4" stroke-linejoin="round"/><path d="M178.0,150.6 L189.5,167.0" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+<path d="M256.0,126.0 L256.0,146.0" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+<path d="M334.0,150.6 L322.5,167.0" stroke="#fff" stroke-width="10" stroke-linecap="round"/><g transform="translate(256,150) scale(1.05)" fill="none" stroke="#FFC400"
+      stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-16,-10 Q0,-38 16,-10"/>
+      <path d="M-30,-10 L30,-10 L21,24 L-21,24 Z"/>
+      <path d="M-10,-2 L-8,17 M0,-2 L0,17 M10,-2 L8,17 M-26,6 L26,6"/>
+    </g><text x="256" y="352" text-anchor="middle" font-family="'Arial Black','Segoe UI Black',Arial,sans-serif" font-size="190" fill="#fff" filter="url(#shadow)" letter-spacing="-6">24</text></svg>

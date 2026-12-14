@@ -10,6 +10,7 @@ import { nextOrderId } from '../models/Counter.js';
 import { Checkout } from '../models/Checkout.js';
 import { newId } from '../models/plugins.js';
 import { gateway } from '../lib/razorpay.js';
+import { notifyOrderStatus } from '../lib/push.js';
 
 const byLabel = (user) =>
   user.role === 'admin' ? 'Admin' : user.role === 'delivery' ? user.name || 'Delivery' : 'Customer';
@@ -41,6 +42,8 @@ export const changeStatus = async (orderId, to, user, note) => {
     { returnDocument: 'after' },
   );
   if (!updated) throw conflict('The order was changed by someone else. Reload and try again.');
+  // Tell the customer's phone (in the background: the response doesn't wait for Firebase).
+  notifyOrderStatus(updated, user.role === 'delivery' ? user.name : null);
   return updated;
 };
 

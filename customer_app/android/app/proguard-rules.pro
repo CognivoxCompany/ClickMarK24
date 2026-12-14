@@ -14,3 +14,9 @@
 -dontwarn com.google.android.apps.nbu.paisa.inapp.client.api.**
 -dontwarn proguard.annotation.Keep
 -dontwarn proguard.annotation.KeepClassMembers
+
+# flutter_local_notifications stores notification details with Gson.
+-keep class com.dexterous.** { *; }
+-keepattributes Signature
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken

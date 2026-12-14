@@ -38,6 +38,7 @@ const userSchema = new mongoose.Schema(
 
     // customers
     addresses: { type: [addressSchema], default: [] }, // the one with isDefault: true is the default
+    fcmTokens: { type: [String], default: undefined }, // push notification tokens, one per signed-in phone (lib/push.js)
 
     // delivery staff
     area: { type: String, default: '' },

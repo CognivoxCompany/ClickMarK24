@@ -6,6 +6,8 @@ import { ACTIVE_STATUSES } from '../../lib/orderFlow.js';
 import { Order } from '../../models/Order.js';
 import { addressInput, normaliseAddresses, optionalEmail, validate } from '../../middleware/validate.js';
 import { newId } from '../../models/plugins.js';
+import { User } from '../../models/User.js';
+import { MAX_TOKENS_PER_USER } from '../../lib/push.js';
 
 // The signed-in customer's own profile and saved addresses (req.user is their User document).
 const router = Router();
@@ -59,7 +61,26 @@ router.delete('/me', async (req, res) => {
   u.active = false;
   u.firebaseUid = undefined;
   u.firebaseUids = undefined;
+  u.fcmTokens = undefined;
   await u.save();
+  res.status(204).end();
+});
+
+// PUT /api/customer/push-token { token }: this phone's Firebase Cloud Messaging token, for order notifications.
+// A phone belongs to one account at a time, so the token is removed from anyone else first.
+const tokenBody = z.object({ token: z.string().trim().min(20).max(4096) });
+router.put('/push-token', validate({ body: tokenBody }), async (req, res) => {
+  const { token } = req.body;
+  await User.updateMany({ _id: { $ne: req.user._id }, fcmTokens: token }, { $pull: { fcmTokens: token } });
+  // Newest last; keep the last MAX_TOKENS_PER_USER phones.
+  await User.updateOne({ _id: req.user._id }, { $pull: { fcmTokens: token } });
+  await User.updateOne({ _id: req.user._id }, { $push: { fcmTokens: { $each: [token], $slice: -MAX_TOKENS_PER_USER } } });
+  res.status(204).end();
+});
+
+// DELETE /api/customer/push-token { token }: sign-out on this phone (no more notifications here).
+router.delete('/push-token', validate({ body: tokenBody }), async (req, res) => {
+  await User.updateOne({ _id: req.user._id }, { $pull: { fcmTokens: req.body.token } });
   res.status(204).end();
 });
 

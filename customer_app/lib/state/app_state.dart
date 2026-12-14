@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show ChangeNotifier;
 
 import '../data/api.dart';
 import '../data/models.dart';
+import '../data/push.dart';
 
 /// App-wide state: login, profile, cart, orders and franchise enquiries.
 /// Catalog, profile, addresses and orders come from the backend (/api/customer/*);
@@ -21,6 +22,11 @@ class AppState extends ChangeNotifier {
   Future<void> init() async {
     if (ready) return;
     await _api.init();
+    await PushService.instance.init();
+    // A notification about an order arrived while the app is open: refresh that order.
+    PushService.instance.onOrderUpdate = (id) {
+      if (_api.isSignedIn) loadOrder(id).catchError((_) {});
+    };
     _restoreLocal();
     await Future.wait([
       loadCatalog(),
@@ -155,6 +161,7 @@ class AppState extends ChangeNotifier {
       }
       rethrow;
     }
+    unawaited(PushService.instance.register(_api)); // order notifications on this phone
     await loadOrders();
   }
 
@@ -210,6 +217,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await PushService.instance.unregister(_api); // while still signed in
     await _api.signOut();
     _clearAccount();
     tab = 0;

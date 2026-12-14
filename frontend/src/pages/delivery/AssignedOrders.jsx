@@ -217,7 +217,13 @@ function OrderCard({ order: o }) {
         <span className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-accent-400/15 px-3 py-2 text-sm font-semibold text-brand-900">
           <WalletMinimal className="h-5 w-5 shrink-0 text-brand-600" />
           <span className="whitespace-nowrap">
-            {done ? 'COD Collected' : 'COD Collection'}: <span className="text-base font-extrabold">{formatCurrency(o.total)}</span>
+            {o.paymentMethod === 'Online' ? (
+              <>Prepaid online · <span className="font-extrabold">collect nothing</span></>
+            ) : (
+              <>
+                {done ? 'COD Collected' : 'COD Collection'}: <span className="text-base font-extrabold">{formatCurrency(o.total)}</span>
+              </>
+            )}
           </span>
         </span>
         <Link

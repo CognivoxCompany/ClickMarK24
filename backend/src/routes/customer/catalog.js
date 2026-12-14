@@ -5,6 +5,7 @@ import { escapeRegex, idParam, validate } from '../../middleware/validate.js';
 import { Category } from '../../models/Category.js';
 import { Product } from '../../models/Product.js';
 import { getSettings } from '../../models/Settings.js';
+import { onlinePaymentsEnabled } from '../../lib/razorpay.js';
 
 // Public catalog: only enabled categories and enabled products in them.
 const router = Router();
@@ -25,7 +26,7 @@ router.get('/store', async (_req, res) => {
     minOrderValue: s.minOrderValue,
     deliveryCharge: s.deliveryCharge,
     freeDeliveryAbove: s.freeDeliveryAbove,
-    paymentMethods: ['COD'],
+    paymentMethods: onlinePaymentsEnabled() ? ['COD', 'Online'] : ['COD'],
   });
 });
 

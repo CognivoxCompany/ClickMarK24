@@ -211,8 +211,11 @@ class OrderCard extends StatelessWidget {
                 children: [
                   const Icon(Icons.account_balance_wallet_outlined, size: 20, color: Brand.brownMid),
                   const SizedBox(width: 6),
-                  const Expanded(
-                    child: Text('Cash on Delivery', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  Expanded(
+                    child: Text(
+                      order.isOnlinePayment ? (order.isPaid ? 'Paid online' : 'Online payment') : 'Cash on Delivery',
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: order.isOnlinePayment && order.isPaid ? Brand.green : null),
+                    ),
                   ),
                   if (order.isActive)
                     _SmallBtn(label: 'Track', icon: Icons.person_pin_circle_outlined, filled: true, onTap: details)
@@ -290,6 +293,23 @@ class OrderStatusBadge extends StatelessWidget {
       _ => (const Color(0xFFFEF3C7), const Color(0xFF92400E), Icons.schedule),
     };
     return Pill(text: status, icon: icon, bg: bg, fg: fg, fontSize: 13);
+  }
+}
+
+/// Payment status of an order: Paid / Pending (COD before delivery) / Failed / Refunded.
+class PaymentStatusPill extends StatelessWidget {
+  final Order order;
+  const PaymentStatusPill({super.key, required this.order});
+
+  @override
+  Widget build(BuildContext context) {
+    final (text, bg, fg) = switch (order.paymentStatus) {
+      'paid' => ('Paid', Brand.greenLight, Brand.green),
+      'refunded' => ('Refunded', const Color(0xFFE0F2FE), const Color(0xFF075985)),
+      'failed' => ('Failed', const Color(0xFFFFE4E6), Brand.red),
+      _ => (order.isOnlinePayment ? 'Pending' : 'Pay on delivery', const Color(0xFFFEF3C7), const Color(0xFF92400E)),
+    };
+    return Pill(text: text, bg: bg, fg: fg, fontSize: 12);
   }
 }
 

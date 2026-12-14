@@ -226,8 +226,17 @@ export default function DeliveryOrderDetails() {
           {/* COD */}
           <section className="flex items-center gap-3 rounded-2xl bg-accent-400/20 px-4 py-3.5">
             <WalletMinimal className="h-7 w-7 text-brand-600" />
-            <p className="flex-1 font-bold text-brand-900">{order.status === 'Delivered' ? 'COD Amount Collected' : 'COD Amount to Collect'}</p>
-            <p className="text-2xl font-extrabold text-accent-600">{formatCurrency(order.total)}</p>
+            {order.paymentMethod === 'Online' ? (
+              <>
+                <p className="flex-1 font-bold text-brand-900">Paid online. Do not collect cash</p>
+                <p className="text-2xl font-extrabold text-green-700">{formatCurrency(0)}</p>
+              </>
+            ) : (
+              <>
+                <p className="flex-1 font-bold text-brand-900">{order.status === 'Delivered' ? 'COD Amount Collected' : 'COD Amount to Collect'}</p>
+                <p className="text-2xl font-extrabold text-accent-600">{formatCurrency(order.total)}</p>
+              </>
+            )}
           </section>
 
         </div>

@@ -1,11 +1,14 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { badRequest, conflict, notFound } from '../../lib/errors.js';
+import { ApiError, badRequest, conflict, notFound } from '../../lib/errors.js';
+import { checkPaymentSignature, onlinePaymentsEnabled } from '../../lib/razorpay.js';
+import { env } from '../../config/env.js';
+import { Checkout } from '../../models/Checkout.js';
 import { ACTIVE_STATUSES } from '../../lib/orderFlow.js';
 import { addressInput, escapeRegex, idParam, validate } from '../../middleware/validate.js';
 import { Order } from '../../models/Order.js';
 import { User } from '../../models/User.js';
-import { buildOrder } from '../../services/orders.js';
+import { buildOrder, markCheckoutFailed, placePaidCheckout, startOnlineCheckout } from '../../services/orders.js';
 
 // The signed-in customer's orders. A customer only ever sees their own (others are a 404).
 const router = Router();
@@ -35,49 +38,111 @@ const findMine = async (req) => {
   return order;
 };
 
+const checkoutBody = z
+  .object({
+    items: z
+      .array(z.object({ productId: z.string().min(1).max(64), qty: z.coerce.number().int().min(1).max(50) }))
+      .min(1, 'Your cart is empty')
+      .max(50),
+    addressId: z.string().max(64).optional(),
+    address: addressInput.optional(),
+    notes: z.string().trim().max(300).default(''),
+  })
+  .refine((b) => b.addressId || b.address, { message: 'Choose a delivery address', path: ['addressId'] });
+
+// The delivery address and contact of a checkout body: a saved address (addressId) or a new one.
+const resolveContact = (req) => {
+  const { addressId } = req.body;
+  let address = req.body.address;
+  if (addressId) {
+    const saved = req.user.toJSON().addresses.find((a) => a.id === addressId);
+    if (!saved) throw notFound('Address');
+    const { isDefault: _d, ...rest } = saved;
+    address = rest;
+  } else {
+    const { isDefault: _d, id: _i, ...rest } = address;
+    address = rest;
+  }
+  const name = address.name || req.user.name;
+  const phone = (address.phone || req.user.phone || '').replace(/\D/g, '').slice(-10);
+  if (!name) throw badRequest('Add your name to your profile or the address');
+  if (!/^\d{10}$/.test(phone)) throw badRequest('Add a 10-digit mobile number to the address');
+  return { address, customer: { id: req.user._id, name, phone } };
+};
+
 // POST /api/customer/orders: Cash on Delivery. Prices, stock, delivery charge and the store rules are all checked
 // on the server; prices sent by the app are ignored.
 // Body: { items: [{ productId, qty }], addressId } or { items, address: {...} }, notes?
+router.post('/', validate({ body: checkoutBody }), async (req, res) => {
+  const { address, customer } = resolveContact(req);
+  const order = await buildOrder({
+    items: req.body.items,
+    customer,
+    address,
+    notes: req.body.notes,
+    createdBy: { label: 'Customer', userId: req.user._id },
+  });
+  res.status(201).json(await withRider(order));
+});
+
+// POST /api/customer/orders/online: start a Razorpay payment for this cart (same body as Cash on Delivery).
+// The amount is computed here from the database. Returns what the app passes to Razorpay Checkout:
+// { checkoutId, keyId, razorpayOrderId, amount (paise), currency, total (rupees), name, phone }
+router.post('/online', validate({ body: checkoutBody }), async (req, res) => {
+  if (!onlinePaymentsEnabled()) throw new ApiError(503, 'Online payment is not available right now. Please choose Cash on Delivery.');
+  const { address, customer } = resolveContact(req);
+  const c = await startOnlineCheckout({ items: req.body.items, customer, address, notes: req.body.notes });
+  res.status(201).json({
+    checkoutId: c._id,
+    keyId: env.razorpay.keyId,
+    razorpayOrderId: c.razorpayOrderId,
+    amount: c.amount,
+    currency: 'INR',
+    total: c.total,
+    name: c.customerName,
+    phone: c.phone,
+    email: req.user.email || '',
+  });
+});
+
+// POST /api/customer/orders/online/verify { razorpay_order_id, razorpay_payment_id, razorpay_signature }
+// Razorpay Checkout's success values. The order is placed only if the signature matches (HMAC-SHA256 with the key
+// secret). Calling it again returns the same order.
 router.post(
-  '/',
+  '/online/verify',
   validate({
-    body: z
-      .object({
-        items: z
-          .array(z.object({ productId: z.string().min(1).max(64), qty: z.coerce.number().int().min(1).max(50) }))
-          .min(1, 'Your cart is empty')
-          .max(50),
-        addressId: z.string().max(64).optional(),
-        address: addressInput.optional(),
-        notes: z.string().trim().max(300).default(''),
-      })
-      .refine((b) => b.addressId || b.address, { message: 'Choose a delivery address', path: ['addressId'] }),
+    body: z.object({
+      razorpay_order_id: z.string().min(1).max(64),
+      razorpay_payment_id: z.string().min(1).max(64),
+      razorpay_signature: z.string().min(1).max(256),
+    }),
   }),
   async (req, res) => {
-    const { items, addressId, notes } = req.body;
-    let address = req.body.address;
-    if (addressId) {
-      const saved = req.user.toJSON().addresses.find((a) => a.id === addressId);
-      if (!saved) throw notFound('Address');
-      const { isDefault: _d, ...rest } = saved;
-      address = rest;
-    } else {
-      const { isDefault: _d, id: _i, ...rest } = address;
-      address = rest;
+    const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body;
+    const checkout = await Checkout.findOne({ razorpayOrderId: orderId, customerId: req.user._id });
+    if (!checkout) throw notFound('Payment');
+    if (!checkPaymentSignature({ orderId, paymentId, signature })) {
+      throw badRequest('Payment could not be verified. If money was deducted, it will be refunded automatically or the order will appear shortly.');
     }
-    const name = address.name || req.user.name;
-    const phone = (address.phone || req.user.phone || '').replace(/\D/g, '').slice(-10);
-    if (!name) throw badRequest('Add your name to your profile or the address');
-    if (!/^\d{10}$/.test(phone)) throw badRequest('Add a 10-digit mobile number to the address');
-
-    const order = await buildOrder({
-      items,
-      customer: { id: req.user._id, name, phone },
-      address,
-      notes,
-      createdBy: { label: 'Customer', userId: req.user._id },
-    });
+    if (checkout.razorpayPaymentId && checkout.razorpayPaymentId !== paymentId && checkout.orderId) {
+      // Already paid with another payment id (shouldn't happen: Razorpay allows one successful payment per order).
+      throw conflict('This order is already paid.');
+    }
+    const order = await placePaidCheckout(checkout, paymentId);
     res.status(201).json(await withRider(order));
+  },
+);
+
+// POST /api/customer/orders/online/failed { razorpay_order_id, reason? }: the app reports a failed or cancelled payment.
+// Only marks the attempt; the cart stays in the app so the customer can retry or pick Cash on Delivery.
+router.post(
+  '/online/failed',
+  validate({ body: z.object({ razorpay_order_id: z.string().min(1).max(64), reason: z.string().trim().max(300).optional() }) }),
+  async (req, res) => {
+    const checkout = await Checkout.findOne({ razorpayOrderId: req.body.razorpay_order_id, customerId: req.user._id });
+    if (!checkout) throw notFound('Payment');
+    await markCheckoutFailed(checkout.razorpayOrderId, req.body.reason || 'Payment failed or cancelled in the app');
+    res.json({ ok: true, orderId: checkout.orderId });
   },
 );
 

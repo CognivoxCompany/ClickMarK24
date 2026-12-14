@@ -8,7 +8,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/common.dart';
-import 'orders_screen.dart' show OrderStatusBadge, formatDateTime, formatTime;
+import 'orders_screen.dart' show OrderStatusBadge, PaymentStatusPill, formatDateTime, formatTime;
 
 /// C14 Order Details & tracking.
 class OrderDetailsScreen extends StatelessWidget {
@@ -192,13 +192,22 @@ class OrderDetailsScreen extends StatelessWidget {
                     child: SummaryRow('Total Amount', rupees(o.total), bold: true),
                   ),
                   const SizedBox(height: 10),
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.payments_outlined, color: Brand.brown),
-                      SizedBox(width: 8),
-                      Text('Cash on Delivery (COD)', style: TextStyle(fontWeight: FontWeight.w700)),
+                      Icon(o.isOnlinePayment ? Icons.account_balance_outlined : Icons.payments_outlined, color: Brand.brown),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(o.paymentLabel, style: const TextStyle(fontWeight: FontWeight.w700))),
+                      PaymentStatusPill(order: o),
                     ],
                   ),
+                  if (o.isOnlinePayment && o.isPaid && o.isClosed)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text(
+                        'This order was cancelled after payment. The store will refund the amount to your original payment method.',
+                        style: TextStyle(color: Brand.muted),
+                      ),
+                    ),
                 ],
               ),
             ),

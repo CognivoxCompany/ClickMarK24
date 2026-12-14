@@ -49,6 +49,8 @@ android {
         release {
             // Upload key when android/key.properties exists; otherwise debug keys so `flutter run --release` still works.
             signingConfig = if (keystoreProperties.isEmpty) signingConfigs.getByName("debug") else signingConfigs.getByName("release")
+            // Flutter turns on R8 for release builds; keep Razorpay Checkout's classes (see proguard-rules.pro).
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

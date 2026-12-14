@@ -10,6 +10,7 @@ import { authenticate } from './middleware/auth.js';
 import adminRoutes from './routes/admin/index.js';
 import deliveryRoutes from './routes/delivery.js';
 import customerRoutes from './routes/customer.js';
+import paymentRoutes from './routes/payments.js';
 
 export const createApp = () => {
   const app = express();
@@ -18,8 +19,10 @@ export const createApp = () => {
 
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(cors({ origin: env.corsOrigin, credentials: true }));
-  app.use(express.json({ limit: '1mb' }));
   if (!env.isTest) app.use(morgan(env.isProd ? 'combined' : 'dev'));
+  // Razorpay webhooks read the raw body (signature check), so they go before express.json().
+  app.use('/api/payments', paymentRoutes);
+  app.use(express.json({ limit: '1mb' }));
 
   // Locally uploaded images (UPLOAD_DRIVER=local).
   app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d', index: false }));

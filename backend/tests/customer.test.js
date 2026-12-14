@@ -14,7 +14,7 @@ describe('customer catalog (public)', () => {
     const res = await request(app).get('/api/customer/store').expect(200);
     assert.equal(res.body.minOrderValue, 50);
     assert.equal(res.body.isOpen, true);
-    assert.deepEqual(res.body.paymentMethods, ['COD']);
+    assert.deepEqual(res.body.paymentMethods, ['COD', 'Online']); // Razorpay keys are set in tests/helpers.js
     assert.equal(res.body.email, undefined);
   });
 

@@ -42,3 +42,22 @@ export const STATUS_LABEL = { Placed: 'Pending' };
 export const statusLabel = (s) => STATUS_LABEL[s] || s;
 
 export const ENQUIRY_STATUSES = ['New', 'Contacted', 'Closed'];
+
+// Payment of an order. paymentMethod: COD | Online (Razorpay). paymentStatus: pending | paid | failed | refunded.
+// COD orders are "pending" until delivered (cash collected). Older orders without paymentStatus count as pending.
+export const isPrepaid = (o) => o?.paymentMethod === 'Online';
+export const paymentMethodLabel = (o) => (isPrepaid(o) ? 'Online' : 'COD');
+export const paymentStatusOf = (o) => o?.paymentStatus || (o?.paymentMethod !== 'Online' && o?.status === 'Delivered' ? 'paid' : 'pending');
+export const PAYMENT_STATUS_STYLES = {
+  pending: 'bg-amber-100 text-amber-800 ring-amber-200',
+  paid: 'bg-green-100 text-green-700 ring-green-200',
+  failed: 'bg-rose-100 text-rose-700 ring-rose-200',
+  refunded: 'bg-sky-100 text-sky-800 ring-sky-200',
+};
+export const paymentStatusLabel = (o) => {
+  const s = paymentStatusOf(o);
+  if (s === 'pending' && !isPrepaid(o)) return 'To collect';
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+// A paid online order that was cancelled/rejected needs a refund from the Razorpay dashboard.
+export const needsRefund = (o) => isPrepaid(o) && paymentStatusOf(o) === 'paid' && ['Cancelled', 'Rejected'].includes(o.status);

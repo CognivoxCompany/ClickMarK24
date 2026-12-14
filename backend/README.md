@@ -62,6 +62,8 @@ See [.env.example](.env.example) for all of them, with comments.
 | `SEED_ADMIN_EMAIL` | `admin@clickmark24.test` | Email of the admin account the seed creates |
 | `TZ_OFFSET_MINUTES` | `330` (India) | Sets where "today" starts for the dashboard and date filters |
 | `AUTH_DEV_BYPASS` | `false` | Dev only, see below |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | none | Razorpay API keys. Online payment is offered only when both are set |
+| `RAZORPAY_WEBHOOK_SECRET` | none | Secret of the Razorpay webhook (see *Online payment* below) |
 
 ## Authentication and roles
 
@@ -235,9 +237,10 @@ Mounted at `/api/customer`. See **Customer API** at the end of this file.
 | `users` | `u-…` customer, `d-…` delivery, `adm-…` admin | `role`, `firebaseUid`, `name`, `phone`, `email`, `active`, `addresses[{ id, label, name, phone, house, area, line, city, state, pincode, isDefault }]` (customer), `area`, `loginCreated`, `online` (delivery), `title` (admin), `joinedAt` |
 | `categories` | `cat-…` | `name`, `emoji`, `image`, `description`, `active`, `sortOrder` |
 | `products` | `p-…` | `name`, `categoryId`, `price`, `description`, `image`, `available`, `active`, `createdAt` |
-| `orders` | `CM24049`… | `customerId`, `customerName`, `phone`, `address` (same fields as a saved address; `line` is always set, built from `house, area` when missing), `notes`, `items[{ productId, name, price, qty }]`, `subtotal`, `deliveryCharge`, `total`, `paymentMethod: COD`, `status`, `deliveryPersonId`, `history[{ status, at, by, byUserId, note }]`, `createdAt` |
+| `orders` | `CM24049`… | `customerId`, `customerName`, `phone`, `address` (same fields as a saved address; `line` is always set, built from `house, area` when missing), `notes`, `items[{ productId, name, price, qty }]`, `subtotal`, `deliveryCharge`, `total`, `paymentMethod: COD\|Online`, `paymentStatus: pending\|paid\|failed\|refunded`, `razorpayOrderId`, `razorpayPaymentId`, `paidAt`, `status`, `deliveryPersonId`, `history[{ status, at, by, byUserId, note }]`, `createdAt` |
 | `enquiries` | `e-…` | `name`, `phone`, `city`, `state`, `message`, `status`, `notes`, `createdAt` |
 | `settings` | `store` (single document) | See *settings* above |
+| `checkouts` | `co-…` | Online payments in progress: the priced cart, `amount` (paise), `razorpayOrderId`, `razorpayPaymentId`, `status: created\|paid\|failed`, `orderId` once placed |
 | `counters` | `order` | Next order number |
 
 Order items keep the product name and price from when the order was placed, so later price changes don't alter old orders. The admin panel shows the one-line `line` of an address.
@@ -294,6 +297,9 @@ Used by the Flutter customer app (`customer_app/`). Code: `src/routes/customer.j
 | PATCH | `/addresses/:addressId/default` | Make it the default; returns the list |
 | DELETE | `/addresses/:addressId` | Returns the list; if the default is deleted the first remaining address becomes default |
 | POST | `/orders` | Place a Cash on Delivery order, see below → `201` |
+| POST | `/orders/online` | Same body; starts a Razorpay payment → `201 { checkoutId, keyId, razorpayOrderId, amount (paise), currency, total, name, phone, email }`. `503` when Razorpay isn't set up |
+| POST | `/orders/online/verify` | `{ razorpay_order_id, razorpay_payment_id, razorpay_signature }` → `201` with the placed, paid order. Bad signature → `400` |
+| POST | `/orders/online/failed` | `{ razorpay_order_id, reason? }`: the app reports a failed or cancelled payment |
 | GET | `/orders?scope=all\|active\|completed\|cancelled&q=&page=&limit=` | `{ orders, total, page, limit }`, newest first. `q` matches the order ID or an item name |
 | GET | `/orders/:id` | Details and tracking: `history[]` and `deliveryPerson: { id, name, phone }` once assigned. Someone else's order → `404` |
 | POST | `/orders/:id/cancel` | `{ reason? }`. Only while the order is `Placed`; afterwards `409` ("call the store") |
@@ -307,6 +313,19 @@ Used by the Flutter customer app (`customer_app/`). Code: `src/routes/customer.j
 - adds `deliveryCharge`, which is free when the item total reaches `freeDeliveryAbove`.
 
 Receiver name and phone come from the address, else from the profile. Every order JSON includes `canCancel`.
+
+**Online payment (Razorpay).** `GET /store` lists `paymentMethods: ["COD", "Online"]` when the Razorpay keys are set.
+1. `POST /orders/online` prices the cart exactly like a COD order and creates a Razorpay order for that amount. No order exists yet.
+2. The app opens Razorpay Checkout with `keyId`, `razorpayOrderId` and `amount`.
+3. On success the app sends Razorpay's three values to `/orders/online/verify`. The server checks
+   `HMAC-SHA256(razorpay_order_id + "|" + razorpay_payment_id, RAZORPAY_KEY_SECRET)` and only then creates the order
+   (`paymentMethod: Online`, `paymentStatus: paid`, status `Placed`).
+4. Webhook `POST /api/payments/razorpay/webhook` (no sign-in; `X-Razorpay-Signature` checked over the raw body with
+   `RAZORPAY_WEBHOOK_SECRET`) handles `payment.captured` (places the order if the app never called verify, after
+   checking the amount) and `payment.failed`. Both paths are idempotent: one checkout gives one order, whatever arrives first or twice.
+
+COD orders get `paymentStatus: paid` when they are marked Delivered. A paid online order that is cancelled or rejected
+is refunded by hand from the Razorpay dashboard (the admin page shows a note).
 
 **Not stored yet.** The Enquiry model has no email, address or investment fields, so these are added to the enquiry's `message` text. Favourites, MRP and product tags stay in the app for now.
 

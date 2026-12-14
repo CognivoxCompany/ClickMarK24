@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { Button, EmptyState, Field, Modal, Textarea } from '../../components/ui';
-import { NEXT_STATUS, STATUS_STYLES, statusLabel } from '../../lib/constants';
+import { NEXT_STATUS, PAYMENT_STATUS_STYLES, STATUS_STYLES, needsRefund, paymentMethodLabel, paymentStatusLabel, paymentStatusOf, statusLabel } from '../../lib/constants';
 import { formatCurrency } from '../../lib/format';
 import { ResponsiveTable } from '../../components/admin/kit';
 
@@ -180,7 +180,12 @@ export default function OrderDetails() {
           <Wallet className="h-8 w-8 text-[#c2410c]" strokeWidth={1.6} />
           <div>
             <p className="text-slate-700">Payment</p>
-            <span className="mt-1 inline-block rounded-lg bg-[#fde8c8] px-3 py-0.5 text-lg font-bold text-[#7a2e14]">{order.paymentMethod}</span>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <span className="inline-block rounded-lg bg-[#fde8c8] px-3 py-0.5 text-lg font-bold text-[#7a2e14]">{paymentMethodLabel(order)}</span>
+              <span className={`inline-block rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ${PAYMENT_STATUS_STYLES[paymentStatusOf(order)]}`}>
+                {paymentStatusLabel(order)}
+              </span>
+            </div>
           </div>
         </div>
         <div className="lg:pl-8">
@@ -294,6 +299,31 @@ export default function OrderDetails() {
                   <dd>{formatCurrency(order.total)}</dd>
                 </div>
               </dl>
+              <dl className="mt-4 space-y-1.5 border-t border-slate-200 pt-3 text-sm text-slate-700">
+                <div className="flex justify-between gap-3">
+                  <dt>Payment</dt>
+                  <dd className="font-semibold text-slate-900">
+                    {paymentMethodLabel(order) === 'Online' ? 'Paid online (Razorpay)' : 'Cash on Delivery'} · {paymentStatusLabel(order)}
+                  </dd>
+                </div>
+                {order.razorpayPaymentId && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Razorpay payment</dt>
+                    <dd className="break-all font-mono text-xs text-slate-900">{order.razorpayPaymentId}</dd>
+                  </div>
+                )}
+                {order.razorpayOrderId && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Razorpay order</dt>
+                    <dd className="break-all font-mono text-xs text-slate-900">{order.razorpayOrderId}</dd>
+                  </div>
+                )}
+              </dl>
+              {needsRefund(order) && (
+                <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 ring-1 ring-rose-200">
+                  This order was paid online and is {order.status.toLowerCase()}. Refund it from the Razorpay dashboard.
+                </p>
+              )}
             </section>
           </div>
 

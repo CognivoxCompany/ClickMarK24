@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { Button, ConfirmDialog, EmptyState, Field, Input, Modal, Select, Textarea } from '../../components/ui';
-import { NEXT_STATUS, ORDER_STATUSES, STATUS_STYLES, statusLabel } from '../../lib/constants';
+import { NEXT_STATUS, ORDER_STATUSES, PAYMENT_STATUS_STYLES, STATUS_STYLES, paymentMethodLabel, paymentStatusLabel, paymentStatusOf, statusLabel } from '../../lib/constants';
 import { formatCurrency, timeAgo } from '../../lib/format';
 import { ResponsiveTable } from '../../components/admin/kit';
 
@@ -453,7 +453,15 @@ export default function Orders() {
                           <Phone className="h-4 w-4" /> {phoneFmt(o.phone)}
                         </a>
                       </td>
-                      <td className="px-2.5 py-2.5 text-base font-bold text-slate-900">{formatCurrency(o.total)}</td>
+                      <td className="px-2.5 py-2.5">
+                        <p className="text-base font-bold text-slate-900">{formatCurrency(o.total)}</p>
+                        <span
+                          className={`mt-0.5 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${PAYMENT_STATUS_STYLES[paymentStatusOf(o)]}`}
+                          title="Payment method · status"
+                        >
+                          {paymentMethodLabel(o)} · {paymentStatusLabel(o)}
+                        </span>
+                      </td>
                       <td className="whitespace-nowrap px-2.5 py-2.5" title={o.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}>
                         <div className="flex items-center gap-1">
                           {o.items.slice(0, 2).map((i) => (

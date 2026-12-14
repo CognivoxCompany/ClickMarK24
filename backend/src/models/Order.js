@@ -2,6 +2,9 @@ import mongoose from 'mongoose';
 import { ORDER_STATUSES } from '../lib/orderFlow.js';
 import { toJSON } from './plugins.js';
 
+export const PAYMENT_METHODS = ['COD', 'Online'];
+export const PAYMENT_STATUSES = ['pending', 'paid', 'failed', 'refunded'];
+
 const itemSchema = new mongoose.Schema(
   {
     productId: { type: String, required: true },
@@ -54,7 +57,13 @@ const orderSchema = new mongoose.Schema(
     subtotal: { type: Number, required: true },
     deliveryCharge: { type: Number, default: 0 },
     total: { type: Number, required: true },
-    paymentMethod: { type: String, enum: ['COD'], default: 'COD' },
+    // COD: paymentStatus stays "pending" until the order is Delivered (cash collected), then "paid".
+    // Online (Razorpay): the order is created only after the payment is confirmed, so it starts "paid".
+    paymentMethod: { type: String, enum: PAYMENT_METHODS, default: 'COD' },
+    paymentStatus: { type: String, enum: PAYMENT_STATUSES, default: 'pending' },
+    razorpayOrderId: { type: String, default: null },
+    razorpayPaymentId: { type: String, default: null, index: { unique: true, partialFilterExpression: { razorpayPaymentId: { $type: 'string' } } } },
+    paidAt: { type: Date, default: null },
     status: { type: String, enum: ORDER_STATUSES, default: 'Placed', index: true },
     deliveryPersonId: { type: String, ref: 'User', default: null, index: true },
     history: { type: [historySchema], default: [] },

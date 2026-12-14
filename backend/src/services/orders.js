@@ -7,6 +7,9 @@ import { User } from '../models/User.js';
 import { getSettings } from '../models/Settings.js';
 import { addressLine } from '../middleware/validate.js';
 import { nextOrderId } from '../models/Counter.js';
+import { Checkout } from '../models/Checkout.js';
+import { newId } from '../models/plugins.js';
+import { gateway } from '../lib/razorpay.js';
 
 const byLabel = (user) =>
   user.role === 'admin' ? 'Admin' : user.role === 'delivery' ? user.name || 'Delivery' : 'Customer';
@@ -30,6 +33,7 @@ export const changeStatus = async (orderId, to, user, note) => {
   if (note) entry.note = note;
   const set = { status: to };
   if (to === 'Rejected' || to === 'Cancelled') set.deliveryPersonId = null;
+  if (to === 'Delivered' && order.paymentMethod === 'COD') set.paymentStatus = 'paid'; // cash collected
 
   const updated = await Order.findOneAndUpdate(
     { _id: orderId, status: from },
@@ -58,10 +62,10 @@ export const assignDelivery = async (orderId, deliveryPersonId) => {
   return order;
 };
 
-// Prices a cart from the database (never trust prices sent by the app) and builds the order.
-// items: [{ productId, qty }] · customer: { id?, name, phone } · address: Order address fields (line or house)
-// createdBy: { label: 'Customer', userId } · enforceStoreRules: store open + minimum order (off for admin phone orders)
-export const buildOrder = async ({ items, customer, address, notes, createdBy, enforceStoreRules = true }) => {
+// Prices a cart from the database (never trust prices sent by the app).
+// items: [{ productId, qty }] · enforceStoreRules: store open + minimum order (off for admin phone orders)
+// Returns { lines, subtotal, deliveryCharge, total } in rupees.
+export const priceCart = async (items, { enforceStoreRules = true } = {}) => {
   const settings = await getSettings();
   if (enforceStoreRules && !settings.isOpen) throw conflict('The store is closed right now. Please order later.');
 
@@ -89,6 +93,13 @@ export const buildOrder = async ({ items, customer, address, notes, createdBy, e
   }
   const free = settings.freeDeliveryAbove > 0 && subtotal >= settings.freeDeliveryAbove;
   const deliveryCharge = free ? 0 : settings.deliveryCharge;
+  return { lines, subtotal, deliveryCharge, total: subtotal + deliveryCharge };
+};
+
+// Builds a Cash on Delivery order.
+// customer: { id?, name, phone } · address: Order address fields (line or house) · createdBy: { label: 'Customer', userId }
+export const buildOrder = async ({ items, customer, address, notes, createdBy, enforceStoreRules = true }) => {
+  const { lines, subtotal, deliveryCharge, total } = await priceCart(items, { enforceStoreRules });
   const now = new Date();
 
   return Order.create({
@@ -101,11 +112,87 @@ export const buildOrder = async ({ items, customer, address, notes, createdBy, e
     items: lines,
     subtotal,
     deliveryCharge,
-    total: subtotal + deliveryCharge,
+    total,
     paymentMethod: 'COD',
+    paymentStatus: 'pending',
     status: 'Placed',
     deliveryPersonId: null,
     createdAt: now,
     history: [{ status: 'Placed', at: now, by: createdBy.label, byUserId: createdBy.userId || null }],
   });
 };
+
+// Online payment, step 1: price the cart, open a Razorpay order for that amount and remember the cart.
+// Returns the Checkout; the app opens Razorpay with checkout.razorpayOrderId and checkout.amount.
+export const startOnlineCheckout = async ({ items, customer, address, notes }) => {
+  const { lines, subtotal, deliveryCharge, total } = await priceCart(items);
+  const amount = Math.round(total * 100);
+  const _id = newId('co');
+  const rzpOrder = await gateway.createOrder({ amount, receipt: _id, notes: { checkoutId: _id, customerId: customer.id } });
+  if (rzpOrder.amount !== amount) throw conflict('Payment amount mismatch. Please try again.');
+  return Checkout.create({
+    _id,
+    customerId: customer.id,
+    customerName: customer.name,
+    phone: customer.phone,
+    address: { ...address, line: addressLine(address) },
+    notes: notes || '',
+    items: lines,
+    subtotal,
+    deliveryCharge,
+    total,
+    amount,
+    razorpayOrderId: rzpOrder.id,
+  });
+};
+
+// Online payment, step 2: the payment is confirmed (verified signature or payment.captured webhook), so place the order.
+// Safe to call any number of times, also at the same time: the order is created once, with one order number.
+export const placePaidCheckout = async (checkout, paymentId, by = 'Customer') => {
+  const now = new Date();
+  let c = await Checkout.findOneAndUpdate(
+    { _id: checkout._id },
+    { $set: { status: 'paid', razorpayPaymentId: checkout.razorpayPaymentId || paymentId, failureReason: '' } },
+    { returnDocument: 'after' },
+  );
+  if (!c.orderId) {
+    const id = await nextOrderId();
+    c = (await Checkout.findOneAndUpdate({ _id: c._id, orderId: null }, { $set: { orderId: id } }, { returnDocument: 'after' })) || (await Checkout.findById(c._id));
+  }
+  const existing = await Order.findById(c.orderId);
+  if (existing) return existing;
+  try {
+    return await Order.create({
+      _id: c.orderId,
+      customerId: c.customerId,
+      customerName: c.customerName,
+      phone: c.phone,
+      address: c.address,
+      notes: c.notes,
+      items: c.items,
+      subtotal: c.subtotal,
+      deliveryCharge: c.deliveryCharge,
+      total: c.total,
+      paymentMethod: 'Online',
+      paymentStatus: 'paid',
+      razorpayOrderId: c.razorpayOrderId,
+      razorpayPaymentId: c.razorpayPaymentId,
+      paidAt: now,
+      status: 'Placed',
+      deliveryPersonId: null,
+      createdAt: now,
+      history: [{ status: 'Placed', at: now, by, byUserId: by === 'Customer' ? c.customerId : null, note: `Paid online (${c.razorpayPaymentId})` }],
+    });
+  } catch (err) {
+    if (err?.code === 11000) {
+      const again = await Order.findById(c.orderId);
+      if (again) return again;
+    }
+    throw err;
+  }
+};
+
+// A failed attempt (webhook payment.failed, or the app reporting an error). The customer can retry the
+// same Razorpay order, so a later success still places the order.
+export const markCheckoutFailed = (razorpayOrderId, reason) =>
+  Checkout.updateOne({ razorpayOrderId, status: 'created' }, { $set: { status: 'failed', failureReason: (reason || '').slice(0, 300) } });

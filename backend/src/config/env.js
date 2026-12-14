@@ -43,6 +43,14 @@ export const env = {
     folder: process.env.CLOUDINARY_FOLDER || 'clickmark24',
   },
 
+  // Razorpay online payments (Dashboard → Account & Settings → API Keys / Webhooks).
+  // Online payment is offered to the app only when both keys are set.
+  razorpay: {
+    keyId: process.env.RAZORPAY_KEY_ID || '',
+    keySecret: process.env.RAZORPAY_KEY_SECRET || '',
+    webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
+  },
+
   // Dev-only: lets you call the API with an "x-dev-role" header instead of a Firebase token.
   // Works only when NODE_ENV is explicitly "development" or "test". A server with NODE_ENV unset
   // (as on most hosts) or "production" ignores AUTH_DEV_BYPASS, so a copied .env can't open the API.

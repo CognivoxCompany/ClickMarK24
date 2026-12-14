@@ -55,7 +55,7 @@ router.get('/summary', async (req, res) => {
     ]),
     Order.aggregate([
       { $match: { deliveryPersonId: me, ...deliveredBetween(today, addDays(today, 1)) } },
-      { $group: { _id: null, n: { $sum: 1 }, cod: { $sum: '$total' } } },
+      { $group: { _id: null, n: { $sum: 1 }, cod: { $sum: { $cond: [{ $eq: ['$paymentMethod', 'Online'] }, 0, '$total'] } } } },
     ]),
     Order.countDocuments({ deliveryPersonId: me, status: 'Delivered' }),
   ]);
@@ -148,7 +148,7 @@ router.get('/orders/:id', validate({ params: idParam }), async (req, res) => {
     items,
     customer,
     pickup: { storeName: settings.storeName, phone: settings.phone, address: settings.address },
-    codAmount: order.total,
+    codAmount: order.paymentMethod === 'Online' ? 0 : order.total, // nothing to collect for prepaid orders
     deliveredAt: order.status === 'Delivered' ? deliveredAt(order) : null,
   });
 });

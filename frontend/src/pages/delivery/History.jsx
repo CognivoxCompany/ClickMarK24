@@ -116,7 +116,7 @@ export default function DeliveryHistory() {
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
                   <span className="flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
-                    <CircleCheck className="h-4 w-4 fill-green-600 text-white" /> COD Collected
+                    <CircleCheck className="h-4 w-4 fill-green-600 text-white" /> {o.paymentMethod === 'Online' ? 'Paid Online' : 'COD Collected'}
                   </span>
                   <Link
                     to={`/delivery/orders/${o.id}`}

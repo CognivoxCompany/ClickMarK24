@@ -6,6 +6,10 @@ process.env.AUTH_DEV_BYPASS = 'true';
 process.env.UPLOAD_DRIVER = 'local';
 process.env.FIREBASE_SERVICE_ACCOUNT_PATH = '';
 process.env.FIREBASE_PROJECT_ID = '';
+// Fake Razorpay keys: tests replace gateway.createOrder, so nothing reaches Razorpay.
+process.env.RAZORPAY_KEY_ID = 'rzp_test_dummykey';
+process.env.RAZORPAY_KEY_SECRET = 'test_key_secret';
+process.env.RAZORPAY_WEBHOOK_SECRET = 'test_webhook_secret';
 process.env.SEED_ADMIN_EMAIL = 'admin@clickmark24.test'; // don't pick up the real admin email from .env
 
 const { default: request } = await import('supertest');

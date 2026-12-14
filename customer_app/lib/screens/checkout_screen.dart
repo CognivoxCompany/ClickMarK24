@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
 
+import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/animations.dart';
@@ -12,7 +14,7 @@ import 'cart_screen.dart';
 import 'order_placed_screen.dart';
 import 'profile_setup_screen.dart';
 
-/// C10 Checkout: contact, address, items, note, Cash on Delivery, Place Order.
+/// C10 Checkout: contact, address, items, note, payment method (Cash on Delivery or Pay online with Razorpay), Place Order.
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
 
@@ -20,12 +22,26 @@ class CheckoutScreen extends StatefulWidget {
   State<CheckoutScreen> createState() => _CheckoutScreenState();
 }
 
+enum PayMethod { cod, online }
+
 class _CheckoutScreenState extends State<CheckoutScreen> {
   final _note = TextEditingController();
+  final _razorpay = Razorpay();
   bool _placing = false;
+  PayMethod _method = PayMethod.cod;
+  String? _razorpayOrderId; // the payment in progress
+
+  @override
+  void initState() {
+    super.initState();
+    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _onPaymentSuccess);
+    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _onPaymentError);
+    _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _onExternalWallet);
+  }
 
   @override
   void dispose() {
+    _razorpay.clear();
     _note.dispose();
     super.dispose();
   }
@@ -37,11 +53,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       showError(context, 'Please add a delivery address');
       return;
     }
+    if (_method == PayMethod.online && app.settings.onlinePaymentAvailable) return _payOnline(app, address);
     setState(() => _placing = true);
     try {
       final id = await app.placeOrder(customerName: address.name, phoneNo: address.phone, address: address, notes: _note.text.trim());
       if (!mounted) return;
-      Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => OrderPlacedScreen(orderId: id)), (r) => r.isFirst);
+      _openPlaced(id);
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -49,11 +66,124 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
+  void _openPlaced(String id) =>
+      Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => OrderPlacedScreen(orderId: id)), (r) => r.isFirst);
+
+  /// Online: the server prices the cart and opens a Razorpay order; Razorpay Checkout takes the payment;
+  /// the server verifies the signature and only then places the order.
+  Future<void> _payOnline(AppState app, Address address) async {
+    setState(() => _placing = true);
+    try {
+      final p = await app.startOnlinePayment(address: address, notes: _note.text.trim());
+      if (!mounted) return;
+      _razorpayOrderId = '${p['razorpayOrderId']}';
+      _razorpay.open({
+        'key': '${p['keyId']}',
+        'order_id': _razorpayOrderId,
+        'amount': p['amount'],
+        'currency': p['currency'] ?? 'INR',
+        'name': app.settings.storeName,
+        'description': 'Food order',
+        'prefill': {
+          'contact': '${p['phone'] ?? app.phone ?? ''}',
+          if ('${p['email'] ?? ''}'.isNotEmpty) 'email': '${p['email']}',
+          if ('${p['name'] ?? ''}'.isNotEmpty) 'name': '${p['name']}',
+        },
+        'theme': {'color': '#E07B2C'},
+        'retry': {'enabled': true, 'max_count': 3},
+      });
+      // _placing stays on until Razorpay calls back.
+    } catch (e) {
+      if (mounted) {
+        setState(() => _placing = false);
+        showError(context, e);
+      }
+    }
+  }
+
+  Future<void> _onPaymentSuccess(PaymentSuccessResponse r) async {
+    final app = context.read<AppState>();
+    final orderId = r.orderId ?? _razorpayOrderId;
+    if (orderId == null || r.paymentId == null || r.signature == null) {
+      _paymentNotConfirmed(app);
+      return;
+    }
+    try {
+      final id = await app.verifyOnlinePayment(razorpayOrderId: orderId, paymentId: r.paymentId!, signature: r.signature!);
+      if (!mounted) return;
+      _openPlaced(id);
+    } catch (e) {
+      _paymentNotConfirmed(app);
+    } finally {
+      _razorpayOrderId = null;
+      if (mounted) setState(() => _placing = false);
+    }
+  }
+
+  /// Razorpay took the money but the app couldn't confirm it with the server (network, timeout...).
+  /// The server's webhook still places the order, so don't let the customer pay twice.
+  void _paymentNotConfirmed(AppState app) {
+    app.clearCart();
+    if (!mounted) return;
+    setState(() => _placing = false);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Payment received'),
+        content: const Text(
+          'We are confirming your payment. Your order will appear in My Orders in a minute. '
+          'If it doesn\'t, any amount deducted is refunded automatically.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              app.loadOrders().catchError((_) {});
+              Navigator.popUntil(context, (r) => r.isFirst);
+            },
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _onPaymentError(PaymentFailureResponse r) {
+    final app = context.read<AppState>();
+    final cancelled = r.code == Razorpay.PAYMENT_CANCELLED;
+    final id = _razorpayOrderId;
+    if (id != null) app.reportPaymentFailed(id, cancelled ? 'Cancelled by customer' : (r.message ?? 'Payment failed'));
+    _razorpayOrderId = null;
+    if (!mounted) return;
+    setState(() => _placing = false);
+    showError(
+      context,
+      cancelled
+          ? 'Payment cancelled. Your cart is saved; you can try again or choose Cash on Delivery.'
+          : 'Payment failed${_failureText(r)}. No order was placed; you can try again or choose Cash on Delivery.',
+    );
+  }
+
+  String _failureText(PaymentFailureResponse r) {
+    final m = r.message ?? '';
+    // Razorpay sometimes sends a JSON string as the message.
+    if (m.isEmpty || m.trimLeft().startsWith('{')) return '';
+    return ': $m';
+  }
+
+  void _onExternalWallet(ExternalWalletResponse r) {
+    if (!mounted) return;
+    setState(() => _placing = false);
+    showError(context, 'Please complete the payment in ${r.walletName ?? 'the wallet app'}, or choose another payment option.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final lines = app.cartLines;
     final phone = app.phone ?? '';
+    final online = _method == PayMethod.online && app.settings.onlinePaymentAvailable;
 
     if (lines.isEmpty && !_placing) {
       return const Scaffold(
@@ -190,30 +320,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             SectionCard(
               icon: Icons.account_balance_wallet_outlined,
               title: 'Payment Method',
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Brand.peach.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Brand.orange),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.radio_button_checked, color: Brand.orange),
-                    SizedBox(width: 12),
-                    Icon(Icons.payments_outlined, color: Brand.brown, size: 30),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Cash on Delivery (COD)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                          Text('Pay when you receive your order', style: TextStyle(color: Brand.muted)),
-                        ],
-                      ),
+              child: Column(
+                children: [
+                  _PayOption(
+                    icon: Icons.payments_outlined,
+                    title: 'Cash on Delivery (COD)',
+                    subtitle: 'Pay when you receive your order',
+                    selected: _method == PayMethod.cod,
+                    onTap: _placing ? null : () => setState(() => _method = PayMethod.cod),
+                  ),
+                  if (app.settings.onlinePaymentAvailable) ...[
+                    const SizedBox(height: 10),
+                    _PayOption(
+                      icon: Icons.account_balance_outlined,
+                      title: 'Pay Online',
+                      subtitle: 'UPI, cards, netbanking, wallets (Razorpay)',
+                      selected: _method == PayMethod.online,
+                      onTap: _placing ? null : () => setState(() => _method = PayMethod.online),
                     ),
                   ],
-                ),
+                ],
               ),
             ),
           ),
@@ -223,7 +349,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             child: Pulse(
               scale: 1.03,
               child: GradientButton(
-                label: 'Place Order (COD)  ·  ${rupees(app.cartTotal)}',
+                label: online ? 'Pay ${rupees(app.cartTotal)}  &  Place Order' : 'Place Order (COD)  ·  ${rupees(app.cartTotal)}',
                 icon: Icons.check_circle_outline,
                 height: 58,
                 loading: _placing,
@@ -237,6 +363,49 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Widget _pad(Widget child) => Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 6), child: child);
+}
+
+/// One selectable payment option card.
+class _PayOption extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback? onTap;
+  const _PayOption({required this.icon, required this.title, required this.subtitle, required this.selected, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: selected ? Brand.peach.withValues(alpha: 0.6) : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: selected ? Brand.orange : Brand.creamDeep),
+        ),
+        child: Row(
+          children: [
+            Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? Brand.orange : Brand.muted),
+            const SizedBox(width: 12),
+            Icon(icon, color: Brand.brown, size: 30),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  Text(subtitle, style: const TextStyle(color: Brand.muted)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Cart → Checkout → Order Placed progress in the header.

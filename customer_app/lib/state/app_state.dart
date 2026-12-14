@@ -407,19 +407,49 @@ class AppState extends ChangeNotifier {
   Order? orderById(String id) => orders.where((o) => o.id == id).firstOrNull;
 
   /// Places a Cash on Delivery order. Prices and the delivery charge are checked by the server.
-  Future<String> placeOrder({required String customerName, required String phoneNo, required Address address, String notes = ''}) async {
-    final body = <String, Object?>{
-      'items': [for (final l in cartLines) {'productId': l.product.id, 'qty': l.qty}],
-      'notes': notes,
-      if (address.id != null) 'addressId': address.id else 'address': address.toJson(),
-    };
-    final order = Order.fromJson(await _api.post('/api/customer/orders', body) as Map);
+  Map<String, Object?> _checkoutBody(Address address, String notes) => {
+    'items': [for (final l in cartLines) {'productId': l.product.id, 'qty': l.qty}],
+    'notes': notes,
+    if (address.id != null) 'addressId': address.id else 'address': address.toJson(),
+  };
+
+  String _addPlacedOrder(Map json) {
+    final order = Order.fromJson(json);
+    orders.removeWhere((o) => o.id == order.id);
     orders.insert(0, order);
     cart.clear();
     _saveLocal();
     notifyListeners();
     _schedulePolling();
     return order.id;
+  }
+
+  /// Cash on Delivery. Returns the order ID.
+  Future<String> placeOrder({required String customerName, required String phoneNo, required Address address, String notes = ''}) async {
+    return _addPlacedOrder(await _api.post('/api/customer/orders', _checkoutBody(address, notes)) as Map);
+  }
+
+  /// Online payment, step 1: the server prices the cart and opens a Razorpay order.
+  /// Returns { keyId, razorpayOrderId, amount (paise), currency, total, name, phone, email }.
+  Future<Map> startOnlinePayment({required Address address, String notes = ''}) async {
+    return await _api.post('/api/customer/orders/online', _checkoutBody(address, notes)) as Map;
+  }
+
+  /// Online payment, step 2: send Razorpay's success values; the server checks the signature and places the order.
+  Future<String> verifyOnlinePayment({required String razorpayOrderId, required String paymentId, required String signature}) async {
+    final res = await _api.post('/api/customer/orders/online/verify', {
+      'razorpay_order_id': razorpayOrderId,
+      'razorpay_payment_id': paymentId,
+      'razorpay_signature': signature,
+    }) as Map;
+    return _addPlacedOrder(res);
+  }
+
+  /// Tells the server a payment attempt failed or was cancelled (best effort; nothing is placed).
+  Future<void> reportPaymentFailed(String razorpayOrderId, String reason) async {
+    try {
+      await _api.post('/api/customer/orders/online/failed', {'razorpay_order_id': razorpayOrderId, 'reason': reason});
+    } catch (_) {}
   }
 
   // ---------- Franchise ----------

@@ -179,6 +179,8 @@ class Order {
   String? deliveryPersonName;
   String? deliveryPersonPhone;
   final List<StatusEvent> history;
+  final String paymentMethod; // COD | Online
+  final String paymentStatus; // pending | paid | failed | refunded
 
   Order({
     required this.id,
@@ -194,6 +196,8 @@ class Order {
     required this.history,
     this.deliveryPersonName,
     this.deliveryPersonPhone,
+    this.paymentMethod = 'COD',
+    this.paymentStatus = 'pending',
   });
 
   factory Order.fromJson(Map j) {
@@ -212,8 +216,23 @@ class Order {
       history: [for (final h in (j['history'] as List? ?? const [])) StatusEvent.fromJson(h as Map)],
       deliveryPersonName: rider == null ? null : _str(rider['name']),
       deliveryPersonPhone: rider == null ? null : _str(rider['phone']),
+      paymentMethod: _str(j['paymentMethod']).isEmpty ? 'COD' : _str(j['paymentMethod']),
+      paymentStatus: _str(j['paymentStatus']).isEmpty ? 'pending' : _str(j['paymentStatus']),
     );
   }
+
+  bool get isOnlinePayment => paymentMethod == 'Online';
+  bool get isPaid => paymentStatus == 'paid';
+
+  /// "Cash on Delivery (COD)", "Paid online", "Refunded"...
+  String get paymentLabel => isOnlinePayment
+      ? switch (paymentStatus) {
+          'paid' => 'Paid online',
+          'refunded' => 'Paid online · Refunded',
+          'failed' => 'Online payment failed',
+          _ => 'Online payment pending',
+        }
+      : (isPaid ? 'Cash on Delivery · Paid' : 'Cash on Delivery (COD)');
 
   int get total => subtotal + deliveryCharge;
   bool get canCancel => status == 'Placed';
@@ -229,6 +248,7 @@ class StoreSettings {
   final int freeDeliveryAbove;
   final bool isOpen; // the admin's "Store is Open" switch (GET /api/customer/store)
   final int minOrderValue; // the server refuses orders with a smaller item total
+  final List<String> paymentMethods; // ["COD"] or ["COD", "Online"] (Online only when Razorpay is set up)
 
   const StoreSettings({
     required this.storeName,
@@ -237,7 +257,10 @@ class StoreSettings {
     required this.freeDeliveryAbove,
     this.isOpen = true,
     this.minOrderValue = 0,
+    this.paymentMethods = const ['COD'],
   });
+
+  bool get onlinePaymentAvailable => paymentMethods.contains('Online');
 
   factory StoreSettings.fromJson(Map j) => StoreSettings(
     storeName: _str(j['storeName']).isEmpty ? 'ClickMark24' : _str(j['storeName']),
@@ -246,5 +269,6 @@ class StoreSettings {
     freeDeliveryAbove: _int(j['freeDeliveryAbove']),
     isOpen: j['isOpen'] != false,
     minOrderValue: _int(j['minOrderValue']),
+    paymentMethods: j['paymentMethods'] is List ? [for (final m in j['paymentMethods'] as List) '$m'] : const ['COD'],
   );
 }

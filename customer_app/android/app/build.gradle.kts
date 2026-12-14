@@ -16,7 +16,9 @@ val keystoreProperties = Properties().apply {
 
 android {
     namespace = "com.clickmark24.clickmark24"
-    compileSdk = flutter.compileSdkVersion
+    // 37: flutter_local_notifications 23 and androidx.core 1.19 need it (only the SDK the app compiles against;
+    // targetSdk / minSdk are unchanged).
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

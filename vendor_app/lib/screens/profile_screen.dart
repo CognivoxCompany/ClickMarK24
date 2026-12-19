@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/api.dart';
 import '../data/models.dart';
@@ -65,6 +66,36 @@ class _ProfileTabState extends State<ProfileTab> {
     if (ok != true) return;
     await Api.instance.signOut();
     if (mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
+  }
+
+  /// Account deletion request: an email to ClickMark24 (see clickmark24.in/delete-account#vendor).
+  Future<void> _deleteAccount() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete vendor account?'),
+        content: const Text(
+          'ClickMark24 will delete your vendor account, sign-in, contact details and products within 7 days. '
+          'This opens an email to send us the request.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Continue', style: TextStyle(color: Brand.red))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final v = widget.vendor;
+    final mail = Uri(
+      scheme: 'mailto',
+      path: 'ritiksingh4989@gmail.com',
+      query: 'subject=${Uri.encodeComponent('Delete my ClickMark24 vendor account')}'
+          '&body=${Uri.encodeComponent('Please delete my vendor account.\n\nShop: ${v.shopName}\nEmail: ${v.email}\nVendor ID: ${v.id}')}',
+    );
+    final opened = await launchUrl(mail).catchError((_) => false);
+    if (!opened) {
+      await launchUrl(Uri.parse('https://www.clickmark24.in/delete-account#vendor'), mode: LaunchMode.externalApplication).catchError((_) => false);
+    }
   }
 
   @override
@@ -139,6 +170,17 @@ class _ProfileTabState extends State<ProfileTab> {
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(onPressed: _signOut, icon: const Icon(Icons.logout), label: const Text('Sign out')),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _deleteAccount,
+              style: TextButton.styleFrom(foregroundColor: Brand.red),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Delete vendor account'),
+            ),
+            TextButton(
+              onPressed: () => launchUrl(Uri.parse('https://www.clickmark24.in/privacy'), mode: LaunchMode.externalApplication),
+              child: const Text('Privacy policy'),
+            ),
           ],
         ),
       ),

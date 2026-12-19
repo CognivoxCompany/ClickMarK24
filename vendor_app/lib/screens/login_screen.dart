@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/api.dart';
 import '../data/models.dart';
@@ -154,6 +155,11 @@ class _LoginScreenState extends State<LoginScreen> {
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ApplyScreen())),
               icon: const Icon(Icons.storefront_outlined),
               label: const Text('Become a vendor'),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => launchUrl(Uri.parse('https://www.clickmark24.in/privacy'), mode: LaunchMode.externalApplication),
+              child: const Text('Privacy policy'),
             ),
           ],
         ),

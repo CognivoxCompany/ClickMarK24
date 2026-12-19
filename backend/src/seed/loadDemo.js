@@ -24,6 +24,7 @@ export const loadDemoData = async ({ adminEmail = process.env.SEED_ADMIN_EMAIL |
   });
   await User.insertMany(demo.customers.map((c) => ({ ...withId(c), role: 'customer', addresses: c.addresses.map((a, i) => ({ ...withId(a), isDefault: i === 0 })) })));
   await User.insertMany(demo.deliveryStaff.map((d) => ({ ...withId(d), role: 'delivery' })));
+  await User.insertMany(demo.vendors.map((v) => ({ ...withId(v), role: 'vendor' })));
   await Category.insertMany(demo.categories.map(withId));
   await Product.insertMany(demo.products.map(withId));
   await Order.insertMany(demo.orders.map(withId));
@@ -37,6 +38,7 @@ export const loadDemoData = async ({ adminEmail = process.env.SEED_ADMIN_EMAIL |
     admins: 1,
     customers: demo.customers.length,
     deliveryStaff: demo.deliveryStaff.length,
+    vendors: demo.vendors.length,
     categories: demo.categories.length,
     products: demo.products.length,
     orders: demo.orders.length,

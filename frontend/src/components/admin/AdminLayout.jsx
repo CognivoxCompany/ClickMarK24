@@ -35,6 +35,7 @@ const NAV = [
   { to: '/admin/products', label: 'Products', icon: Package },
   { to: '/admin/customers', label: 'Customers', icon: User },
   { to: '/admin/delivery-staff', label: 'Delivery Staff', icon: UserCog },
+  { to: '/admin/vendors', label: 'Vendors', icon: Store },
   { to: '/admin/enquiries', label: 'Franchise Enquiries', icon: SquareArrowOutUpRight, countKey: 'newEnquiries' },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ];
@@ -51,6 +52,7 @@ const PAGES = [
   { path: '/admin/customers', title: 'Customer Management', subtitle: 'View, manage and track your customers and their orders.', icon: Users, iconClass: 'text-[#d9662a]' },
   { path: '/admin/customers/:id', title: 'Customer Details', subtitle: 'View complete information, addresses and order history of the customer.', back: '/admin/customers', icon: Users, iconClass: 'text-[#d9662a]' },
   { path: '/admin/delivery-staff', title: 'Delivery Staff Management', subtitle: 'Manage your delivery team, track performance and assign orders.', icon: Bike, iconClass: 'text-[#d9662a]' },
+  { path: '/admin/vendors', title: 'Vendor Management', subtitle: 'Approve vendors, switch them on or off and check their products.', icon: Store, iconClass: 'text-[#d9662a]' },
   { path: '/admin/enquiries', title: 'Franchise Enquiries', subtitle: 'Manage and track franchise applications for ClickMark24.', icon: Store, iconClass: 'text-[#d9662a]' },
   { path: '/admin/settings', title: 'Settings', subtitle: 'Manage your profile, store details, delivery and business settings.', icon: Settings, iconClass: 'text-[#d9662a]' },
 ];

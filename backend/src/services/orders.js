@@ -11,6 +11,7 @@ import { Checkout } from '../models/Checkout.js';
 import { newId } from '../models/plugins.js';
 import { gateway } from '../lib/razorpay.js';
 import { notifyOrderStatus } from '../lib/push.js';
+import { hiddenVendorIds } from '../lib/vendors.js';
 
 const byLabel = (user) =>
   user.role === 'admin' ? 'Admin' : user.role === 'delivery' ? user.name || 'Delivery' : 'Customer';
@@ -76,6 +77,7 @@ export const priceCart = async (items, { enforceStoreRules = true } = {}) => {
   const products = await Product.find({ _id: { $in: ids } });
   const categories = await Category.find({ _id: { $in: products.map((p) => p.categoryId).filter(Boolean) } });
   const activeCats = new Set(categories.filter((c) => c.active).map((c) => c._id));
+  const hiddenVendors = new Set(await hiddenVendorIds());
 
   const qtyById = new Map();
   for (const i of items) qtyById.set(i.productId, (qtyById.get(i.productId) || 0) + i.qty);
@@ -84,9 +86,9 @@ export const priceCart = async (items, { enforceStoreRules = true } = {}) => {
   const problems = [];
   for (const [productId, qty] of qtyById) {
     const p = products.find((x) => x._id === productId);
-    if (!p || !p.active || (p.categoryId && !activeCats.has(p.categoryId))) problems.push({ productId, message: 'Not sold any more' });
+    if (!p || !p.active || (p.categoryId && !activeCats.has(p.categoryId)) || (p.vendorId && hiddenVendors.has(p.vendorId))) problems.push({ productId, message: 'Not sold any more' });
     else if (!p.available) problems.push({ productId, message: `${p.name} is out of stock` });
-    else lines.push({ productId, name: p.name, price: p.price, qty });
+    else lines.push({ productId, name: p.name, price: p.price, qty, vendorId: p.vendorId || null });
   }
   if (problems.length) throw conflict('Some items in the cart are not available', problems);
 

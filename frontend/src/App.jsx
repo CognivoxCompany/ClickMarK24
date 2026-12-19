@@ -14,6 +14,7 @@ import ProductForm from './pages/admin/ProductForm';
 import Customers from './pages/admin/Customers';
 import CustomerDetails from './pages/admin/CustomerDetails';
 import DeliveryStaff from './pages/admin/DeliveryStaff';
+import Vendors from './pages/admin/Vendors';
 import Enquiries from './pages/admin/Enquiries';
 import Settings from './pages/admin/Settings';
 
@@ -58,6 +59,7 @@ export default function App() {
                 <Route path="customers" element={<Customers />} />
                 <Route path="customers/:id" element={<CustomerDetails />} />
                 <Route path="delivery-staff" element={<DeliveryStaff />} />
+                <Route path="vendors" element={<Vendors />} />
                 <Route path="enquiries" element={<Enquiries />} />
                 <Route path="settings" element={<Settings />} />
               </Route>

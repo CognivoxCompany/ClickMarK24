@@ -6,10 +6,10 @@ import { newId } from '../models/plugins.js';
 
 const last10 = (phone = '') => String(phone).replace(/\D/g, '').slice(-10);
 
-const STAFF = ['admin', 'delivery'];
+const STAFF = ['admin', 'delivery', 'vendor'];
 
 // Finds the User for a verified Firebase token and remembers its Firebase UID.
-// Admins and delivery staff must already exist (seed / admin panel). They can sign in with
+// Admins, delivery staff and vendors must already exist (seed / admin panel). They can sign in with
 //   - email + password or Google: matched by email, only if Firebase says the email is VERIFIED
 //     (otherwise anyone could sign up on Firebase with the admin's email and become admin);
 //   - phone OTP: matched by their phone number (the OTP proves the phone).
@@ -39,7 +39,7 @@ const userForToken = async (decoded) => {
 
   if (!user.firebaseUid) user.firebaseUid = decoded.uid;
   user.firebaseUids = [...new Set([...(user.firebaseUids || []), decoded.uid])];
-  if (user.role === 'delivery') user.loginCreated = true;
+  if (user.role === 'delivery' || user.role === 'vendor') user.loginCreated = true;
   await user.save();
   return { user };
 };
@@ -65,7 +65,7 @@ const devUser = async (req) => {
   }
   return (
     (await User.findOne({ role, active: true }).sort({ joinedAt: 1 })) ||
-    (await User.create({ _id: newId(idPrefixForRole[role]), role, name: `Dev ${role}` }))
+    (await User.create({ _id: newId(idPrefixForRole[role]), role, name: `Dev ${role}`, ...(role === 'vendor' ? { approval: 'approved', shopName: 'Dev Shop' } : {}) }))
   );
 };
 

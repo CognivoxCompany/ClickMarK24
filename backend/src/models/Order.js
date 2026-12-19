@@ -11,6 +11,7 @@ const itemSchema = new mongoose.Schema(
     name: { type: String, required: true }, // copied at order time
     price: { type: Number, required: true }, // copied at order time
     qty: { type: Number, required: true, min: 1 },
+    vendorId: { type: String, default: null }, // product's vendor at order time (null = ClickMark24's own)
   },
   { _id: false },
 );
@@ -66,10 +67,16 @@ const orderSchema = new mongoose.Schema(
     paidAt: { type: Date, default: null },
     status: { type: String, enum: ORDER_STATUSES, default: 'Placed', index: true },
     deliveryPersonId: { type: String, ref: 'User', default: null, index: true },
+    // Vendors whose products are in this order (from items[].vendorId); the vendor panel lists orders by it.
+    vendorIds: { type: [String], default: [], index: true },
     history: { type: [historySchema], default: [] },
     createdAt: { type: Date, default: Date.now, index: true },
   },
   { timestamps: { createdAt: false, updatedAt: true }, toJSON },
 );
+
+orderSchema.pre('validate', function setVendorIds() {
+  this.vendorIds = [...new Set((this.items || []).map((i) => i.vendorId).filter(Boolean))];
+});
 
 export const Order = mongoose.model('Order', orderSchema);

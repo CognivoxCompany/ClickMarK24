@@ -33,7 +33,7 @@ const withCounts = async (staff) => {
   return staff.map((s) => ({ ...s.toJSON(), assignedOrders: c[s._id]?.assigned || 0, completedDeliveries: c[s._id]?.completed || 0 }));
 };
 
-const emailTaken = (email, exceptId) => User.exists({ email, role: { $in: ['admin', 'delivery'] }, _id: { $ne: exceptId } });
+const emailTaken = (email, exceptId) => User.exists({ email, role: { $in: ['admin', 'delivery', 'vendor'] }, _id: { $ne: exceptId } });
 
 // GET /api/admin/delivery-staff?q=&active=&area=
 router.get(

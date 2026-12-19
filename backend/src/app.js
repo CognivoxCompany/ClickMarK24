@@ -9,6 +9,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { authenticate } from './middleware/auth.js';
 import adminRoutes from './routes/admin/index.js';
 import deliveryRoutes from './routes/delivery.js';
+import vendorRoutes from './routes/vendor.js';
 import customerRoutes from './routes/customer.js';
 import paymentRoutes from './routes/payments.js';
 
@@ -37,6 +38,7 @@ export const createApp = () => {
 
   app.use('/api/admin', adminRoutes);
   app.use('/api/delivery', deliveryRoutes);
+  app.use('/api/vendor', vendorRoutes); // vendor app: see routes/vendor.js
   app.use('/api/customer', customerRoutes); // customer app: see routes/customer.js
 
   app.use(notFoundHandler);

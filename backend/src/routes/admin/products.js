@@ -5,6 +5,7 @@ import { badRequest, notFound } from '../../lib/errors.js';
 import { imageUpload, saveImage } from '../../lib/upload.js';
 import { Category } from '../../models/Category.js';
 import { Product } from '../../models/Product.js';
+import { User } from '../../models/User.js';
 
 const router = Router();
 
@@ -18,10 +19,34 @@ const productBody = z.object({
   image: z.string().max(500).default(''),
   available: z.boolean().default(true),
   active: z.boolean().default(true),
+  vendorId: z.string().min(1).nullable().default(null), // null = ClickMark24's own product
 });
 
 const checkCategory = async (categoryId) => {
   if (categoryId && !(await Category.exists({ _id: categoryId }))) throw badRequest('Category does not exist');
+};
+
+const checkVendor = async (vendorId) => {
+  if (vendorId && !(await User.exists({ _id: vendorId, role: 'vendor' }))) throw badRequest('Vendor does not exist');
+};
+
+// An admin switching a product off (on → off) also stops its vendor from switching it back on;
+// an admin switching it on clears that. Saving an already hidden product leaves the flag as it was,
+// so editing a product the vendor hid doesn't lock the vendor out.
+const adminActiveFields = (body, current) => {
+  if (body.active === undefined) return {};
+  if (body.active) return { disabledByAdmin: false };
+  return current?.active === false ? {} : { disabledByAdmin: true };
+};
+
+// Adds `vendor: { id, name, shopName, active, approval }` (or null) to each product.
+const withVendor = async (products) => {
+  const list = Array.isArray(products) ? products : [products];
+  const ids = [...new Set(list.map((p) => p.vendorId).filter(Boolean))];
+  const vendors = ids.length ? await User.find({ _id: { $in: ids } }, { name: 1, shopName: 1, active: 1, approval: 1 }) : [];
+  const byId = new Map(vendors.map((v) => [v._id, { id: v._id, name: v.name, shopName: v.shopName, active: v.active, approval: v.approval }]));
+  const out = list.map((p) => ({ ...p.toJSON(), vendor: p.vendorId ? byId.get(p.vendorId) || null : null }));
+  return Array.isArray(products) ? out : out[0];
 };
 
 const SORTS = { newest: { createdAt: -1 }, oldest: { createdAt: 1 }, price_asc: { price: 1 }, price_desc: { price: -1 }, name: { name: 1 } };
@@ -35,17 +60,19 @@ router.get(
       categoryId: z.string().optional(), // "none" = uncategorised
       available: boolish.optional(),
       active: boolish.optional(),
+      vendorId: z.string().optional(), // "none" = ClickMark24's own products
       sort: z.enum(Object.keys(SORTS)).default('newest'),
       ...pagination,
     }),
   }),
   async (req, res) => {
-    const { q, categoryId, available, active, sort, page, limit } = req.valid.query;
+    const { q, categoryId, available, active, vendorId, sort, page, limit } = req.valid.query;
     const filter = {};
     if (q) filter.name = new RegExp(escapeRegex(q), 'i');
     if (categoryId) filter.categoryId = categoryId === 'none' ? null : categoryId;
     if (available !== undefined) filter.available = available;
     if (active !== undefined) filter.active = active;
+    if (vendorId) filter.vendorId = vendorId === 'none' ? null : vendorId;
     const [items, total, totalAll, activeCount, outOfStock] = await Promise.all([
       Product.find(filter).sort(SORTS[sort]).skip((page - 1) * limit).limit(limit),
       Product.countDocuments(filter),
@@ -53,27 +80,31 @@ router.get(
       Product.countDocuments({ active: true }),
       Product.countDocuments({ available: false }),
     ]);
-    res.json({ items, total, page, limit, stats: { total: totalAll, active: activeCount, outOfStock } });
+    res.json({ items: await withVendor(items), total, page, limit, stats: { total: totalAll, active: activeCount, outOfStock } });
   },
 );
 
 router.get('/:id', validate({ params: idParam }), async (req, res) => {
   const p = await Product.findById(req.params.id);
   if (!p) throw notFound('Product');
-  res.json(p);
+  res.json(await withVendor(p));
 });
 
 router.post('/', validate({ body: productBody }), async (req, res) => {
   await checkCategory(req.body.categoryId);
-  res.status(201).json(await Product.create(req.body));
+  await checkVendor(req.body.vendorId);
+  res.status(201).json(await withVendor(await Product.create({ ...req.body, ...adminActiveFields(req.body) })));
 });
 
 // PUT /api/admin/products/:id — partial update allowed
 router.put('/:id', validate({ params: idParam, body: patchOf(productBody) }), async (req, res) => {
   if (req.body.categoryId !== undefined) await checkCategory(req.body.categoryId);
-  const p = await Product.findByIdAndUpdate(req.params.id, { $set: req.body }, { returnDocument: 'after', runValidators: true });
+  if (req.body.vendorId !== undefined) await checkVendor(req.body.vendorId);
+  const current = await Product.findById(req.params.id, { active: 1 });
+  if (!current) throw notFound('Product');
+  const p = await Product.findByIdAndUpdate(req.params.id, { $set: { ...req.body, ...adminActiveFields(req.body, current) } }, { returnDocument: 'after', runValidators: true });
   if (!p) throw notFound('Product');
-  res.json(p);
+  res.json(await withVendor(p));
 });
 
 // PATCH /api/admin/products/:id/availability  { available }   (In Stock / Out of Stock)
@@ -85,7 +116,9 @@ router.patch('/:id/availability', validate({ params: idParam, body: z.object({ a
 
 // PATCH /api/admin/products/:id/status  { active }   (enable / disable)
 router.patch('/:id/status', validate({ params: idParam, body: z.object({ active: z.boolean() }) }), async (req, res) => {
-  const p = await Product.findByIdAndUpdate(req.params.id, { $set: { active: req.body.active } }, { returnDocument: 'after' });
+  const current = await Product.findById(req.params.id, { active: 1 });
+  if (!current) throw notFound('Product');
+  const p = await Product.findByIdAndUpdate(req.params.id, { $set: { active: req.body.active, ...adminActiveFields(req.body, current) } }, { returnDocument: 'after' });
   if (!p) throw notFound('Product');
   res.json(p);
 });

@@ -1,0 +1,147 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/api.dart';
+import '../data/models.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import 'login_screen.dart';
+
+/// Shop details (editable) and sign out.
+class ProfileTab extends StatefulWidget {
+  final Vendor vendor;
+  final ValueChanged<Vendor> onSaved;
+  const ProfileTab({super.key, required this.vendor, required this.onSaved});
+  @override
+  State<ProfileTab> createState() => _ProfileTabState();
+}
+
+class _ProfileTabState extends State<ProfileTab> {
+  final _form = GlobalKey<FormState>();
+  late final _shop = TextEditingController(text: widget.vendor.shopName);
+  late final _name = TextEditingController(text: widget.vendor.name);
+  late final _phone = TextEditingController(text: widget.vendor.phone);
+  late final _area = TextEditingController(text: widget.vendor.area);
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    for (final c in [_shop, _name, _phone, _area]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      final v = await Api.instance.updateMe({
+        'shopName': _shop.text.trim(),
+        'name': _name.text.trim(),
+        'phone': _phone.text.trim(),
+        'area': _area.text.trim(),
+      });
+      widget.onSaved(v);
+      if (mounted) showInfo(context, 'Profile saved');
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _signOut() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sign out?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign out')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await Api.instance.signOut();
+    if (mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profile')),
+      body: Form(
+        key: _form,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 30,
+                  backgroundColor: Brand.peach,
+                  child: Text(
+                    (widget.vendor.shopName.isEmpty ? widget.vendor.name : widget.vendor.shopName).characters.first.toUpperCase(),
+                    style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Brand.brownMid),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(widget.vendor.email, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(color: Brand.greenLight, borderRadius: BorderRadius.circular(20)),
+                        child: const Text('Approved vendor', style: TextStyle(color: Brand.green, fontWeight: FontWeight.w700, fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            TextFormField(
+              controller: _shop,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Shop / business name'),
+              validator: (v) => (v?.trim().length ?? 0) < 2 ? 'Enter your shop name' : null,
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Your name'),
+              validator: (v) => (v?.trim().length ?? 0) < 2 ? 'Enter your name' : null,
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              maxLength: 10,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(labelText: 'Mobile number', prefixText: '+91 ', counterText: ''),
+              validator: (v) => RegExp(r'^\d{10}$').hasMatch(v ?? '') ? null : 'Enter a 10-digit mobile number',
+            ),
+            const SizedBox(height: 14),
+            TextFormField(controller: _area, decoration: const InputDecoration(labelText: 'Area / city')),
+            const SizedBox(height: 8),
+            const Text('To change your login email, contact ClickMark24.', style: TextStyle(color: Brand.muted, fontSize: 12)),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: _saving
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                  : const Text('Save'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(onPressed: _signOut, icon: const Icon(Icons.logout), label: const Text('Sign out')),
+          ],
+        ),
+      ),
+    );
+  }
+}

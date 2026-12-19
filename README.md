@@ -16,7 +16,9 @@ ClickMarK24/
 │       ├── context/          # Auth, data store, cart
 │       ├── data/             # Mock data (until backend is ready)
 │       └── lib/              # Constants and helpers
-├── backend/                  # Node.js + Express + MongoDB API (coming next)
+├── backend/                  # Node.js + Express + MongoDB API
+├── customer_app/             # Customer Android app (Flutter)
+├── vendor_app/               # Vendor Android app (Flutter): vendors manage their products, see their orders
 └── docs/                     # Screen list and development timeline
 ```
 

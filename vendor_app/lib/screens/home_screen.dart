@@ -1,0 +1,240 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/api.dart';
+import '../data/models.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import 'order_details_screen.dart';
+import 'orders_screen.dart';
+import 'product_form_screen.dart';
+import 'products_screen.dart';
+import 'profile_screen.dart';
+
+/// Main screen with the bottom bar: Home, Products, Orders, Profile.
+class HomeScreen extends StatefulWidget {
+  final Vendor vendor;
+  const HomeScreen({super.key, required this.vendor});
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  int _tab = 0;
+  late Vendor _vendor = widget.vendor;
+  // Bumped after a product is added or changed, so the other tabs reload.
+  int _version = 0;
+
+  void _changed() => setState(() => _version++);
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = [
+      DashboardTab(key: ValueKey('d$_version'), vendor: _vendor, onOpenTab: (i) => setState(() => _tab = i), onChanged: _changed),
+      ProductsTab(key: ValueKey('p$_version'), onChanged: _changed),
+      OrdersTab(key: ValueKey('o$_version')),
+      ProfileTab(vendor: _vendor, onSaved: (v) => setState(() => _vendor = v)),
+    ];
+    return Scaffold(
+      body: IndexedStack(index: _tab, children: tabs),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: 'Products'),
+          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Orders'),
+          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
+        ],
+      ),
+    );
+  }
+}
+
+class DashboardTab extends StatefulWidget {
+  final Vendor vendor;
+  final ValueChanged<int> onOpenTab;
+  final VoidCallback onChanged;
+  const DashboardTab({super.key, required this.vendor, required this.onOpenTab, required this.onChanged});
+  @override
+  State<DashboardTab> createState() => _DashboardTabState();
+}
+
+class _DashboardTabState extends State<DashboardTab> {
+  Summary? _summary;
+  List<VendorOrder> _recent = [];
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final results = await Future.wait([Api.instance.summary(), Api.instance.orders(activeOnly: true)]);
+      if (!mounted) return;
+      setState(() {
+        _summary = results[0] as Summary;
+        _recent = (results[1] as ({List<VendorOrder> items, int total})).items;
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  Future<void> _addProduct() async {
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const ProductFormScreen()));
+    if (saved == true) widget.onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _summary;
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.vendor.shopName.isEmpty ? 'ClickMark24 Vendor' : widget.vendor.shopName),
+            Text('Hello, ${widget.vendor.name.split(' ').first}', style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w500)),
+          ],
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _addProduct,
+        backgroundColor: Brand.orangeDark,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add),
+        label: const Text('Add product'),
+      ),
+      body: _error != null && s == null
+          ? MessageView(icon: Icons.wifi_off, title: 'Could not load', text: '$_error', buttonLabel: 'Try again', onButton: _load)
+          : s == null
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                children: [
+                  Row(
+                    children: [
+                      _Stat(label: 'Open orders', value: s.openOrders, icon: Icons.receipt_long, color: Brand.orangeDark, onTap: () => widget.onOpenTab(2)),
+                      const SizedBox(width: 12),
+                      _Stat(label: 'All orders', value: s.totalOrders, icon: Icons.history, color: Brand.brownMid, onTap: () => widget.onOpenTab(2)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      _Stat(label: 'Products shown', value: s.activeProducts, icon: Icons.visibility, color: Brand.green, onTap: () => widget.onOpenTab(1)),
+                      const SizedBox(width: 12),
+                      _Stat(label: 'Out of stock', value: s.outOfStock, icon: Icons.remove_shopping_cart, color: Brand.red, onTap: () => widget.onOpenTab(1)),
+                    ],
+                  ),
+                  if (s.disabledByAdmin > 0) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: Brand.redLight, borderRadius: BorderRadius.circular(14)),
+                      child: Text(
+                        '${s.disabledByAdmin} product(s) were switched off by ClickMark24. Contact ClickMark24 to switch them back on.',
+                        style: const TextStyle(color: Brand.red, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                  if (s.products == 0) ...[
+                    const SizedBox(height: 24),
+                    const MessageView(
+                      icon: Icons.inventory_2_outlined,
+                      title: 'Add your first product',
+                      text: 'Products you add show up in the ClickMark24 app for customers.',
+                    ),
+                  ],
+                  SectionTitle('Open orders', trailing: TextButton(onPressed: () => widget.onOpenTab(2), child: const Text('See all'))),
+                  if (_recent.isEmpty)
+                    const Card(child: Padding(padding: EdgeInsets.all(18), child: Text('No open orders right now.', style: TextStyle(color: Brand.muted))))
+                  else
+                    for (final o in _recent.take(5)) ...[OrderCard(order: o), const SizedBox(height: 10)],
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  final String label;
+  final int value;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  const _Stat({required this.label, required this.value, required this.icon, required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              CircleAvatar(backgroundColor: color.withValues(alpha: 0.12), child: Icon(icon, color: color)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('$value', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                    Text(label, style: const TextStyle(color: Brand.muted, fontSize: 13)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// One order in a list; opens the order details.
+class OrderCard extends StatelessWidget {
+  final VendorOrder order;
+  const OrderCard({super.key, required this.order});
+
+  @override
+  Widget build(BuildContext context) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OrderDetailsScreen(orderId: order.id))),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text('#${order.id}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+                StatusPill(order.status),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(dateTime(order.createdAt), style: const TextStyle(color: Brand.muted, fontSize: 13)),
+            const SizedBox(height: 8),
+            Text(
+              order.items.map((i) => '${i.qty} × ${i.name}').join(', '),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 6),
+            Text(rupees(order.amount), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.orangeDark)),
+          ],
+        ),
+      ),
+    ),
+  );
+}

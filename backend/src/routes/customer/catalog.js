@@ -6,8 +6,9 @@ import { Category } from '../../models/Category.js';
 import { Product } from '../../models/Product.js';
 import { getSettings } from '../../models/Settings.js';
 import { onlinePaymentsEnabled } from '../../lib/razorpay.js';
+import { visibleVendorFilter } from '../../lib/vendors.js';
 
-// Public catalog: only enabled categories and enabled products in them.
+// Public catalog: only enabled categories and enabled products in them (and only from vendors that are switched on).
 const router = Router();
 
 const activeCategoryIds = async () => (await Category.find({ active: true }, { _id: 1 })).map((c) => c._id);
@@ -34,7 +35,7 @@ router.get('/store', async (_req, res) => {
 router.get('/categories', async (_req, res) => {
   const cats = await Category.find({ active: true }).sort({ sortOrder: 1, name: 1 });
   const counts = await Product.aggregate([
-    { $match: { active: true, categoryId: { $in: cats.map((c) => c._id) } } },
+    { $match: { active: true, categoryId: { $in: cats.map((c) => c._id) }, ...(await visibleVendorFilter()) } },
     { $group: { _id: '$categoryId', n: { $sum: 1 } } },
   ]);
   const byId = new Map(counts.map((c) => [c._id, c.n]));
@@ -55,7 +56,7 @@ router.get(
   async (req, res) => {
     const { categoryId, q, inStock, sort } = req.valid.query;
     const cats = await activeCategoryIds();
-    const filter = { active: true, categoryId: categoryId ? (cats.includes(categoryId) ? categoryId : '__none__') : { $in: cats } };
+    const filter = { active: true, ...(await visibleVendorFilter()), categoryId: categoryId ? (cats.includes(categoryId) ? categoryId : '__none__') : { $in: cats } };
     if (q) filter.$or = [{ name: { $regex: escapeRegex(q), $options: 'i' } }, { description: { $regex: escapeRegex(q), $options: 'i' } }];
     if (inStock === 'true') filter.available = true;
     const order = { popular: { available: -1, createdAt: 1 }, price_asc: { price: 1 }, price_desc: { price: -1 }, name: { name: 1 } }[sort];
@@ -65,9 +66,10 @@ router.get(
 
 // GET /api/customer/products/:id: the product plus up to 6 others from its category.
 router.get('/products/:id', validate({ params: idParam }), async (req, res) => {
-  const p = await Product.findOne({ _id: req.valid.params.id, active: true });
+  const vendorOk = await visibleVendorFilter();
+  const p = await Product.findOne({ _id: req.valid.params.id, active: true, ...vendorOk });
   if (!p || !(await activeCategoryIds()).includes(p.categoryId)) throw notFound('Product');
-  const related = await Product.find({ active: true, categoryId: p.categoryId, _id: { $ne: p._id } })
+  const related = await Product.find({ active: true, ...vendorOk, categoryId: p.categoryId, _id: { $ne: p._id } })
     .sort({ available: -1 })
     .limit(6);
   res.json({ ...p.toJSON(), related });

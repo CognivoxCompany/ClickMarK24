@@ -26,7 +26,7 @@ export const DELIVERY_NEXT = {
 };
 
 export const canMove = (from, to, role) => {
-  const table = role === 'delivery' ? DELIVERY_NEXT : ADMIN_NEXT;
+  const table = role === 'delivery' ? DELIVERY_NEXT : role === 'admin' ? ADMIN_NEXT : {};
   return (table[from] || []).includes(to);
 };
 

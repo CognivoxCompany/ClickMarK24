@@ -9,6 +9,7 @@ import categories from './categories.js';
 import products from './products.js';
 import customers from './customers.js';
 import deliveryStaff from './deliveryStaff.js';
+import vendors from './vendors.js';
 import enquiries from './enquiries.js';
 import settings from './settings.js';
 
@@ -23,6 +24,7 @@ router.use('/categories', categories);
 router.use('/products', products);
 router.use('/customers', customers);
 router.use('/delivery-staff', deliveryStaff);
+router.use('/vendors', vendors);
 router.use('/enquiries', enquiries);
 router.use('/settings', settings);
 

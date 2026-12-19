@@ -34,9 +34,9 @@ export const products = [
   { id: 'p-7', name: 'Strong Coffee', categoryId: 'cat-3', price: 40, description: 'Premium strong black coffee.', image: '/products/strong-coffee.jpg', available: true, active: true, createdAt: minutesAgo(25 * 60 * 24 - 11 * 60) },
   { id: 'p-8', mrp: 90, tag: 'Bestseller', name: 'Cold Coffee', categoryId: 'cat-3', price: 80, description: 'Chilled and refreshing coffee.', image: '/products/cold-coffee.jpg', available: true, active: true, createdAt: minutesAgo(28 * 60 * 24 - 11 * 60) },
   { id: 'p-9', mrp: 35, tag: 'Bestseller', name: 'Samosa', categoryId: 'cat-4', price: 30, description: 'Crispy and spicy potato samosa.', image: '/products/samosa.jpg', available: true, active: true, createdAt: minutesAgo(15 * 60 * 24 - 11 * 60) },
-  { id: 'p-10', name: 'Kachori', categoryId: 'cat-4', price: 25, description: 'Stuffed kachori with masala filling.', image: '/products/kachori.jpg', available: true, active: true, createdAt: minutesAgo(19 * 60 * 24 - 11 * 60) },
+  { id: 'p-10', vendorId: 'v-1', name: 'Kachori', categoryId: 'cat-4', price: 25, description: 'Stuffed kachori with masala filling.', image: '/products/kachori.jpg', available: true, active: true, createdAt: minutesAgo(19 * 60 * 24 - 11 * 60) },
   { id: 'p-11', name: 'Veg Sandwich', categoryId: 'cat-4', price: 50, description: 'Fresh and healthy vegetable sandwich.', image: '/products/veg-sandwich.jpg', available: false, active: true, createdAt: minutesAgo(30 * 60 * 24 - 11 * 60) },
-  { id: 'p-12', name: 'Biscuits', categoryId: 'cat-5', price: 15, description: 'Assorted everyday biscuits.', image: '/products/biscuits.jpg', available: true, active: true, createdAt: minutesAgo(40 * 60 * 24 - 11 * 60) },
+  { id: 'p-12', vendorId: 'v-1', name: 'Biscuits', categoryId: 'cat-5', price: 15, description: 'Assorted everyday biscuits.', image: '/products/biscuits.jpg', available: true, active: true, createdAt: minutesAgo(40 * 60 * 24 - 11 * 60) },
   { id: 'p-13', tag: 'New Arrival', name: 'Cappuccino', categoryId: 'cat-3', price: 60, description: 'Rich and creamy coffee with fresh milk.', image: '/products/cappuccino.jpg', available: true, active: true, createdAt: minutesAgo(3 * 60 * 24 - 11 * 60) },
   { id: 'p-14', name: 'Veg Burger', categoryId: 'cat-4', price: 70, description: 'Classic veg burger with fresh veggies.', image: '/products/veg-burger.jpg', available: false, active: true, createdAt: minutesAgo(26 * 60 * 24 - 11 * 60) },
   { id: 'p-15', mrp: 70, name: 'Butter Cookies', categoryId: 'cat-5', price: 60, description: 'Premium butter cookies.', image: '/products/butter-cookies.jpg', available: true, active: true, createdAt: minutesAgo(45 * 60 * 24 - 11 * 60) },
@@ -73,6 +73,12 @@ export const deliveryStaff = [
   { id: 'd-7', name: 'Abhishek Verma', phone: '9000000007', email: 'abhishek@clickmark24.test', area: 'Sector 71', active: false, loginCreated: false, joinedAt: daysAgo(3) },
 ];
 
+// Vendors: shops selling their own products through ClickMark24 (v-1 sells p-10 Kachori and p-12 Biscuits).
+export const vendors = [
+  { id: 'v-1', name: 'Suresh Sharma', shopName: 'Sharma Snacks Corner', phone: '9000000101', email: 'sharma.snacks@clickmark24.test', area: 'Sector 18', approval: 'approved', active: true, loginCreated: true, joinedAt: daysAgo(25) },
+  { id: 'v-2', name: 'Fatima Begum', shopName: 'Noor Bakery', phone: '9000000102', email: 'noor.bakery@clickmark24.test', area: 'Sector 62', approval: 'pending', active: true, loginCreated: false, note: 'We bake fresh rusks and cookies every morning.', joinedAt: daysAgo(1) },
+];
+
 // Small seeded random so the demo data looks the same on every load.
 let seed = 24;
 const rand = () => {
@@ -83,7 +89,7 @@ const pick = (arr) => arr[Math.floor(rand() * arr.length)];
 
 const item = (productId, qty) => {
   const p = products.find((x) => x.id === productId);
-  return { productId, name: p.name, price: p.price, qty };
+  return { productId, name: p.name, price: p.price, qty, vendorId: p.vendorId || null };
 };
 
 const FLOW = ['Placed', 'Accepted', 'Preparing', 'Picked Up', 'Out for Delivery', 'Delivered'];

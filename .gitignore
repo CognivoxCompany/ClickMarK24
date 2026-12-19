@@ -22,3 +22,6 @@ GoogleService-Info.plist
 *firebase-adminsdk*.json
 *service-account*.json
 backend/uploads/
+
+# Vendor app: Firebase settings passed with --dart-define-from-file (made from customer_app google-services.json)
+vendor_app/firebase.env.json

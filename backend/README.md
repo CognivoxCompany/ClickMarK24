@@ -1,6 +1,6 @@
 # ClickMark24 Backend
 
-REST API for the ClickMark24 admin panel, delivery pages and customer app.
+REST API for the ClickMark24 admin panel, delivery pages, customer app and vendor app (`vendor_app/`).
 Node.js + Express 5 · MongoDB (Mongoose) · Firebase Admin SDK (verifies sign-in tokens) · Cloudinary or local disk for images · zod validation.
 
 The admin and delivery web pages (`frontend/`) still run on mock data. This API uses the **same data shapes and IDs** as `frontend/src/data/mockData.js` (`id`, `categoryId`, `deliveryPersonId`, order numbers like `CM24048`, `history[]`...), so switching `frontend/src/context/DataContext.jsx` to the API later is mostly a matter of replacing each action with a `fetch`.
@@ -67,16 +67,18 @@ See [.env.example](.env.example) for all of them, with comments.
 
 ## Authentication and roles
 
-Every user (customer, delivery person, admin) is one `User` document with a `role`: `admin`, `delivery` or `customer`.
+Every user (customer, delivery person, vendor, admin) is one `User` document with a `role`: `admin`, `delivery`, `vendor` or `customer`.
 
 1. The app signs in with the Firebase client SDK and sends `Authorization: Bearer <Firebase ID token>`.
 2. The API verifies the token with the Firebase Admin SDK and finds the `User`:
    - by the Firebase UID it saved before; otherwise
-   - **admin / delivery**: by email. The account must already exist (seed, or *Delivery Staff → Add*). The UID is saved on first sign-in.
+   - **admin / delivery / vendor**: by email. The account must already exist (seed, *Delivery Staff → Add* or *Vendors → Add*). The UID is saved on first sign-in.
    - **customer**: by phone number. A new customer is created on their first OTP sign-in.
-3. Route groups check the role with `requireAuth` + `requireRole(...)` from `src/middleware/auth.js`: `/api/admin/*` admin only, `/api/delivery/*` delivery only, `/api/customer/*` see the Customer API section. A wrong role gets `403`. Blocked customers and inactive staff get `403`.
+3. Route groups check the role with `requireAuth` + `requireRole(...)` from `src/middleware/auth.js`: `/api/admin/*` admin only, `/api/delivery/*` delivery only, `/api/vendor/*` vendor only (except `POST /api/vendor/apply`), `/api/customer/*` see the Customer API section. A wrong role gets `403`. Blocked customers and inactive staff get `403`.
 
 **First admin login:** run `npm run seed` with `SEED_ADMIN_EMAIL` set to your admin email (or add an `admin` user in MongoDB). Then create that email/password user in Firebase → Authentication → Users and sign in.
+
+**Vendor logins:** *Vendors → Create login* (`POST /api/admin/vendors/:id/create-login`, approved vendors only) works the same way. For a quick test login with a password, `LOGIN_PASSWORD=... node src/seed/addVendorLogin.js email "Shop" "Name" phone` (with `DOTENV_CONFIG_PATH` pointing at the right env file).
 
 **Delivery logins:** *Delivery Staff → Create login* (`POST /api/admin/delivery-staff/:id/create-login`) creates the Firebase user and returns a password-setup link to send to the delivery person.
 
@@ -84,7 +86,7 @@ Every user (customer, delivery person, admin) is one `User` document with a `rol
 
 ### Dev auth bypass
 
-Set `AUTH_DEV_BYPASS=true` (ignored when `NODE_ENV=production`) and send `x-dev-role: admin|delivery|customer`. Add `x-dev-user-id: d-1` to act as a specific user; without it the first active user with that role is used. Keep it off on any server that others can reach.
+Set `AUTH_DEV_BYPASS=true` (ignored when `NODE_ENV=production`) and send `x-dev-role: admin|delivery|vendor|customer`. Add `x-dev-user-id: d-1` to act as a specific user; without it the first active user with that role is used. Keep it off on any server that others can reach.
 
 ## Order status flow
 
@@ -113,7 +115,7 @@ Orders placed from the customer app go through `buildOrder()` in `src/services/o
 
 ## Endpoints
 
-Base URL: `http://localhost:5000`. 🔓 = public, 🛡 = admin, 🛵 = delivery.
+Base URL: `http://localhost:5000`. 🔓 = public, 🛡 = admin, 🛵 = delivery, 🏪 = vendor.
 
 ### Health
 
@@ -212,6 +214,50 @@ Base URL: `http://localhost:5000`. 🔓 = public, 🛡 = admin, 🛵 = delivery.
 | GET | `/api/admin/profile` | 🛡 | The signed-in admin |
 | PUT | `/api/admin/profile` | 🛡 | `{ name?, phone? }` (email and password are changed in Firebase) |
 
+### Admin: vendors
+
+Vendors are shops / partners selling their own products through ClickMark24 (they use the Flutter app in `vendor_app/`). `approval` is `pending` (applied, or waiting), `approved` or `rejected`. A vendor that is switched off (`active: false`) or not approved has **all its products hidden** from customers and they can't be ordered; products with no vendor (`vendorId: null`, ClickMark24's own) are never affected.
+
+| Method | Path | Auth | Body / query |
+|---|---|---|---|
+| GET | `/api/admin/vendors?q=&active=&approval=` | 🛡 | `{ items, stats: { pending, approved, rejected } }`. Each item adds `productCount`, `activeProductCount`, `orderCount`, `openOrderCount` |
+| GET | `/api/admin/vendors/:id` | 🛡 | Adds `products` and `recentOrders` |
+| POST | `/api/admin/vendors` | 🛡 | `{ name, shopName, phone, email, area?, active? }`. Created as `approved` |
+| PUT | `/api/admin/vendors/:id` | 🛡 | Any of the fields above (email only before a login exists). Switching off also disables the Firebase login |
+| PATCH | `/api/admin/vendors/:id/status` | 🛡 | `{ active }`: switch the vendor (and all its products) on / off |
+| PATCH | `/api/admin/vendors/:id/approval` | 🛡 | `{ approval: "approved" \| "rejected" \| "pending" }` |
+| POST | `/api/admin/vendors/:id/create-login` | 🛡 | Approved vendors only. Creates the Firebase email user and returns `{ vendor, passwordSetupLink }`. Needs Firebase |
+| DELETE | `/api/admin/vendors/:id` | 🛡 | `409` if it has products or orders (switch it off instead) |
+
+Admin products also carry vendors: `GET /api/admin/products` items (and single products) have `vendor: { id, name, shopName, active, approval }` or `null`; filter with `vendorId=<id>` or `vendorId=none`; set or clear `vendorId` in `POST` / `PUT`. When an admin switches a vendor's product off (`PATCH /:id/status { active: false }`), `disabledByAdmin` is set and the vendor can't switch it back on; switching it on clears it.
+
+### Vendor app
+
+| Method | Path | Auth | Body / query |
+|---|---|---|---|
+| POST | `/api/vendor/apply` | 🔓 | `{ name, shopName, phone, email, area?, message? }`: "Become a vendor". Creates a `pending` vendor; `409` if the email is taken |
+| GET | `/api/vendor/me` | 🏪 | The signed-in vendor (also works while pending / rejected, so the app can show the status) |
+
+Everything below needs an **approved** vendor (`403` otherwise).
+
+| Method | Path | Auth | Body / query |
+|---|---|---|---|
+| PUT | `/api/vendor/me` | 🏪 | `{ name?, phone?, shopName?, area? }` |
+| GET | `/api/vendor/summary` | 🏪 | `{ products: { total, active, outOfStock, disabledByAdmin }, orders: { open, total } }` |
+| GET | `/api/vendor/categories` | 🏪 | Enabled categories to choose from |
+| GET | `/api/vendor/products?q=&active=&available=` | 🏪 | My products, newest first |
+| GET | `/api/vendor/products/:id` | 🏪 | `404` if not mine |
+| POST | `/api/vendor/products` | 🏪 | `{ name, categoryId, price, mrp?, description?, image?, available?, active? }`. Gets `vendorId` = me |
+| PUT | `/api/vendor/products/:id` | 🏪 | Any of those fields. `active: true` is `409` while `disabledByAdmin` |
+| PATCH | `/api/vendor/products/:id/status` | 🏪 | `{ active }` show / hide (same `409` rule) |
+| PATCH | `/api/vendor/products/:id/availability` | 🏪 | `{ available }` in stock / out of stock |
+| POST | `/api/vendor/uploads` | 🏪 | `multipart/form-data` field `image` → `{ url }` (Cloudinary or local, `lib/upload.js`) |
+| POST | `/api/vendor/products/:id/image` | 🏪 | `multipart/form-data` field `image`. Sets `image` |
+| GET | `/api/vendor/orders?scope=active\|all&status=&page=&limit=` | 🏪 | Orders that include my products, newest first: `{ items, total, page, limit }`. Each item has only **my** items: `{ id, status, createdAt, customerName, paymentMethod, notes, items, itemCount, amount, history[{ status, at }] }` (no customer phone or address) |
+| GET | `/api/vendor/orders/:id` | 🏪 | Same shape. `404` if it has none of my products |
+
+Orders remember each item's vendor (`items[].vendorId`, copied at order time) and the list of vendors in `vendorIds`. Vendors can't change order status; ClickMark24 runs the order as usual.
+
 ### Delivery person (D1–D4)
 
 | Method | Path | Auth | Body / query |
@@ -234,10 +280,10 @@ Mounted at `/api/customer`. See **Customer API** at the end of this file.
 
 | Collection | `_id` (shown as `id`) | Main fields |
 |---|---|---|
-| `users` | `u-…` customer, `d-…` delivery, `adm-…` admin | `role`, `firebaseUid`, `name`, `phone`, `email`, `active`, `addresses[{ id, label, name, phone, house, area, line, city, state, pincode, isDefault }]` (customer), `area`, `loginCreated`, `online` (delivery), `title` (admin), `joinedAt` |
+| `users` | `u-…` customer, `d-…` delivery, `v-…` vendor, `adm-…` admin | `role`, `firebaseUid`, `name`, `phone`, `email`, `active`, `addresses[{ id, label, name, phone, house, area, line, city, state, pincode, isDefault }]` (customer), `area`, `loginCreated`, `online` (delivery), `shopName`, `approval`, `note` (vendor), `title` (admin), `joinedAt` |
 | `categories` | `cat-…` | `name`, `emoji`, `image`, `description`, `active`, `sortOrder` |
-| `products` | `p-…` | `name`, `categoryId`, `price`, `description`, `image`, `available`, `active`, `createdAt` |
-| `orders` | `CM24049`… | `customerId`, `customerName`, `phone`, `address` (same fields as a saved address; `line` is always set, built from `house, area` when missing), `notes`, `items[{ productId, name, price, qty }]`, `subtotal`, `deliveryCharge`, `total`, `paymentMethod: COD\|Online`, `paymentStatus: pending\|paid\|failed\|refunded`, `razorpayOrderId`, `razorpayPaymentId`, `paidAt`, `status`, `deliveryPersonId`, `history[{ status, at, by, byUserId, note }]`, `createdAt` |
+| `products` | `p-…` | `name`, `categoryId`, `price`, `description`, `image`, `available`, `active`, `createdAt`, `vendorId` (null = ClickMark24's own), `disabledByAdmin` |
+| `orders` | `CM24049`… | `customerId`, `customerName`, `phone`, `address` (same fields as a saved address; `line` is always set, built from `house, area` when missing), `notes`, `items[{ productId, name, price, qty, vendorId }]`, `vendorIds`, `subtotal`, `deliveryCharge`, `total`, `paymentMethod: COD\|Online`, `paymentStatus: pending\|paid\|failed\|refunded`, `razorpayOrderId`, `razorpayPaymentId`, `paidAt`, `status`, `deliveryPersonId`, `history[{ status, at, by, byUserId, note }]`, `createdAt` |
 | `enquiries` | `e-…` | `name`, `phone`, `city`, `state`, `message`, `status`, `notes`, `createdAt` |
 | `settings` | `store` (single document) | See *settings* above |
 | `checkouts` | `co-…` | Online payments in progress: the priced cart, `amount` (paise), `razorpayOrderId`, `razorpayPaymentId`, `status: created\|paid\|failed`, `orderId` once placed |

@@ -1,7 +1,10 @@
 import mongoose from 'mongoose';
 import { newId, stringId, toJSON } from './plugins.js';
 
-export const ROLES = ['admin', 'delivery', 'customer'];
+export const ROLES = ['admin', 'delivery', 'customer', 'vendor'];
+
+// Vendor accounts: pending = applied (or added) and waiting for an admin; only approved vendors can use the vendor panel.
+export const VENDOR_APPROVAL = ['pending', 'approved', 'rejected'];
 
 const addressSchema = new mongoose.Schema(
   {
@@ -23,7 +26,7 @@ const addressSchema = new mongoose.Schema(
   { toJSON },
 );
 
-// One collection for customers, delivery staff and admins; `role` tells them apart.
+// One collection for customers, delivery staff, vendors and admins; `role` tells them apart.
 const userSchema = new mongoose.Schema(
   {
     _id: { type: String, default: () => newId('u') },
@@ -45,6 +48,11 @@ const userSchema = new mongoose.Schema(
     loginCreated: { type: Boolean, default: false },
     online: { type: Boolean, default: false }, // Online / Offline switch on the delivery dashboard
 
+    // vendors (shops / partners selling through ClickMark24). `loginCreated` and `area` are shared with delivery staff.
+    shopName: { type: String, default: '', trim: true },
+    approval: { type: String, enum: VENDOR_APPROVAL, default: undefined },
+    note: { type: String, default: undefined }, // vendor's application message
+
     // admins
     title: { type: String, default: '' }, // e.g. "Super Admin"
 
@@ -57,4 +65,4 @@ userSchema.index({ role: 1, email: 1 });
 
 export const User = mongoose.model('User', userSchema);
 
-export const idPrefixForRole = { admin: 'adm', delivery: 'd', customer: 'u' };
+export const idPrefixForRole = { admin: 'adm', delivery: 'd', customer: 'u', vendor: 'v' };

@@ -12,6 +12,7 @@ import { newId } from '../models/plugins.js';
 import { gateway } from '../lib/razorpay.js';
 import { notifyOrderStatus } from '../lib/push.js';
 import { hiddenVendorIds } from '../lib/vendors.js';
+import { deliveryRangeCheck } from '../lib/geo.js';
 
 const byLabel = (user) =>
   user.role === 'admin' ? 'Admin' : user.role === 'delivery' ? user.name || 'Delivery' : 'Customer';
@@ -67,11 +68,21 @@ export const assignDelivery = async (orderId, deliveryPersonId) => {
 };
 
 // Prices a cart from the database (never trust prices sent by the app).
-// items: [{ productId, qty }] · enforceStoreRules: store open + minimum order (off for admin phone orders)
+// items: [{ productId, qty }] · enforceStoreRules: store open + minimum order + delivery radius
+// (off for admin phone orders) · address: the delivery address, checked against the delivery radius.
 // Returns { lines, subtotal, deliveryCharge, total } in rupees.
-export const priceCart = async (items, { enforceStoreRules = true } = {}) => {
+export const priceCart = async (items, { enforceStoreRules = true, address = null } = {}) => {
   const settings = await getSettings();
   if (enforceStoreRules && !settings.isOpen) throw conflict('The store is closed right now. Please order later.');
+  if (enforceStoreRules) {
+    const range = deliveryRangeCheck(settings, address);
+    if (range && range.distanceKm === null) {
+      throw badRequest(`We deliver within ${range.radiusKm} km of the shop. Set your address location with "Use my current location" so we can check the distance.`);
+    }
+    if (range && !range.ok) {
+      throw badRequest(`Sorry, we deliver only within ${range.radiusKm} km of the shop. This address is ${range.distanceKm} km away.`, { distanceKm: range.distanceKm, radiusKm: range.radiusKm });
+    }
+  }
 
   const ids = [...new Set(items.map((i) => i.productId))];
   const products = await Product.find({ _id: { $in: ids } });
@@ -104,7 +115,7 @@ export const priceCart = async (items, { enforceStoreRules = true } = {}) => {
 // Builds a Cash on Delivery order.
 // customer: { id?, name, phone } · address: Order address fields (line or house) · createdBy: { label: 'Customer', userId }
 export const buildOrder = async ({ items, customer, address, notes, createdBy, enforceStoreRules = true }) => {
-  const { lines, subtotal, deliveryCharge, total } = await priceCart(items, { enforceStoreRules });
+  const { lines, subtotal, deliveryCharge, total } = await priceCart(items, { enforceStoreRules, address });
   const now = new Date();
 
   return Order.create({
@@ -130,7 +141,7 @@ export const buildOrder = async ({ items, customer, address, notes, createdBy, e
 // Online payment, step 1: price the cart, open a Razorpay order for that amount and remember the cart.
 // Returns the Checkout; the app opens Razorpay with checkout.razorpayOrderId and checkout.amount.
 export const startOnlineCheckout = async ({ items, customer, address, notes }) => {
-  const { lines, subtotal, deliveryCharge, total } = await priceCart(items);
+  const { lines, subtotal, deliveryCharge, total } = await priceCart(items, { address });
   const amount = Math.round(total * 100);
   const _id = newId('co');
   const rzpOrder = await gateway.createOrder({ amount, receipt: _id, notes: { checkoutId: _id, customerId: customer.id } });

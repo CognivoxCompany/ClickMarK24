@@ -57,6 +57,30 @@ describe('placing an order', () => {
     await assert.rejects(order([{ productId: 'p-1', qty: 3 }]), (e) => e.status === 409);
   });
 
+  it('delivers only within the delivery radius of the shop (when the shop location is set)', async () => {
+    const order = (address) =>
+      buildOrder({ items: [{ productId: 'p-1', qty: 3 }], customer: { id: 'u-1', name: 'Rohit', phone: '9876543210' }, address, createdBy: { label: 'Customer' } });
+    // Sector 62 Noida, about 1.3 km apart; Connaught Place Delhi is about 19 km away.
+    const near = { line: 'House 12', lat: 28.6208, lng: 77.3639 };
+    const far = { line: 'Connaught Place', lat: 28.6315, lng: 77.2167 };
+
+    await as('admin').put('/api/admin/settings').send({ deliveryRadiusKm: 5 }).expect(200);
+    await order(far); // radius set but no shop location yet: no limit
+
+    const s = await as('admin').put('/api/admin/settings').send({ storeLat: 28.6273, storeLng: 77.3725 }).expect(200);
+    assert.equal(s.body.deliveryRadiusKm, 5);
+    await order(near);
+    await assert.rejects(order(far), (e) => e.status === 400 && /within 5 km/.test(e.message) && e.details.distanceKm > 15);
+    await assert.rejects(order({ line: 'House 12' }), (e) => e.status === 400 && /current location/.test(e.message)); // no GPS
+
+    // Admin phone orders are not limited.
+    await placeOrder({ address: { line: 'Connaught Place', lat: 28.6315, lng: 77.2167 } });
+    // 0 km = no limit.
+    await as('admin').put('/api/admin/settings').send({ deliveryRadiusKm: 0 }).expect(200);
+    await order(far);
+    await as('admin').put('/api/admin/settings').send({ storeLat: 100 }).expect(400);
+  });
+
   it('validates input (400 with field details)', async () => {
     const res = await as('admin').post('/api/admin/orders').send({ items: [] });
     assert.equal(res.status, 400);

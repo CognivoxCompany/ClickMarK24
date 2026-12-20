@@ -27,6 +27,7 @@ router.get('/store', async (_req, res) => {
     minOrderValue: s.minOrderValue,
     deliveryCharge: s.deliveryCharge,
     freeDeliveryAbove: s.freeDeliveryAbove,
+    deliveryRadiusKm: s.storeLat != null && s.storeLng != null ? s.deliveryRadiusKm : 0,
     paymentMethods: onlinePaymentsEnabled() ? ['COD', 'Online'] : ['COD'],
   });
 });

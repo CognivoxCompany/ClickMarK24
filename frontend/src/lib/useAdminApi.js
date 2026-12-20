@@ -1,0 +1,37 @@
+import { useCallback } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { API_URL, ApiError, apiFetch } from './api';
+
+// Calls the backend as the signed-in admin: the Firebase token when signed in with Firebase; in
+// `npm run dev` without it, the backend's dev bypass header.
+// `upload(path, field, file)` sends one file as multipart form data.
+export const useAdminApi = () => {
+  const { getAdminToken } = useAuth();
+  const auth = useCallback(async () => {
+    const token = await getAdminToken();
+    const headers = !token && import.meta.env.DEV ? { 'x-dev-role': 'admin' } : undefined;
+    return { token, headers };
+  }, [getAdminToken]);
+
+  const call = useCallback(async (path, options = {}) => apiFetch(path, { ...options, ...(await auth()) }), [auth]);
+
+  const upload = useCallback(
+    async (path, field, file) => {
+      const { token, headers } = await auth();
+      const body = new FormData();
+      body.append(field, file);
+      let res;
+      try {
+        res = await fetch(`${API_URL}${path}`, { method: 'POST', headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers }, body });
+      } catch {
+        throw new ApiError(0, `Can't reach the ClickMark24 server (${API_URL}).`);
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new ApiError(res.status, data?.error?.message || `Upload failed (${res.status})`, data?.error?.details);
+      return data;
+    },
+    [auth],
+  );
+
+  return { call, upload };
+};

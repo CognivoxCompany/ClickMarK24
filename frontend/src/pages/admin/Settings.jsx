@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { Bike, Clock, CloudUpload, Coffee, Eye, EyeOff, Info, LayoutGrid, Lock, Mail, MapPin, Menu, Phone, RotateCcw, Save, Search, ShoppingCart, Store, User, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Bike, Clock, CloudUpload, Coffee, Crosshair, ExternalLink, Eye, EyeOff, Info, LayoutGrid, Lock, Mail, MapPin, Menu, Phone, RotateCcw, Save, Search, ShoppingCart, Store, User, X } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { useAuth } from '../../context/AuthContext';
 import { Toggle } from '../../components/ui';
+import { useAdminApi } from '../../lib/useAdminApi';
 
 // Design: Admin_Ui/ClickMark24 Store Settings Dashboard.png
 
@@ -68,10 +69,48 @@ function TimeSelect({ value, onChange, label }) {
   );
 }
 
+// "28.62730, 77.37250" -> { lat, lng }, or null when it isn't a valid position.
+const parseLatLng = (text) => {
+  const m = String(text || '').trim().match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lng = Number(m[2]);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+};
+const latLngText = (lat, lng) => (lat != null && lng != null ? `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}` : '');
+
+const GEO_ERRORS = {
+  1: 'Location permission was refused. Allow location for this site in the browser and try again.',
+  2: 'Your location could not be found. Turn on location (GPS / Wi-Fi) and try again.',
+  3: 'Finding your location took too long. Try again.',
+};
+
 function StoreTab({ settings, categories, onSave }) {
-  const [form, setForm] = useState(settings);
+  const [form, setForm] = useState({ ...settings, location: latLngText(settings.storeLat, settings.storeLng), deliveryRadiusKm: settings.deliveryRadiusKm ?? 0 });
   const [errors, setErrors] = useState({});
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const point = parseLatLng(form.location);
+
+  const useCurrentLocation = () => {
+    if (!navigator.geolocation) return setErrors({ ...errors, location: 'This browser cannot share its location.' });
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        setSaved(false);
+        setForm((f) => ({ ...f, location: latLngText(pos.coords.latitude, pos.coords.longitude) }));
+        setErrors((e) => ({ ...e, location: undefined }));
+      },
+      (err) => {
+        setLocating(false);
+        setErrors((e) => ({ ...e, location: GEO_ERRORS[err.code] || 'Could not get your location.' }));
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    );
+  };
+
   const set = (k) => (e) => {
     setSaved(false);
     setForm({ ...form, [k]: e.target.value });
@@ -93,7 +132,7 @@ function StoreTab({ settings, categories, onSave }) {
     setErrors({ ...errors, logo: undefined });
   };
 
-  const save = () => {
+  const save = async () => {
     const errs = {};
     if (!form.storeName.trim()) errs.storeName = 'Required';
     if (!form.logo) errs.logo = 'Add a logo';
@@ -102,17 +141,32 @@ function StoreTab({ settings, categories, onSave }) {
     if (!form.address?.trim()) errs.address = 'Required';
     if (form.minOrderValue === '') errs.minOrderValue = 'Required';
     if (form.deliveryCharge === '') errs.deliveryCharge = 'Required';
+    if (form.location?.trim() && !point) errs.location = 'Enter latitude, longitude (e.g. 28.627300, 77.372500)';
+    const radius = Number(form.deliveryRadiusKm) || 0;
+    if (radius > 100) errs.deliveryRadiusKm = 'Max 100 km';
+    else if (radius > 0 && !point) errs.location = 'Set the shop location to use a delivery distance';
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    onSave({
-      ...form,
-      storeName: form.storeName.trim(),
-      address: form.address.trim(),
-      minOrderValue: Number(form.minOrderValue),
-      deliveryCharge: Number(form.deliveryCharge),
-      freeDeliveryAbove: Number(form.freeDeliveryAbove) || 0,
-    });
-    setSaved(true);
+    const { location: _l, ...rest } = form;
+    setSaving(true);
+    try {
+      await onSave({
+        ...rest,
+        storeName: form.storeName.trim(),
+        address: form.address.trim(),
+        storeLat: point?.lat ?? null,
+        storeLng: point?.lng ?? null,
+        deliveryRadiusKm: radius,
+        minOrderValue: Number(form.minOrderValue),
+        deliveryCharge: Number(form.deliveryCharge),
+        freeDeliveryAbove: Number(form.freeDeliveryAbove) || 0,
+      });
+      setSaved(true);
+    } catch (e) {
+      setErrors({ form: e.message });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const openNow = isOpenNow(form);
@@ -187,6 +241,48 @@ function StoreTab({ settings, categories, onSave }) {
                 <MapPin className="ml-3.5 mt-3 h-5 w-5 shrink-0 text-slate-700" />
                 <textarea rows={2} value={form.address || ''} onChange={set('address')} className={`${bare} resize-y`} />
               </div>
+            </div>
+
+            <div>
+              <Label required={false} error={errors.location}>Shop Location (GPS)</Label>
+              <IconInput icon={MapPin}>
+                <input value={form.location || ''} onChange={set('location')} placeholder="latitude, longitude" className={bare} aria-label="Shop location latitude, longitude" />
+              </IconInput>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <button
+                  type="button"
+                  onClick={useCurrentLocation}
+                  disabled={locating}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#fbe3d3] px-3 py-1.5 font-semibold text-[#7a2e14] hover:bg-[#f8d4bd] disabled:opacity-60"
+                >
+                  <Crosshair className="h-4 w-4" /> {locating ? 'Finding location…' : 'Use current location'}
+                </button>
+                {point && (
+                  <a href={`https://www.google.com/maps?q=${point.lat},${point.lng}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-[#d9662a] hover:underline">
+                    View on map <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                )}
+              </div>
+              <p className="mt-1 text-sm text-slate-500">Use it while you are at the shop, or paste the position from Google Maps.</p>
+            </div>
+            <div>
+              <Label required={false} error={errors.deliveryRadiusKm}>Delivery Distance (km)</Label>
+              <IconInput icon={Bike}>
+                <input
+                  inputMode="decimal"
+                  value={form.deliveryRadiusKm ?? ''}
+                  onChange={(e) => {
+                    setSaved(false);
+                    setForm({ ...form, deliveryRadiusKm: e.target.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1') });
+                  }}
+                  placeholder="0"
+                  className={bare}
+                />
+                <span className="pr-3 text-[17px] text-slate-700">km</span>
+              </IconInput>
+              <p className="mt-1 text-sm text-slate-500">
+                Orders are accepted only from addresses within this distance of the shop location. 0 = no limit.
+              </p>
             </div>
 
             <div>
@@ -298,6 +394,11 @@ function StoreTab({ settings, categories, onSave }) {
                 </dd>
               </div>
               <div className="flex items-center gap-3 py-2">
+                <MapPin className="h-5 w-5" />
+                <dt className="flex-1">Delivery Area</dt>
+                <dd className="font-medium">{Number(form.deliveryRadiusKm) > 0 && point ? `Within ${Number(form.deliveryRadiusKm)} km` : 'No distance limit'}</dd>
+              </div>
+              <div className="flex items-center gap-3 py-2">
                 <Clock className="h-5 w-5" />
                 <dt className="flex-1">Store Hours</dt>
                 <dd className="font-medium">
@@ -318,7 +419,7 @@ function StoreTab({ settings, categories, onSave }) {
         <button
           type="button"
           onClick={() => {
-            setForm(settings);
+            setForm({ ...settings, location: latLngText(settings.storeLat, settings.storeLng), deliveryRadiusKm: settings.deliveryRadiusKm ?? 0 });
             setErrors({});
             setSaved(false);
           }}
@@ -328,9 +429,13 @@ function StoreTab({ settings, categories, onSave }) {
         </button>
         <div className="flex items-center gap-4">
           {saved && <span className="font-medium text-green-700">Saved ✓</span>}
-          {Object.keys(errors).some((k) => errors[k]) && <span className="text-sm text-rose-600">Please fix the highlighted fields.</span>}
-          <button type="button" onClick={save} className="flex items-center gap-3 rounded-xl bg-brand-600 px-16 py-3 text-lg font-semibold text-white shadow-md hover:bg-brand-700">
-            <Save className="h-6 w-6" /> Save Changes
+          {errors.form ? (
+            <span className="max-w-md text-sm text-rose-600">{errors.form}</span>
+          ) : (
+            Object.keys(errors).some((k) => errors[k]) && <span className="text-sm text-rose-600">Please fix the highlighted fields.</span>
+          )}
+          <button type="button" onClick={save} disabled={saving} className="flex items-center gap-3 rounded-xl bg-brand-600 px-16 py-3 text-lg font-semibold text-white shadow-md hover:bg-brand-700 disabled:opacity-60">
+            <Save className="h-6 w-6" /> {saving ? 'Saving…' : 'Save Changes'}
           </button>
         </div>
       </div>
@@ -484,9 +589,51 @@ function PasswordTab() {
   );
 }
 
+// Store settings live on the backend (/api/admin/settings): the customer app and order checks read them there.
+// A copy is kept in the local demo data for the other admin pages.
+const SERVER_FIELDS = ['storeName', 'logo', 'phone', 'email', 'address', 'storeLat', 'storeLng', 'deliveryRadiusKm', 'minOrderValue', 'deliveryCharge', 'freeDeliveryAbove', 'openingTime', 'closingTime', 'isOpen'];
+
+const dataUrlToFile = async (dataUrl) => {
+  const blob = await (await fetch(dataUrl)).blob();
+  return new File([blob], `logo.${blob.type === 'image/png' ? 'png' : 'jpg'}`, { type: blob.type });
+};
+
+function useServerSettings(localSettings, saveLocal) {
+  const { call, upload } = useAdminApi();
+  const [state, setState] = useState({ loading: true, settings: null, error: '' });
+
+  useEffect(() => {
+    let live = true;
+    call('/api/admin/settings').then(
+      (s) => live && setState({ loading: false, settings: { ...localSettings, ...s }, error: '' }),
+      (e) => live && setState({ loading: false, settings: localSettings, error: e.message }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [call]);
+
+  const save = async (form) => {
+    if (state.error) {
+      saveLocal(form); // server not reachable when the page opened: demo mode
+      return;
+    }
+    const body = Object.fromEntries(SERVER_FIELDS.map((k) => [k, form[k]]));
+    if (String(body.logo || '').startsWith('data:')) {
+      const r = await upload('/api/admin/settings/logo', 'image', await dataUrlToFile(body.logo));
+      body.logo = r.logo;
+    }
+    const s = await call('/api/admin/settings', { method: 'PUT', body });
+    saveLocal({ ...form, ...s });
+  };
+
+  return { ...state, save };
+}
+
 export default function Settings() {
-  const { settings, categories, adminProfile, saveSettings, saveAdminProfile } = useData();
+  const { settings: localSettings, categories, adminProfile, saveSettings, saveAdminProfile } = useData();
   const [tab, setTab] = useState('store');
+  const server = useServerSettings(localSettings, saveSettings);
 
   return (
     <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
@@ -502,7 +649,19 @@ export default function Settings() {
         ))}
       </nav>
       <div className="min-w-0">
-        {tab === 'store' && <StoreTab settings={settings} categories={categories} onSave={saveSettings} />}
+        {tab === 'store' &&
+          (server.loading ? (
+            <p className="rounded-2xl bg-white/90 p-6 text-slate-600 shadow-sm ring-1 ring-black/5">Loading store settings…</p>
+          ) : (
+            <>
+              {server.error && (
+                <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200">
+                  Could not load the settings from the server ({server.error}). Changes are saved in this browser only.
+                </p>
+              )}
+              <StoreTab settings={server.settings} categories={categories} onSave={server.save} />
+            </>
+          ))}
         {tab === 'profile' && <ProfileTab profile={adminProfile} onSave={saveAdminProfile} />}
         {tab === 'password' && <PasswordTab />}
       </div>

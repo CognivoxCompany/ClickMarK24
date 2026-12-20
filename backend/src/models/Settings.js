@@ -9,6 +9,10 @@ const settingsSchema = new mongoose.Schema(
     phone: { type: String, default: '' },
     email: { type: String, default: '' },
     address: { type: String, default: '' },
+    // Shop position (from "Use current location" in admin Settings). Delivery distance is measured from here.
+    storeLat: { type: Number, default: null },
+    storeLng: { type: Number, default: null },
+    deliveryRadiusKm: { type: Number, default: 0, min: 0 }, // 0 = deliver anywhere
     minOrderValue: { type: Number, default: 0, min: 0 },
     deliveryCharge: { type: Number, default: 0, min: 0 },
     freeDeliveryAbove: { type: Number, default: 0, min: 0 }, // 0 = never free

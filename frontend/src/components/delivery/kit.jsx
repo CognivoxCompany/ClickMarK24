@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Bell, Coffee } from 'lucide-react';
+import { ArrowLeft, Bell } from 'lucide-react';
 
 // Shared pieces for the delivery partner screens (DeliveryBoy_Ui mockups).
 
@@ -11,10 +11,10 @@ export const HEADER_BG = 'bg-linear-to-br from-brand-900 via-brand-600 to-brand-
 export function BrandMark({ className }) {
   return (
     <div className={cx('flex items-center gap-2', className)}>
-      <Coffee className="h-9 w-9 shrink-0 text-accent-400" strokeWidth={2.4} />
+      <img src="/logo-mark.png" alt="" className="h-10 w-10 shrink-0 rounded-xl" />
       <div className="leading-tight">
         <p className="text-xl font-extrabold tracking-tight text-white">
-          ClickMark<span className="text-accent-400">24</span>
+          Click Mart <span className="text-accent-400">24</span>
         </p>
         <p className="text-[11px] font-medium text-brand-100">Chai &amp; Everyday Items</p>
       </div>

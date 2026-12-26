@@ -29,7 +29,7 @@ Widget appImage(String src, {BoxFit fit = BoxFit.cover, FilterQuality filterQual
 // Brand
 // ---------------------------------------------------------------------------
 
-/// Chai cup + "ClickMark24" + "Chai & Everyday Items".
+/// Shopping-bag logo + "Click Mart 24" + "Chai & Everyday Items".
 class BrandLogo extends StatelessWidget {
   final double size;
   final bool vertical;
@@ -41,7 +41,7 @@ class BrandLogo extends StatelessWidget {
       TextSpan(
         children: [
           const TextSpan(
-            text: 'ClickMark',
+            text: 'Click Mart ',
             style: TextStyle(color: Colors.white),
           ),
           const TextSpan(
@@ -56,15 +56,18 @@ class BrandLogo extends StatelessWidget {
       'Chai & Everyday Items',
       style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 12.5 * size, fontStyle: vertical ? FontStyle.italic : null),
     );
-    final cup = Icon(Icons.coffee_rounded, color: Brand.amber, size: (vertical ? 64 : 38) * size);
+    final markSize = (vertical ? 84 : 40) * size;
+    final mark = ClipRRect(
+      borderRadius: BorderRadius.circular(markSize * 0.24),
+      child: Image.asset('assets/logo-mark.png', width: markSize, height: markSize, filterQuality: FilterQuality.medium),
+    );
 
     if (vertical) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Steam(size: 34 * size),
-          FadeSlideIn(scale: true, child: cup),
-          const SizedBox(height: 6),
+          FadeSlideIn(scale: true, child: mark),
+          const SizedBox(height: 12),
           FadeSlideIn(
             delay: const Duration(milliseconds: 150),
             child: Shimmer(child: title),
@@ -88,8 +91,8 @@ class BrandLogo extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        cup,
-        const SizedBox(width: 6),
+        mark,
+        const SizedBox(width: 8),
         Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [title, sub]),
       ],
     );

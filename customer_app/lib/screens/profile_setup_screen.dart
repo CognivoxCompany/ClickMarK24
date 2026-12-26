@@ -67,7 +67,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          widget.editing ? 'Update your name and email' : 'Just a few details to get you started on ClickMark24',
+          widget.editing ? 'Update your name and email' : 'Just a few details to get you started on Click Mart 24',
           textAlign: TextAlign.center,
           style: const TextStyle(color: Brand.muted),
         ),

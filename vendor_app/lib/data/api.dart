@@ -35,7 +35,7 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Talks to the ClickMark24 backend (/api/vendor/*) and handles sign-in.
+/// Talks to the Click Mart 24 backend (/api/vendor/*) and handles sign-in.
 class Api {
   Api._();
   static final Api instance = Api._();
@@ -131,7 +131,7 @@ class Api {
 
   String _firebaseMessage(FirebaseAuthException e) => switch (e.code) {
     'invalid-email' => 'Enter a valid email address',
-    'user-disabled' => 'This account is switched off. Contact ClickMark24.',
+    'user-disabled' => 'This account is switched off. Contact Click Mart 24.',
     'user-not-found' || 'wrong-password' || 'invalid-credential' => 'Wrong email or password',
     'too-many-requests' => 'Too many attempts. Please wait a few minutes and try again.',
     'network-request-failed' => 'No internet connection',
@@ -163,11 +163,11 @@ class Api {
     try {
       res = await http.Response.fromStream(await send().timeout(const Duration(seconds: 30)));
     } on SocketException {
-      throw const ApiException("Can't reach ClickMark24. Check your internet connection.");
+      throw const ApiException("Can't reach Click Mart 24. Check your internet connection.");
     } on TimeoutException {
-      throw const ApiException('ClickMark24 is taking too long to answer. Try again.');
+      throw const ApiException('Click Mart 24 is taking too long to answer. Try again.');
     } on http.ClientException {
-      throw const ApiException("Can't reach ClickMark24. Check your internet connection.");
+      throw const ApiException("Can't reach Click Mart 24. Check your internet connection.");
     }
     final data = res.body.isEmpty ? null : jsonDecode(res.body);
     if (res.statusCode >= 400) {

@@ -35,7 +35,7 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Talks to the ClickMark24 backend (/api/customer/*) and handles sign-in.
+/// Talks to the Click Mart 24 backend (/api/customer/*) and handles sign-in.
 class Api {
   Api._();
   static final Api instance = Api._();

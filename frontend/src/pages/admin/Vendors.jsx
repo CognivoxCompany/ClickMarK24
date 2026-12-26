@@ -6,8 +6,8 @@ import { Avatar, BigStat, SearchBox, SelectBox, tableCard, theadRow, ResponsiveT
 import { apiFetch } from '../../lib/api';
 import { formatCurrency, phoneFmt } from '../../lib/format';
 
-// Admin → Vendors: shops / partners selling their own products through ClickMark24 (they use the
-// ClickMark24 Vendor app). Unlike the other admin pages (demo data), this page talks to the backend:
+// Admin → Vendors: shops / partners selling their own products through Click Mart 24 (they use the
+// Click Mart 24 Vendor app). Unlike the other admin pages (demo data), this page talks to the backend:
 // /api/admin/vendors and /api/admin/products/:id/status.
 
 const EMPTY = { name: '', shopName: '', phone: '', email: '', area: '', active: true };
@@ -381,7 +381,7 @@ export default function Vendors() {
 
       {setupLink && (
         <Modal open onClose={() => setSetupLink(null)} title="Login created" footer={<Button onClick={() => setSetupLink(null)}>Done</Button>}>
-          <p className="text-slate-700">Send this link to {setupLink.vendor.name}. They open it to set their password, then sign in to the ClickMark24 Vendor app with {setupLink.vendor.email}.</p>
+          <p className="text-slate-700">Send this link to {setupLink.vendor.name}. They open it to set their password, then sign in to the Click Mart 24 Vendor app with {setupLink.vendor.email}.</p>
           <div className="mt-3 flex items-center gap-2 rounded-lg bg-slate-100 p-2">
             <code className="min-w-0 flex-1 truncate text-xs">{setupLink.link}</code>
             <Button size="sm" variant="secondary" onClick={() => navigator.clipboard?.writeText(setupLink.link)}>

@@ -24,7 +24,7 @@ export const useAdminApi = () => {
       try {
         res = await fetch(`${API_URL}${path}`, { method: 'POST', headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers }, body });
       } catch {
-        throw new ApiError(0, `Can't reach the ClickMark24 server (${API_URL}).`);
+        throw new ApiError(0, `Can't reach the Click Mart 24 server (${API_URL}).`);
       }
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new ApiError(res.status, data?.error?.message || `Upload failed (${res.status})`, data?.error?.details);

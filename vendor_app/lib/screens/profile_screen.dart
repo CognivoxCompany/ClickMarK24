@@ -68,14 +68,14 @@ class _ProfileTabState extends State<ProfileTab> {
     if (mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
   }
 
-  /// Account deletion request: an email to ClickMark24 (see clickmark24.in/delete-account#vendor).
+  /// Account deletion request: an email to Click Mart 24 (see clickmark24.in/delete-account#vendor).
   Future<void> _deleteAccount() async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete vendor account?'),
         content: const Text(
-          'ClickMark24 will delete your vendor account, sign-in, contact details and products within 7 days. '
+          'Click Mart 24 will delete your vendor account, sign-in, contact details and products within 7 days. '
           'This opens an email to send us the request.',
         ),
         actions: [
@@ -89,7 +89,7 @@ class _ProfileTabState extends State<ProfileTab> {
     final mail = Uri(
       scheme: 'mailto',
       path: 'ritiksingh4989@gmail.com',
-      query: 'subject=${Uri.encodeComponent('Delete my ClickMark24 vendor account')}'
+      query: 'subject=${Uri.encodeComponent('Delete my Click Mart 24 vendor account')}'
           '&body=${Uri.encodeComponent('Please delete my vendor account.\n\nShop: ${v.shopName}\nEmail: ${v.email}\nVendor ID: ${v.id}')}',
     );
     final opened = await launchUrl(mail).catchError((_) => false);
@@ -160,7 +160,7 @@ class _ProfileTabState extends State<ProfileTab> {
             const SizedBox(height: 14),
             TextFormField(controller: _area, decoration: const InputDecoration(labelText: 'Area / city')),
             const SizedBox(height: 8),
-            const Text('To change your login email, contact ClickMark24.', style: TextStyle(color: Brand.muted, fontSize: 12)),
+            const Text('To change your login email, contact Click Mart 24.', style: TextStyle(color: Brand.muted, fontSize: 12)),
             const SizedBox(height: 20),
             FilledButton(
               onPressed: _saving ? null : _save,

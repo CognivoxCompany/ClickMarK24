@@ -35,7 +35,7 @@ const userForToken = async (decoded) => {
       (await User.findOne({ phone, role: 'customer' })) ||
       new User({ _id: newId('u'), role: 'customer', phone, name: decoded.name || '' });
   }
-  if (!user) return { reason: 'No ClickMark24 account for this login. Ask an admin to add you.' };
+  if (!user) return { reason: 'No Click Mart 24 account for this login. Ask an admin to add you.' };
 
   if (!user.firebaseUid) user.firebaseUid = decoded.uid;
   user.firebaseUids = [...new Set([...(user.firebaseUids || []), decoded.uid])];

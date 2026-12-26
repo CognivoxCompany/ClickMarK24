@@ -9,7 +9,7 @@ class BrandLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(size * 0.24),
-    child: Image.asset('assets/logo.jpeg', width: size, height: size, fit: BoxFit.cover),
+    child: Image.asset('assets/logo-mark.png', width: size, height: size, fit: BoxFit.cover),
   );
 }
 

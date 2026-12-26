@@ -152,7 +152,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                             child: Column(
                               children: [
-                                _InfoRow('Brand', 'ClickMark24'),
+                                _InfoRow('Brand', 'Click Mart 24'),
                                 _InfoRow('Category', cat?.name ?? '-'),
                                 _InfoRow('Price', '${rupees(p.price)} per item'),
                                 _InfoRow('Payment', 'Cash on Delivery'),

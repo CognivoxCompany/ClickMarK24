@@ -190,7 +190,7 @@ class _FranchiseScreenState extends State<FranchiseScreen> {
                       maxLines: 3,
                       minLines: 2,
                       maxLength: 500,
-                      decoration: compactInput(hint: 'I am interested in opening a ClickMark24 outlet in my city...')
+                      decoration: compactInput(hint: 'I am interested in opening a Click Mart 24 outlet in my city...')
                           .copyWith(counterText: ''),
                     ),
                   ),
@@ -263,7 +263,7 @@ class _Banner extends StatelessWidget {
                   const SizedBox(
                     width: 240,
                     child: Text(
-                      'Start your own ClickMark24 outlet in your city and grow with a trusted brand.',
+                      'Start your own Click Mart 24 outlet in your city and grow with a trusted brand.',
                       style: TextStyle(color: Colors.white, fontSize: 13),
                     ),
                   ),
@@ -377,7 +377,7 @@ class FranchiseSuccessScreen extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 32, vertical: 6),
             child: Text(
-              'Thank you for your interest in becoming a ClickMark24 Franchise Partner.',
+              'Thank you for your interest in becoming a Click Mart 24 Franchise Partner.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 15),
             ),

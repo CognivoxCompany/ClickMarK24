@@ -59,7 +59,7 @@ class _LoginScreenState extends State<LoginScreen> {
               TextSpan(
                 children: [
                   TextSpan(
-                    text: 'ClickMark',
+                    text: 'Click Mart ',
                     style: TextStyle(color: Brand.brownDark),
                   ),
                   TextSpan(

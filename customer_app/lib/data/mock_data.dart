@@ -7,7 +7,7 @@ import 'models.dart';
 const demoOtp = '123456';
 
 const storeSettings = StoreSettings(
-  storeName: 'ClickMark24',
+  storeName: 'Click Mart 24',
   phone: '9000000000',
   deliveryCharge: 10,
   freeDeliveryAbove: 100,

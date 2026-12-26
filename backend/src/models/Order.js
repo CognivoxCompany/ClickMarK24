@@ -11,7 +11,7 @@ const itemSchema = new mongoose.Schema(
     name: { type: String, required: true }, // copied at order time
     price: { type: Number, required: true }, // copied at order time
     qty: { type: Number, required: true, min: 1 },
-    vendorId: { type: String, default: null }, // product's vendor at order time (null = ClickMark24's own)
+    vendorId: { type: String, default: null }, // product's vendor at order time (null = Click Mart 24's own)
   },
   { _id: false },
 );

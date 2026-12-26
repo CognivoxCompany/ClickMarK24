@@ -23,7 +23,7 @@ export const apiFetch = async (path, { token, method = 'GET', body, headers } = 
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new ApiError(0, `Can't reach the ClickMark24 server (${API_URL}). Is the backend running?`);
+    throw new ApiError(0, `Can't reach the Click Mart 24 server (${API_URL}). Is the backend running?`);
   }
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, data?.error?.message || `Request failed (${res.status})`, data?.error?.details);

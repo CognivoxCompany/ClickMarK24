@@ -9,7 +9,7 @@ import { Counter, setOrderCounter } from '../models/Counter.js';
 
 const withId = ({ id, ...rest }) => ({ _id: id, ...rest });
 
-// Wipes the ClickMark24 collections and loads the same demo data the admin panel uses.
+// Wipes the Click Mart 24 collections and loads the same demo data the admin panel uses.
 // adminEmail: the email your admin will sign in with on Firebase (linked on first sign-in).
 export const loadDemoData = async ({ adminEmail = process.env.SEED_ADMIN_EMAIL || demo.DEMO_ADMIN.email } = {}) => {
   await Promise.all([User, Category, Product, Order, Enquiry, Settings, Counter].map((m) => m.deleteMany({})));

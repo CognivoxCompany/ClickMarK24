@@ -99,7 +99,7 @@ export default function DeliveryLogin() {
             <span className="text-accent-400">Login</span>
           </h1>
           <p className="relative z-10 mt-3 max-w-[15rem] text-sm text-brand-100">
-            Login to manage your deliveries, view orders and earn with ClickMark24.
+            Login to manage your deliveries, view orders and earn with Click Mart 24.
           </p>
           <div className="pointer-events-none absolute -bottom-6 -right-6 flex h-48 w-48 items-center justify-center rounded-full bg-accent-500/25">
             <Bike className="h-28 w-28 text-accent-400" strokeWidth={1.5} />

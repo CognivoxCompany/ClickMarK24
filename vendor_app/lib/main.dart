@@ -22,7 +22,7 @@ class VendorApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'ClickMark24 Vendor',
+      title: 'Click Mart 24 Vendor',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       builder: (context, child) {
@@ -84,7 +84,7 @@ class _SplashScreenState extends State<SplashScreen> {
             children: [
               const BrandLogo(size: 96),
               const SizedBox(height: 18),
-              const Text('ClickMark24 Vendor', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
+              const Text('Click Mart 24 Vendor', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
               const SizedBox(height: 28),
               if (_error == null)
                 const CircularProgressIndicator(color: Brand.amber)

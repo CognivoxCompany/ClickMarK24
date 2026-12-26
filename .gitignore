@@ -25,3 +25,6 @@ backend/uploads/
 
 # Vendor app: Firebase settings passed with --dart-define-from-file (made from customer_app google-services.json)
 vendor_app/firebase.env.json
+
+# Local database backups (customer data)
+/backups/

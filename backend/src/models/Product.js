@@ -13,7 +13,7 @@ const productSchema = new mongoose.Schema(
     image: { type: String, default: '' },
     available: { type: Boolean, default: true }, // In Stock / Out of Stock
     active: { type: Boolean, default: true }, // enabled / disabled (hidden from customers)
-    // Vendor (User with role "vendor") selling this product; null = ClickMark24's own product.
+    // Vendor (User with role "vendor") selling this product; null = Click Mart 24's own product.
     vendorId: { type: String, ref: 'User', default: null, index: true },
     // An admin switched this vendor product off: the vendor can't switch it back on.
     disabledByAdmin: { type: Boolean, default: false },

@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 const settingsSchema = new mongoose.Schema(
   {
     _id: { type: String, default: 'store' },
-    storeName: { type: String, default: 'ClickMark24' },
+    storeName: { type: String, default: 'Click Mart 24' },
     logo: { type: String, default: '' },
     phone: { type: String, default: '' },
     email: { type: String, default: '' },

@@ -263,7 +263,7 @@ class StoreSettings {
   bool get onlinePaymentAvailable => paymentMethods.contains('Online');
 
   factory StoreSettings.fromJson(Map j) => StoreSettings(
-    storeName: _str(j['storeName']).isEmpty ? 'ClickMark24' : _str(j['storeName']),
+    storeName: _str(j['storeName']).isEmpty ? 'Click Mart 24' : _str(j['storeName']),
     phone: _str(j['phone']),
     deliveryCharge: _int(j['deliveryCharge']),
     freeDeliveryAbove: _int(j['freeDeliveryAbove']),

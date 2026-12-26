@@ -97,7 +97,7 @@ class _DashboardTabState extends State<DashboardTab> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.vendor.shopName.isEmpty ? 'ClickMark24 Vendor' : widget.vendor.shopName),
+            Text(widget.vendor.shopName.isEmpty ? 'Click Mart 24 Vendor' : widget.vendor.shopName),
             Text('Hello, ${widget.vendor.name.split(' ').first}', style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w500)),
           ],
         ),
@@ -139,7 +139,7 @@ class _DashboardTabState extends State<DashboardTab> {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(color: Brand.redLight, borderRadius: BorderRadius.circular(14)),
                       child: Text(
-                        '${s.disabledByAdmin} product(s) were switched off by ClickMark24. Contact ClickMark24 to switch them back on.',
+                        '${s.disabledByAdmin} product(s) were switched off by Click Mart 24. Contact Click Mart 24 to switch them back on.',
                         style: const TextStyle(color: Brand.red, fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -149,7 +149,7 @@ class _DashboardTabState extends State<DashboardTab> {
                     const MessageView(
                       icon: Icons.inventory_2_outlined,
                       title: 'Add your first product',
-                      text: 'Products you add show up in the ClickMark24 app for customers.',
+                      text: 'Products you add show up in the Click Mart 24 app for customers.',
                     ),
                   ],
                   SectionTitle('Open orders', trailing: TextButton(onPressed: () => widget.onOpenTab(2), child: const Text('See all'))),

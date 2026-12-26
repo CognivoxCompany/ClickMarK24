@@ -1,4 +1,4 @@
-// Data from the ClickMark24 vendor API (/api/vendor/*).
+// Data from the Click Mart 24 vendor API (/api/vendor/*).
 
 num _num(Object? v) => v is num ? v : num.tryParse('$v') ?? 0;
 DateTime? _date(Object? v) => v == null ? null : DateTime.tryParse('$v');

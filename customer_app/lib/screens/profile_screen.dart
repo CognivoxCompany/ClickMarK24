@@ -159,7 +159,7 @@ class ProfileScreen extends StatelessWidget {
               _MenuTile(
                 icon: Icons.storefront_outlined,
                 title: 'Become a Franchise Partner',
-                subtitle: 'Start your own ClickMark24 outlet',
+                subtitle: 'Start your own Click Mart 24 outlet',
                 green: true,
                 badge: const Pill(text: 'Join Now', icon: Icons.open_in_new, bg: Color(0xFFD7F0D9), fg: Brand.green, fontSize: 12),
                 onTap: () => push(const FranchiseScreen()),
@@ -187,13 +187,13 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     _MenuRow(
                       icon: Icons.info_outline,
-                      title: 'About ClickMark24',
+                      title: 'About Click Mart 24',
                       subtitle: 'Know more about our platform',
                       trailingText: 'v1.0.0',
                       last: true,
                       onTap: () => showAboutDialog(
                         context: context,
-                        applicationName: 'ClickMark24',
+                        applicationName: 'Click Mart 24',
                         applicationVersion: '1.0.0',
                         applicationLegalese: 'Chai & Everyday Items. Order online, fast delivery.',
                       ),

@@ -17,14 +17,14 @@ const C = {
 };
 
 function Logo({ light = false, size = 'md' }) {
-  const text = size === 'lg' ? 'text-5xl' : 'text-4xl';
+  const text = size === 'lg' ? 'text-[2.5rem]' : 'text-4xl';
   const icon = size === 'lg' ? 'h-14 w-14' : 'h-11 w-11';
   return (
     <div className="inline-flex flex-col">
       <div className="flex items-center gap-3">
-        <Coffee className={icon} style={{ color: C.orange }} strokeWidth={2.2} />
-        <span className={`${text} font-extrabold tracking-tight`} style={{ color: light ? '#fff' : C.brownDark }}>
-          ClickMark<span style={{ color: C.orange }}>24</span>
+        <img src="/logo-mark.png" alt="" className={`${icon} rounded-xl`} />
+        <span className={`${text} whitespace-nowrap font-extrabold tracking-tight`} style={{ color: light ? '#fff' : C.brownDark }}>
+          Click Mart <span style={{ color: C.orange }}>24</span>
         </span>
       </div>
       {light && <span className="ml-20 mt-1 h-1 w-40 -rotate-2 rounded-full" style={{ background: C.orange }} />}
@@ -164,7 +164,7 @@ export default function Login() {
             Welcome Back
           </h1>
           <p className="mt-3 text-center text-lg" style={{ color: C.muted }}>
-            Sign in to your ClickMark24 admin account
+            Sign in to your Click Mart 24 admin account
           </p>
 
           {mode === 'email' ? (
@@ -371,7 +371,7 @@ export default function Login() {
 
           <hr className="mt-8 border-slate-200" />
           <p className="mt-6 text-center text-base" style={{ color: C.muted }}>
-            © ClickMark24. All rights reserved.
+            © Click Mart 24. All rights reserved.
           </p>
         </div>
       </main>

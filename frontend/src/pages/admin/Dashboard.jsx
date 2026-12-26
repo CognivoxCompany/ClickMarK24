@@ -356,7 +356,7 @@ export default function Dashboard() {
             <img src="/admin-franchise-shop.jpg" alt="" className="absolute bottom-0 right-0 h-full max-w-[45%] object-cover object-left" style={{ maskImage: 'linear-gradient(90deg, transparent, black 30%)' }} />
             <div className="relative max-w-[60%]">
               <h3 className="text-2xl font-bold leading-tight">Become a Franchise Partner</h3>
-              <p className="mt-1 text-white/90">Expand ClickMark24 in your city!</p>
+              <p className="mt-1 text-white/90">Expand Click Mart 24 in your city!</p>
               <Link to="/admin/enquiries" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 font-semibold text-slate-900 shadow hover:bg-slate-50">
                 View Enquiries <ArrowRight className="h-4 w-4" />
               </Link>

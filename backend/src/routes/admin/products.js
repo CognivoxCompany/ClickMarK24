@@ -19,7 +19,7 @@ const productBody = z.object({
   image: z.string().max(500).default(''),
   available: z.boolean().default(true),
   active: z.boolean().default(true),
-  vendorId: z.string().min(1).nullable().default(null), // null = ClickMark24's own product
+  vendorId: z.string().min(1).nullable().default(null), // null = Click Mart 24's own product
 });
 
 const checkCategory = async (categoryId) => {
@@ -60,7 +60,7 @@ router.get(
       categoryId: z.string().optional(), // "none" = uncategorised
       available: boolish.optional(),
       active: boolish.optional(),
-      vendorId: z.string().optional(), // "none" = ClickMark24's own products
+      vendorId: z.string().optional(), // "none" = Click Mart 24's own products
       sort: z.enum(Object.keys(SORTS)).default('newest'),
       ...pagination,
     }),

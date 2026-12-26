@@ -268,7 +268,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   SwitchListTile(
                     title: const Text('Show to customers', style: TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(
-                      _lockedByAdmin ? 'Switched off by ClickMark24. Contact ClickMark24 to switch it back on.' : 'Turn off to hide it from the app',
+                      _lockedByAdmin ? 'Switched off by Click Mart 24. Contact Click Mart 24 to switch it back on.' : 'Turn off to hide it from the app',
                       style: TextStyle(color: _lockedByAdmin ? Brand.red : null),
                     ),
                     value: _lockedByAdmin ? false : _active,

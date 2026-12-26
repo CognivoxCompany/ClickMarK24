@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// ClickMark24 chai brand colours (same palette as the customer app and the web admin panel).
+/// Click Mart 24 chai brand colours (same palette as the customer app and the web admin panel).
 class Brand {
   static const brown = Color(0xFF4A2006);
   static const brownDark = Color(0xFF3C1908);

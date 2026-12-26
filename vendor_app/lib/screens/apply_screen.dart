@@ -5,7 +5,7 @@ import '../data/api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
-/// "Become a vendor" form. Sends an application; a ClickMark24 admin approves it and creates the login.
+/// "Become a vendor" form. Sends an application; a Click Mart 24 admin approves it and creates the login.
 class ApplyScreen extends StatefulWidget {
   const ApplyScreen({super.key});
   @override
@@ -61,7 +61,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
           ? MessageView(
               icon: Icons.check_circle_outline,
               title: 'Application sent',
-              text: 'ClickMark24 will review it and contact you. Once approved, you will get an email to set your password.',
+              text: 'Click Mart 24 will review it and contact you. Once approved, you will get an email to set your password.',
               buttonLabel: 'Back to login',
               onButton: () => Navigator.of(context).pop(),
             )
@@ -71,7 +71,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
                 padding: const EdgeInsets.all(20),
                 children: [
                   const Text(
-                    'Sell your snacks, drinks and everyday items to ClickMark24 customers.',
+                    'Sell your snacks, drinks and everyday items to Click Mart 24 customers.',
                     style: TextStyle(color: Brand.muted),
                   ),
                   const SizedBox(height: 18),

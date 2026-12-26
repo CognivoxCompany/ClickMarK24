@@ -216,7 +216,7 @@ export function AuthProvider({ children }) {
       return localStorage.setItem(PW_KEY, next);
     }
     if (!fbUser.email || !fbUser.providerData.some((p) => p.providerId === 'password')) {
-      throw new Error('You signed in with Google or phone OTP, so there is no ClickMark24 password to change.');
+      throw new Error('You signed in with Google or phone OTP, so there is no Click Mart 24 password to change.');
     }
     await reauthenticateWithCredential(fbUser, EmailAuthProvider.credential(fbUser.email, current)).catch(fail);
     await updatePassword(fbUser, next).catch(fail);

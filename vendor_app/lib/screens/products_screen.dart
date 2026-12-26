@@ -83,7 +83,7 @@ class _ProductsTabState extends State<ProductsTab> {
                     MessageView(
                       icon: Icons.inventory_2_outlined,
                       title: 'No products yet',
-                      text: 'Add the items you sell. Customers see them in the ClickMark24 app.',
+                      text: 'Add the items you sell. Customers see them in the Click Mart 24 app.',
                       buttonLabel: 'Add product',
                       onButton: () => _open(),
                     )
@@ -136,7 +136,7 @@ class _ProductsTabState extends State<ProductsTab> {
                           runSpacing: 4,
                           children: [
                             if (p.disabledByAdmin)
-                              _tag('Switched off by ClickMark24', Brand.redLight, Brand.red)
+                              _tag('Switched off by Click Mart 24', Brand.redLight, Brand.red)
                             else if (!p.active)
                               _tag('Hidden', Brand.creamDeep, Brand.muted),
                             if (!p.available) _tag('Out of stock', Brand.redLight, Brand.red),

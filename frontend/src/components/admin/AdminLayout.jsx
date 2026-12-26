@@ -10,7 +10,6 @@ import {
   CalendarDays,
   ChevronDown,
   ClipboardList,
-  Coffee,
   Home,
   Layers,
   LogOut,
@@ -42,7 +41,7 @@ const NAV = [
 
 // Title + subtitle shown in the top bar for each page.
 const PAGES = [
-  { path: '/admin', title: (n) => <>Welcome back, <span className="text-brand-500">{n}</span> 👋</>, subtitle: "Here's what's happening at ClickMark24 today." },
+  { path: '/admin', title: (n) => <>Welcome back, <span className="text-brand-500">{n}</span> 👋</>, subtitle: "Here's what's happening at Click Mart 24 today." },
   { path: '/admin/orders', title: 'Orders Management', subtitle: 'View, manage and track all customer orders.', icon: ClipboardList },
   { path: '/admin/orders/:id', title: 'Order Details', subtitle: 'View complete order information, update status and manage delivery.', back: '/admin/orders' },
   { path: '/admin/categories', title: 'Category Management', subtitle: 'Add, edit and manage product categories for your store.', icon: Layers, iconClass: 'text-[#d9662a]' },
@@ -53,7 +52,7 @@ const PAGES = [
   { path: '/admin/customers/:id', title: 'Customer Details', subtitle: 'View complete information, addresses and order history of the customer.', back: '/admin/customers', icon: Users, iconClass: 'text-[#d9662a]' },
   { path: '/admin/delivery-staff', title: 'Delivery Staff Management', subtitle: 'Manage your delivery team, track performance and assign orders.', icon: Bike, iconClass: 'text-[#d9662a]' },
   { path: '/admin/vendors', title: 'Vendor Management', subtitle: 'Approve vendors, switch them on or off and check their products.', icon: Store, iconClass: 'text-[#d9662a]' },
-  { path: '/admin/enquiries', title: 'Franchise Enquiries', subtitle: 'Manage and track franchise applications for ClickMark24.', icon: Store, iconClass: 'text-[#d9662a]' },
+  { path: '/admin/enquiries', title: 'Franchise Enquiries', subtitle: 'Manage and track franchise applications for Click Mart 24.', icon: Store, iconClass: 'text-[#d9662a]' },
   { path: '/admin/settings', title: 'Settings', subtitle: 'Manage your profile, store details, delivery and business settings.', icon: Settings, iconClass: 'text-[#d9662a]' },
 ];
 
@@ -91,10 +90,10 @@ function Sidebar({ counts, onNavigate }) {
       <div className="pointer-events-none absolute inset-x-0 bottom-[38%] h-24 bg-gradient-to-b from-[#3d2115] to-transparent" />
 
       <Link to="/admin" onClick={onNavigate} className="relative flex items-center gap-3 px-6 pb-6 pt-5">
-        <Coffee className="h-11 w-11 shrink-0 text-accent-400" strokeWidth={2.2} />
+        <img src="/logo-mark.png" alt="" className="h-12 w-12 shrink-0 rounded-xl" />
         <div>
-          <p className="text-2xl font-bold leading-none text-white">
-            ClickMark<span className="text-accent-400">24</span>
+          <p className="whitespace-nowrap text-2xl font-bold leading-none text-white">
+            Click Mart <span className="text-accent-400">24</span>
           </p>
           <p className="mt-1 text-sm text-white/80">Chai &amp; Everyday Items</p>
         </div>

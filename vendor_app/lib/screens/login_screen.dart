@@ -9,7 +9,7 @@ import 'apply_screen.dart';
 import 'home_screen.dart';
 import 'pending_screen.dart';
 
-/// Email + password sign-in. The login is created by a ClickMark24 admin (Admin → Vendors → Create Login),
+/// Email + password sign-in. The login is created by a Click Mart 24 admin (Admin → Vendors → Create Login),
 /// who sends a link to set the password.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -79,7 +79,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const Text('Vendor Login', textAlign: TextAlign.center, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             const Text(
-              'Manage your products and see your orders on ClickMark24.',
+              'Manage your products and see your orders on Click Mart 24.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Brand.muted),
             ),
@@ -149,7 +149,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 32),
             const Divider(),
             const SizedBox(height: 12),
-            const Text('Want to sell on ClickMark24?', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700)),
+            const Text('Want to sell on Click Mart 24?', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ApplyScreen())),

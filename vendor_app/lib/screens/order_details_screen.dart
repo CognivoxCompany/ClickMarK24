@@ -110,7 +110,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                   Card(child: Padding(padding: const EdgeInsets.all(16), child: _Timeline(order: o))),
                   const SizedBox(height: 12),
                   const Text(
-                    'ClickMark24 delivers the order. Customer phone and address are handled by ClickMark24.',
+                    'Click Mart 24 delivers the order. Customer phone and address are handled by Click Mart 24.',
                     style: TextStyle(color: Brand.muted, fontSize: 12),
                   ),
                 ],

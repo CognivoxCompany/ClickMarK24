@@ -11,7 +11,7 @@ const start = async () => {
     console.log(`In-memory MongoDB with demo data loaded: ${JSON.stringify(counts)} (data is lost on restart)`);
   }
   const server = createApp().listen(env.port, () => {
-    console.log(`ClickMark24 API on http://localhost:${env.port}/api  (env: ${env.nodeEnv})`);
+    console.log(`Click Mart 24 API on http://localhost:${env.port}/api  (env: ${env.nodeEnv})`);
     if (env.authDevBypass) console.warn('⚠  AUTH_DEV_BYPASS is ON: requests with an x-dev-role header skip Firebase. Never enable this in production.');
     if (!firebaseConfigured()) console.warn('Firebase not configured: only dev-bypass requests can sign in.');
     else if (!hasServiceAccount()) console.warn('Firebase: sign-ins are checked, but creating delivery logins needs the service-account key.');

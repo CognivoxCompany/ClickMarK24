@@ -9,7 +9,7 @@ import { Order } from '../../models/Order.js';
 import { Product } from '../../models/Product.js';
 import { newId } from '../../models/plugins.js';
 
-// Admin → Vendors: shops / partners that sell through ClickMark24 with their own products.
+// Admin → Vendors: shops / partners that sell through Click Mart 24 with their own products.
 // A vendor added here is approved straight away; vendors who applied themselves come in as "pending".
 // Switching a vendor off (active: false) or leaving it unapproved hides all its products from customers.
 const router = Router();

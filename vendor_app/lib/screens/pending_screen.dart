@@ -44,15 +44,15 @@ class _PendingScreenState extends State<PendingScreen> {
     final rejected = widget.vendor.approval == 'rejected';
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.vendor.shopName.isEmpty ? 'ClickMark24 Vendor' : widget.vendor.shopName),
+        title: Text(widget.vendor.shopName.isEmpty ? 'Click Mart 24 Vendor' : widget.vendor.shopName),
         actions: [IconButton(onPressed: _signOut, icon: const Icon(Icons.logout), tooltip: 'Sign out')],
       ),
       body: MessageView(
         icon: rejected ? Icons.block : Icons.hourglass_top,
         title: rejected ? 'Application not approved' : 'Waiting for approval',
         text: rejected
-            ? 'ClickMark24 did not approve this vendor account. Contact ClickMark24 if you think this is a mistake.'
-            : 'ClickMark24 is reviewing your account. You can add products once it is approved.',
+            ? 'Click Mart 24 did not approve this vendor account. Contact Click Mart 24 if you think this is a mistake.'
+            : 'Click Mart 24 is reviewing your account. You can add products once it is approved.',
         buttonLabel: _busy ? 'Checking…' : 'Check again',
         onButton: _busy ? null : _check,
       ),

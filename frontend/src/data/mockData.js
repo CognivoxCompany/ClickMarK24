@@ -171,11 +171,11 @@ const buildOrders = () => {
 export const orders = buildOrders();
 
 export const enquiries = [
-  { id: 'e-1', name: 'Rohit Singh', phone: '9811100001', city: 'Patna', state: 'Bihar', message: 'I have a shop near the bus stand and want to open a ClickMark24 outlet.', status: 'New', notes: '', createdAt: minutesAgo(90) },
+  { id: 'e-1', name: 'Rohit Singh', phone: '9811100001', city: 'Patna', state: 'Bihar', message: 'I have a shop near the bus stand and want to open a Click Mart 24 outlet.', status: 'New', notes: '', createdAt: minutesAgo(90) },
   { id: 'e-2', name: 'Priya Kumari', phone: '9811100002', city: 'Indore', state: 'Madhya Pradesh', message: 'Interested in franchise. Please share investment details.', status: 'Contacted', notes: '', createdAt: minutesAgo(26 * 60) },
   { id: 'e-3', name: 'Amit Verma', phone: '9811100003', city: 'Lucknow', state: 'Uttar Pradesh', message: 'Looking for a franchise near the college area.', status: 'Contacted', notes: '', createdAt: daysAgo(1.4) },
   { id: 'e-4', name: 'Sanjay Kumar', phone: '9811100004', city: 'Jaipur', state: 'Rajasthan', message: 'Can I start with a small kiosk? What is the minimum space needed?', status: 'New', notes: '', createdAt: daysAgo(2) },
-  { id: 'e-5', name: 'Neha Sharma', phone: '9811100005', city: 'Bhopal', state: 'Madhya Pradesh', message: 'We run a bakery and want to add ClickMark24 chai.', status: 'Contacted', notes: '', createdAt: daysAgo(3) },
+  { id: 'e-5', name: 'Neha Sharma', phone: '9811100005', city: 'Bhopal', state: 'Madhya Pradesh', message: 'We run a bakery and want to add Click Mart 24 chai.', status: 'Contacted', notes: '', createdAt: daysAgo(3) },
   { id: 'e-6', name: 'Vikas Yadav', phone: '9811100006', city: 'Kanpur', state: 'Uttar Pradesh', message: 'Please call me in the evening after 6 PM.', status: 'Closed', notes: '', createdAt: daysAgo(4) },
   { id: 'e-7', name: 'Deepak Gupta', phone: '9811100007', city: 'Patna', state: 'Bihar', message: 'How much is the franchise fee and royalty?', status: 'Contacted', notes: '', createdAt: daysAgo(5) },
   { id: 'e-8', name: 'Ankit Sinha', phone: '9811100008', city: 'Gwalior', state: 'Madhya Pradesh', message: 'Interested but budget is limited, please share options.', status: 'Closed', notes: '', createdAt: daysAgo(6) },
@@ -184,7 +184,7 @@ export const enquiries = [
 ];
 
 export const storeSettings = {
-  storeName: 'ClickMark24',
+  storeName: 'Click Mart 24',
   logo: '/logo.jpeg',
   phone: '9000000000',
   email: 'support@clickmark24.test',

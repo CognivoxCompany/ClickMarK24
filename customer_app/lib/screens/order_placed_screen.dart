@@ -39,7 +39,7 @@ class OrderPlacedScreen extends StatelessWidget {
           const SizedBox(height: 4),
           const FadeSlideIn(
             delay: Duration(milliseconds: 1600),
-            child: Text('Thank you for shopping with ClickMark24.', textAlign: TextAlign.center, style: TextStyle(fontSize: 15)),
+            child: Text('Thank you for shopping with Click Mart 24.', textAlign: TextAlign.center, style: TextStyle(fontSize: 15)),
           ),
           const SizedBox(height: 14),
           FadeSlideIn(

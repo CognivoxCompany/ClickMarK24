@@ -48,7 +48,7 @@ const userSchema = new mongoose.Schema(
     loginCreated: { type: Boolean, default: false },
     online: { type: Boolean, default: false }, // Online / Offline switch on the delivery dashboard
 
-    // vendors (shops / partners selling through ClickMark24). `loginCreated` and `area` are shared with delivery staff.
+    // vendors (shops / partners selling through Click Mart 24). `loginCreated` and `area` are shared with delivery staff.
     shopName: { type: String, default: '', trim: true },
     approval: { type: String, enum: VENDOR_APPROVAL, default: undefined },
     note: { type: String, default: undefined }, // vendor's application message

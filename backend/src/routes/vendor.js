@@ -11,7 +11,7 @@ import { Product } from '../models/Product.js';
 import { User } from '../models/User.js';
 import { newId } from '../models/plugins.js';
 
-// Vendor API: shops / partners selling through ClickMark24 (the ClickMark24 Vendor app).
+// Vendor API: shops / partners selling through Click Mart 24 (the Click Mart 24 Vendor app).
 // A vendor manages only their own products and sees only the orders that include them.
 // Accounts are added by an admin (Admin → Vendors) or through POST /api/vendor/apply, and only
 // approved, active vendors can use the rest of this API.
@@ -34,7 +34,7 @@ router.post(
   async (req, res) => {
     const { message, ...rest } = req.body;
     if (await User.exists({ email: rest.email, role: { $in: ['admin', 'delivery', 'vendor'] } })) {
-      throw conflict('An account with this email already exists. Sign in, or contact ClickMark24.');
+      throw conflict('An account with this email already exists. Sign in, or contact Click Mart 24.');
     }
     const v = await User.create({ _id: newId('v'), role: 'vendor', approval: 'pending', loginCreated: false, note: message, ...rest });
     res.status(201).json({ id: v._id, approval: v.approval });
@@ -48,8 +48,8 @@ router.get('/me', (req, res) => res.json(req.user));
 
 // Everything below needs an approved vendor.
 router.use((req, _res, next) => {
-  if (req.user.approval === 'pending') throw forbidden('Your vendor account is waiting for approval by ClickMark24.');
-  if (req.user.approval !== 'approved') throw forbidden('Your vendor account was not approved. Contact ClickMark24.');
+  if (req.user.approval === 'pending') throw forbidden('Your vendor account is waiting for approval by Click Mart 24.');
+  if (req.user.approval !== 'approved') throw forbidden('Your vendor account was not approved. Contact Click Mart 24.');
   next();
 });
 
@@ -115,7 +115,7 @@ const myProduct = async (req) => {
   return p;
 };
 
-const ADMIN_OFF = 'ClickMark24 switched this product off. Contact ClickMark24 to switch it back on.';
+const ADMIN_OFF = 'Click Mart 24 switched this product off. Contact Click Mart 24 to switch it back on.';
 
 // GET /api/vendor/products?q=&active=&available=
 router.get(
@@ -181,7 +181,7 @@ router.post('/products/:id/image', validate({ params: idParam }), imageUpload, a
 // ---------- orders ----------
 
 // What a vendor sees of an order: its status and their own items only (no other vendors' items,
-// no customer phone or address: ClickMark24 handles delivery).
+// no customer phone or address: Click Mart 24 handles delivery).
 const forVendor = (order, vendorId) => {
   const items = order.items.filter((i) => i.vendorId === vendorId).map((i) => ({ productId: i.productId, name: i.name, price: i.price, qty: i.qty }));
   return {

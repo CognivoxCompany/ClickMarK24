@@ -47,7 +47,7 @@ class AppState extends ChangeNotifier {
   // ---------- Catalog ----------
   List<Category> _categories = [];
   List<Product> _products = [];
-  StoreSettings settings = const StoreSettings(storeName: 'ClickMark24', phone: '', deliveryCharge: 0, freeDeliveryAbove: 0);
+  StoreSettings settings = const StoreSettings(storeName: 'Click Mart 24', phone: '', deliveryCharge: 0, freeDeliveryAbove: 0);
 
   List<Category> get categories => _categories;
   List<Product> get products => _products;

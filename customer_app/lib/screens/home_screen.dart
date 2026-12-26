@@ -48,7 +48,7 @@ class HomeScreen extends StatelessWidget {
       Offer(
         title: 'Become a',
         highlight: 'Franchise Partner',
-        text: 'Start your own ClickMark24 outlet and grow with a trusted brand.',
+        text: 'Start your own Click Mart 24 outlet and grow with a trusted brand.',
         cta: 'Apply Now',
         image: 'assets/franchise.jpg',
         icon: Icons.storefront_outlined,

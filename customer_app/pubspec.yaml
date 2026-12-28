@@ -1,7 +1,7 @@
 name: clickmark24
-description: "Click Mart 24 customer app: order chai, snacks and everyday items."
+description: "Click Mart 24 customer app: shop online for daily needs, delivered to your door."
 publish_to: 'none'
-version: 1.1.2+5
+version: 1.1.3+6
 
 environment:
   sdk: ^3.14.0
@@ -33,5 +33,6 @@ flutter:
   assets:
     - assets/logo-mark.png
     - assets/franchise.jpg
+    - assets/shopping.jpg
     - assets/products/
     - assets/categories/

@@ -71,7 +71,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
                 padding: const EdgeInsets.all(20),
                 children: [
                   const Text(
-                    'Sell your snacks, drinks and everyday items to Click Mart 24 customers.',
+                    'Sell your products to Click Mart 24 customers.',
                     style: TextStyle(color: Brand.muted),
                   ),
                   const SizedBox(height: 18),

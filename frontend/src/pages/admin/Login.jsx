@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { BarChart3, Coffee, Eye, EyeOff, KeyRound, LogIn, Lock, Mail, MessageSquare, Package, ShieldCheck, Smartphone } from 'lucide-react';
+import { BarChart3, ShoppingBag, Eye, EyeOff, KeyRound, LogIn, Lock, Mail, MessageSquare, Package, ShieldCheck, Smartphone } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 // Design: Admin_Ui/Chai-Themed ClickMark24 Admin Login.png
@@ -125,7 +125,7 @@ export default function Login() {
         className="relative hidden w-[42%] shrink-0 overflow-hidden lg:block"
         style={{ clipPath: 'polygon(0 0, 100% 0, 92% 100%, 0 100%)', background: `linear-gradient(180deg, #41210d 0%, #48240f 55%, #3a1d0b 100%)` }}
       >
-        <img src="/admin-login-chai.jpg" alt="" className="absolute bottom-0 left-0 h-[55%] w-full object-cover object-top" />
+        <img src="/admin-login.jpg" alt="" className="absolute bottom-0 left-0 h-[55%] w-full object-cover object-bottom" />
         <div className="absolute inset-x-0 top-[45%] h-24" style={{ background: 'linear-gradient(180deg, #48240f, transparent)' }} />
 
         <div className="relative px-14 pt-24 xl:px-20">
@@ -153,7 +153,7 @@ export default function Login() {
 
       {/* Right: login card */}
       <main className="relative flex flex-1 items-center justify-center px-5 py-10">
-        <Coffee className="pointer-events-none absolute bottom-10 right-10 hidden h-32 w-32 opacity-20 md:block" style={{ color: C.orange }} strokeWidth={1} />
+        <ShoppingBag className="pointer-events-none absolute bottom-10 right-10 hidden h-32 w-32 opacity-20 md:block" style={{ color: C.orange }} strokeWidth={1} />
 
         <div className="relative w-full max-w-[600px] rounded-[28px] px-7 py-10 shadow-[0_20px_60px_-20px_rgba(92,40,9,0.25)] sm:px-16" style={{ background: C.card }}>
           <div className="flex justify-center">

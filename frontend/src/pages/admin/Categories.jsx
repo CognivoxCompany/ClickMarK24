@@ -7,7 +7,7 @@ import { ResponsiveTable } from '../../components/admin/kit';
 
 // Design: Admin_Ui/ClickMark24 Category Management Dashboard.png
 
-const EMPTY = { name: '', description: '', emoji: '🍵', image: '', active: true, sortOrder: 1 };
+const EMPTY = { name: '', description: '', emoji: '🛍️', image: '', active: true, sortOrder: 1 };
 const PAGE_SIZE = 10;
 
 const SORTS = {
@@ -105,7 +105,7 @@ function CategoryModal({ category, onClose, onSave }) {
           </div>
         </div>
         <Field label="Name" error={errors.name}>
-          <Input value={form.name} onChange={set('name')} autoFocus placeholder="e.g. Chai" />
+          <Input value={form.name} onChange={set('name')} autoFocus placeholder="e.g. Clothing" />
         </Field>
         <Field label="Description">
           <Textarea rows={2} value={form.description} onChange={set('description')} placeholder="Short description" />

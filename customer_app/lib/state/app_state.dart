@@ -87,12 +87,17 @@ class AppState extends ChangeNotifier {
     return [...tagged, ...rest].take(6).toList();
   }
 
-  /// "Recommended for You": in-stock items not already shown in Popular, discounted ones first.
-  List<Product> get recommended {
-    final shown = popular.map((p) => p.id).toSet();
-    final list = _products.where((p) => p.available && !shown.contains(p.id)).toList()
+  /// "Top Deals" on Home: in-stock items below their MRP, biggest discount first.
+  List<Product> get deals {
+    final list = _products.where((p) => p.available && p.hasDiscount).toList()
       ..sort((a, b) => b.discountPercent.compareTo(a.discountPercent));
-    return list.take(6).toList();
+    return list.take(10).toList();
+  }
+
+  /// "Recommended for You": in-stock items not already shown in Popular or Top Deals.
+  List<Product> get recommended {
+    final shown = {for (final p in [...popular, ...deals]) p.id};
+    return _products.where((p) => p.available && !shown.contains(p.id)).take(6).toList();
   }
 
   List<String> get popularSearches => [for (final c in _categories.take(6)) c.name];

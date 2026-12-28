@@ -29,7 +29,10 @@ Widget appImage(String src, {BoxFit fit = BoxFit.cover, FilterQuality filterQual
 // Brand
 // ---------------------------------------------------------------------------
 
-/// Shopping-bag logo + "Click Mart 24" + "Chai & Everyday Items".
+/// The line under the brand name.
+const brandTagline = 'Daily Needs, Delivered';
+
+/// Shopping-bag logo + "Click Mart 24" + [brandTagline].
 class BrandLogo extends StatelessWidget {
   final double size;
   final bool vertical;
@@ -53,7 +56,7 @@ class BrandLogo extends StatelessWidget {
       style: TextStyle(fontSize: 24 * size, fontWeight: FontWeight.w900, fontStyle: vertical ? FontStyle.italic : null, height: 1.1),
     );
     final sub = Text(
-      'Chai & Everyday Items',
+      brandTagline,
       style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 12.5 * size, fontStyle: vertical ? FontStyle.italic : null),
     );
     final markSize = (vertical ? 84 : 40) * size;
@@ -73,7 +76,7 @@ class BrandLogo extends StatelessWidget {
             child: Shimmer(child: title),
           ),
           const SizedBox(height: 4),
-          TypewriterText('Chai & Everyday Items', style: sub.style, delay: const Duration(milliseconds: 450)),
+          TypewriterText(brandTagline, style: sub.style, delay: const Duration(milliseconds: 450)),
           const SizedBox(height: 8),
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 110 * size),
@@ -220,7 +223,7 @@ class AuthScaffold extends StatelessWidget {
       backgroundColor: Brand.brownDark,
       body: Stack(
         children: [
-          const ChaiBackdrop(),
+          const StoreBackdrop(),
           SafeArea(
             child: Stack(
               children: [
@@ -267,9 +270,9 @@ class AuthScaffold extends StatelessWidget {
   }
 }
 
-/// Dark brown gradient with faint chai doodles and a cup of chai at the bottom.
-class ChaiBackdrop extends StatelessWidget {
-  const ChaiBackdrop({super.key});
+/// Dark brown gradient with faint store doodles and a shopping picture at the bottom.
+class StoreBackdrop extends StatelessWidget {
+  const StoreBackdrop({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -284,7 +287,7 @@ class ChaiBackdrop extends StatelessWidget {
             Positioned(
               left: -20,
               top: 60,
-              child: Transform.rotate(angle: -0.5, child: Icon(Icons.eco_outlined, size: 140, color: faint)),
+              child: Transform.rotate(angle: -0.5, child: Icon(Icons.shopping_bag_outlined, size: 140, color: faint)),
             ),
             Positioned(right: -30, top: 90, child: Icon(Icons.storefront_outlined, size: 150, color: faint)),
             Positioned(
@@ -297,7 +300,7 @@ class ChaiBackdrop extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.asset('assets/products/masala-chai.jpg', fit: BoxFit.cover),
+                    Image.asset('assets/shopping.jpg', fit: BoxFit.cover, alignment: Alignment.bottomCenter),
                     const DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -664,7 +667,7 @@ class SearchField extends StatelessWidget {
   final Widget? trailing;
   const SearchField({
     super.key,
-    this.hint = 'Search for Chai, Snacks, Biscuits...',
+    this.hint = 'Search for products and categories',
     this.onTap,
     this.controller,
     this.onChanged,
@@ -734,7 +737,7 @@ class ProductImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final emoji = context.read<AppState>().categoryById(product.categoryId)?.emoji ?? '🍵';
+    final emoji = context.read<AppState>().categoryById(product.categoryId)?.emoji ?? '🛍️';
     final asset = photo ?? product.image;
     Widget img = asset != null
         ? _WholePhoto(asset: asset, width: width, height: height, padding: photoPadding)
@@ -1397,7 +1400,7 @@ class TrustStrip extends StatelessWidget {
       (Icons.verified_user_outlined, 'Secure\nShopping'),
       (Icons.local_shipping_outlined, 'Fast\nDelivery'),
       (Icons.percent, 'Best\nPrices'),
-      (Icons.coffee_outlined, 'Authentic\nChai'),
+      (Icons.payments_outlined, 'Cash on\nDelivery'),
     ],
   });
 

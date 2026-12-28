@@ -19,7 +19,7 @@ class CartScreen extends StatelessWidget {
     final lines = app.cartLines;
     final inCart = {for (final l in lines) l.product.id};
     final suggestions = [
-      for (final p in {...app.recommended, ...app.popular})
+      for (final p in {...app.recommended, ...app.deals, ...app.popular})
         if (p.available && !inCart.contains(p.id)) p,
     ].take(6).toList();
 
@@ -45,7 +45,7 @@ class CartScreen extends StatelessWidget {
               ? EmptyView(
                   icon: Icons.shopping_cart_outlined,
                   title: 'Your cart is empty',
-                  text: 'Add some hot chai and snacks to get started.',
+                  text: 'Add products you like to get started.',
                   action: SizedBox(
                     width: 220,
                     child: GradientButton(label: 'Start Shopping', icon: Icons.storefront, onPressed: () => app.setTab(AppTab.home.index)),

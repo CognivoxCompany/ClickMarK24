@@ -51,11 +51,11 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   }
 
   static const _icons = [
-    Icons.sanitizer_outlined,
+    Icons.checkroom_outlined,
     Icons.shopping_basket_outlined,
-    Icons.coffee_outlined,
-    Icons.cookie_outlined,
-    Icons.local_drink_outlined,
+    Icons.smartphone_outlined,
+    Icons.headphones_outlined,
+    Icons.local_mall_outlined,
     Icons.inventory_2_outlined,
   ];
 
@@ -65,7 +65,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       backgroundColor: Brand.brownDark,
       body: Stack(
         children: [
-          const ChaiBackdrop(),
+          const StoreBackdrop(),
           SafeArea(
             child: Column(
               children: [

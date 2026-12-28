@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Chai theme (from Admin_Ui designs): browns + warm orange. */
+/* Brand theme (from Admin_Ui designs): browns + warm orange. */
 @theme {
   --color-brand-50: #fbf3ec;
   --color-brand-100: #f6e4d3;

@@ -323,9 +323,9 @@ class _Features extends StatelessWidget {
   const _Features();
 
   static const _items = [
-    (Icons.eco_outlined, 'Authentic\nTaste'),
-    (Icons.bolt_outlined, 'Freshly\nPrepared'),
-    (Icons.verified_user_outlined, 'Hygienic\n& Safe'),
+    (Icons.verified_outlined, 'Quality\nProducts'),
+    (Icons.percent, 'Best\nPrices'),
+    (Icons.verified_user_outlined, 'Secure\nShopping'),
     (Icons.local_shipping_outlined, 'Fast\nDelivery'),
   ];
 

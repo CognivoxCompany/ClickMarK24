@@ -31,7 +31,7 @@ class FavouritesScreen extends StatelessWidget {
                   ? EmptyView(
                       icon: Icons.favorite_border,
                       title: 'No favourites yet',
-                      text: 'Save the chai and snacks you love for quick ordering.',
+                      text: 'Save the products you love for quick ordering.',
                       action: SizedBox(
                         width: 220,
                         child: GradientButton(

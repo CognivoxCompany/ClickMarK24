@@ -86,7 +86,7 @@ function Dropdown({ button, children, align = 'right' }) {
 function Sidebar({ counts, onNavigate }) {
   return (
     <div className="relative flex h-full flex-col overflow-hidden" style={{ background: 'linear-gradient(180deg,#3c1908 0%,#3d2115 55%,#3d1e0f 100%)' }}>
-      <img src="/admin-sidebar-chai.jpg" alt="" className="pointer-events-none absolute bottom-0 left-0 w-full opacity-95" />
+      <img src="/admin-sidebar.jpg" alt="" className="pointer-events-none absolute bottom-0 left-0 w-full opacity-95" />
       <div className="pointer-events-none absolute inset-x-0 bottom-[38%] h-24 bg-gradient-to-b from-[#3d2115] to-transparent" />
 
       <Link to="/admin" onClick={onNavigate} className="relative flex items-center gap-3 px-6 pb-6 pt-5">
@@ -95,7 +95,7 @@ function Sidebar({ counts, onNavigate }) {
           <p className="whitespace-nowrap text-2xl font-bold leading-none text-white">
             Click Mart <span className="text-accent-400">24</span>
           </p>
-          <p className="mt-1 text-sm text-white/80">Chai &amp; Everyday Items</p>
+          <p className="mt-1 text-sm text-white/80">Daily Needs, Delivered</p>
         </div>
       </Link>
 

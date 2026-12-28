@@ -177,7 +177,7 @@ export function ProductThumb({ product, emoji, size = 'md' }) {
   }
   return (
     <div className={cx(dims, 'flex items-center justify-center rounded-lg bg-accent-400/15 ring-1 ring-accent-400/30')}>
-      {emoji || '🍵'}
+      {emoji || '🛍️'}
     </div>
   );
 }

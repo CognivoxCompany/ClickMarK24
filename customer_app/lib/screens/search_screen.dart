@@ -50,7 +50,7 @@ class _SearchScreenState extends State<SearchScreen> {
             bottom: SearchField(
               controller: _ctrl,
               autofocus: !widget.showAll,
-              hint: 'Search for Chai, Snacks, Biscuits...',
+              hint: 'Search for products and categories',
               onChanged: (v) => setState(() => _query = v),
               onSubmitted: _run,
               trailing: Row(
@@ -159,7 +159,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                   ),
                   if (results.isEmpty)
-                    const EmptyView(icon: Icons.search_off, title: 'No products found', text: 'Try another name, like "chai" or "samosa".')
+                    const EmptyView(icon: Icons.search_off, title: 'No products found', text: 'Try another name or browse the categories.')
                   else
                     for (final (i, p) in results.indexed)
                       FadeSlideIn(

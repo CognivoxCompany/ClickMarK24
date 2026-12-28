@@ -16,7 +16,7 @@ export function BrandMark({ className }) {
         <p className="text-xl font-extrabold tracking-tight text-white">
           Click Mart <span className="text-accent-400">24</span>
         </p>
-        <p className="text-[11px] font-medium text-brand-100">Chai &amp; Everyday Items</p>
+        <p className="text-[11px] font-medium text-brand-100">Daily Needs, Delivered</p>
       </div>
     </div>
   );

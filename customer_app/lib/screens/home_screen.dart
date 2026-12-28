@@ -26,29 +26,38 @@ class HomeScreen extends StatelessWidget {
     final again = app.orderAgain;
     final firstName = app.name.trim().split(' ').first;
     void push(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
-    final chai = app.productById('p-1');
-    final snacks = app.categoryById('cat-4');
     final s = app.settings;
+    final topDeal = app.deals.firstOrNull;
+    void shopAll() => push(const SearchScreen(showAll: true));
     final offers = [
-      if (chai != null)
+      Offer(
+        title: 'Shop Online',
+        highlight: 'Everything You Need',
+        text: 'Browse all products and order in a few taps.',
+        cta: 'Shop Now',
+        image: 'assets/shopping.jpg',
+        icon: Icons.shopping_bag_outlined,
+        onTap: shopAll,
+      ),
+      if (topDeal != null)
         Offer(
-          title: 'Hot & Fresh',
-          highlight: '${chai.name} ${rupees(chai.lowestPrice)}',
-          text: 'Brewed fresh with ginger, elaichi and real spices.',
-          cta: 'Order Now',
-          image: 'assets/categories/chai.jpg',
-          icon: Icons.local_fire_department,
-          onTap: () => push(const ProductDetailsScreen(productId: 'p-1')),
+          title: 'Top Deals',
+          highlight: 'Up to ${topDeal.discountPercent}% OFF',
+          text: 'Save on ${topDeal.name} and more.',
+          cta: 'View Deal',
+          image: 'assets/shopping.jpg',
+          icon: Icons.local_offer_outlined,
+          onTap: () => push(ProductDetailsScreen(productId: topDeal.id)),
         ),
       if (s.deliveryIncluded || s.freeDeliveryAbove > 0)
         Offer(
           title: 'Free Delivery',
           highlight: s.deliveryIncluded ? 'On Every Order' : 'Above ${rupees(s.freeDeliveryAbove)}',
-          text: s.deliveryIncluded ? 'The price you see already includes delivery.' : 'Add a snack with your chai and skip the delivery charge.',
-          cta: snacks == null ? 'Shop Now' : 'Shop Snacks',
-          image: 'assets/categories/snacks.jpg',
+          text: s.deliveryIncluded ? 'The price you see already includes delivery.' : 'Fill your cart and skip the delivery charge.',
+          cta: 'Shop Now',
+          image: 'assets/shopping.jpg',
           icon: Icons.local_shipping_outlined,
-          onTap: () => push(snacks == null ? const SearchScreen(showAll: true) : const CategoryProductsScreen(categoryId: 'cat-4')),
+          onTap: shopAll,
         ),
       Offer(
         title: 'Become a',
@@ -91,7 +100,7 @@ class HomeScreen extends StatelessWidget {
                           TextSpan(
                             children: [
                               TextSpan(text: '${greeting()}${firstName.isEmpty ? '' : ', $firstName'} '),
-                              const TextSpan(text: '☕'),
+                              const TextSpan(text: '👋'),
                             ],
                           ),
                           style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
@@ -160,6 +169,12 @@ class HomeScreen extends StatelessWidget {
               ),
               SliverToBoxAdapter(child: ProductRail(products: app.sponsored)),
             ],
+            if (app.deals.isNotEmpty) ...[
+              const SliverToBoxAdapter(
+                child: SectionTitle(icon: Icons.local_offer_outlined, iconColor: Brand.red, title: 'Top Deals'),
+              ),
+              SliverToBoxAdapter(child: ProductRail(products: app.deals)),
+            ],
             if (again.isNotEmpty) ...[
               const SliverToBoxAdapter(
                 child: SectionTitle(icon: Icons.replay_rounded, title: 'Order Again'),
@@ -176,15 +191,17 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             SliverToBoxAdapter(child: ProductRail(products: app.popular)),
-            SliverToBoxAdapter(
-              child: SectionTitle(
-                icon: Icons.thumb_up_alt_outlined,
-                title: 'Recommended for You',
-                trailingLabel: 'View All',
-                onTrailing: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchScreen(showAll: true))),
+            if (app.recommended.isNotEmpty) ...[
+              SliverToBoxAdapter(
+                child: SectionTitle(
+                  icon: Icons.thumb_up_alt_outlined,
+                  title: 'Recommended for You',
+                  trailingLabel: 'View All',
+                  onTrailing: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchScreen(showAll: true))),
+                ),
               ),
-            ),
-            SliverToBoxAdapter(child: ProductRail(products: app.recommended)),
+              SliverToBoxAdapter(child: ProductRail(products: app.recommended)),
+            ],
             SliverToBoxAdapter(
               child: SectionTitle(
                 icon: Icons.grid_view_rounded,
@@ -310,7 +327,7 @@ String greeting() {
   return 'Good evening';
 }
 
-/// Small row of service promises under the header (store open, fast delivery, COD, fresh).
+/// Small row of service promises under the header (store open, fast delivery, COD, quality).
 class _PromiseStrip extends StatelessWidget {
   final bool isOpen;
   const _PromiseStrip({required this.isOpen});
@@ -321,7 +338,7 @@ class _PromiseStrip extends StatelessWidget {
       (Icons.circle, isOpen ? 'Store Open' : 'Store Closed', isOpen ? Brand.green : Brand.red),
       (Icons.bolt_rounded, 'Fast Delivery', Brand.orangeDark),
       (Icons.payments_outlined, 'Cash on Delivery', Brand.brownMid),
-      (Icons.eco_outlined, 'Freshly Made', Brand.green),
+      (Icons.verified_outlined, 'Quality Products', Brand.green),
     ];
     return SizedBox(
       height: 46,

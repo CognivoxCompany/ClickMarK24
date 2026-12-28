@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bike, Clock, Percent, CloudUpload, Coffee, Crosshair, ExternalLink, Eye, EyeOff, Info, LayoutGrid, Lock, Mail, MapPin, Menu, Phone, RotateCcw, Save, Search, ShoppingCart, Store, User, X } from 'lucide-react';
+import { Bike, Clock, Percent, CloudUpload, ShoppingBag, Crosshair, ExternalLink, Eye, EyeOff, Info, LayoutGrid, Lock, Mail, MapPin, Menu, Phone, RotateCcw, Save, Search, ShoppingCart, Store, User, X } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { useAuth } from '../../context/AuthContext';
 import { Toggle } from '../../components/ui';
@@ -211,7 +211,7 @@ function StoreTab({ settings, categories, onSave }) {
                     </>
                   ) : (
                     <div className="flex h-full w-full items-center justify-center rounded-2xl bg-slate-50 ring-1 ring-slate-200">
-                      <Coffee className="h-10 w-10 text-slate-400" />
+                      <ShoppingBag className="h-10 w-10 text-slate-400" />
                     </div>
                   )}
                 </div>

@@ -1,6 +1,6 @@
 # ClickMark24
 
-Chai and everyday-items ordering platform: order online, fast delivery.
+E-commerce platform: shop online, fast delivery.
 
 ## Project structure
 

@@ -300,7 +300,7 @@ export default function Orders() {
   const rows = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
   const staff = (id) => deliveryStaff.find((d) => d.id === id);
-  const emojiOf = (productId) => categories.find((c) => c.id === products.find((p) => p.id === productId)?.categoryId)?.emoji || '🍵';
+  const emojiOf = (productId) => categories.find((c) => c.id === products.find((p) => p.id === productId)?.categoryId)?.emoji || '🛍️';
 
   const allOnPage = rows.length > 0 && rows.every((o) => selected.includes(o.id));
   const toggleAll = () => setSelected(allOnPage ? selected.filter((id) => !rows.some((o) => o.id === id)) : [...new Set([...selected, ...rows.map((o) => o.id)])]);

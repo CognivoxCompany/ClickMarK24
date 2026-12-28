@@ -32,7 +32,7 @@ class AppNotification {
 const _statusText = {
   'Placed': ('Order placed', 'We have received your order. The store will confirm it soon.', Icons.receipt_long, Brand.orange),
   'Accepted': ('Order accepted', 'The store has accepted your order.', Icons.thumb_up_alt_outlined, Color(0xFF2563EB)),
-  'Preparing': ('Being prepared', 'Your chai is brewing and your order is being packed.', Icons.local_cafe_outlined, Color(0xFF9333EA)),
+  'Preparing': ('Being prepared', 'Your order is being packed.', Icons.inventory_2_outlined, Color(0xFF9333EA)),
   'Picked Up': ('Picked up', 'Your delivery partner has picked up the order.', Icons.shopping_bag_outlined, Color(0xFF0891B2)),
   'Out for Delivery': ('Out for delivery', 'Your order is on the way. Keep your phone nearby.', Icons.delivery_dining, Brand.orangeDark),
   'Delivered': ('Delivered', 'Enjoy your order! Thank you for choosing Click Mart 24.', Icons.check_circle_outline, Brand.green),
@@ -88,7 +88,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             icon: Icons.local_shipping_outlined,
             color: Brand.green,
             title: 'Free delivery above ${rupees(app.settings.freeDeliveryAbove)}',
-            text: 'Add a snack with your chai and skip the delivery charge.',
+            text: 'Add a little more to your cart and skip the delivery charge.',
             at: now.subtract(const Duration(hours: 3)),
           ),
         AppNotification(
@@ -102,8 +102,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         AppNotification(
           icon: Icons.waving_hand_outlined,
           color: Brand.amber,
-          title: 'Welcome to Click Mart 24 ☕',
-          text: 'Hot chai, snacks and everyday items delivered to your door. Cash on Delivery.',
+          title: 'Welcome to Click Mart 24 🛍️',
+          text: 'Everything you need, delivered to your door. Cash on Delivery.',
           at: now.subtract(const Duration(days: 2)),
         ),
       ],

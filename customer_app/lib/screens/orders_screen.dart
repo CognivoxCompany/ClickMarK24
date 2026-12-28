@@ -288,7 +288,7 @@ class OrderStatusBadge extends StatelessWidget {
       'Delivered' => (Brand.greenLight, Brand.green, Icons.check_circle_outline),
       'Out for Delivery' || 'Picked Up' => (Brand.greenLight, Brand.green, Icons.local_shipping_outlined),
       'Cancelled' || 'Rejected' => (const Color(0xFFFFE4E6), Brand.red, Icons.cancel),
-      'Preparing' => (const Color(0xFFFFEDD5), Brand.orangeDark, Icons.coffee_maker_outlined),
+      'Preparing' => (const Color(0xFFFFEDD5), Brand.orangeDark, Icons.inventory_2_outlined),
       'Accepted' => (const Color(0xFFE0F2FE), const Color(0xFF075985), Icons.storefront_outlined),
       _ => (const Color(0xFFFEF3C7), const Color(0xFF92400E), Icons.schedule),
     };

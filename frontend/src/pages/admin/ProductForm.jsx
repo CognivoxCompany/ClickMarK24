@@ -224,7 +224,7 @@ export default function ProductForm() {
           <div className="space-y-6">
             <div>
               <Label error={errors.name}>Product Name</Label>
-              <input value={form.name} onChange={set('name')} placeholder="e.g. Masala Chai" className={inputCls} autoFocus={!existing} />
+              <input value={form.name} onChange={set('name')} placeholder="e.g. Cotton T-Shirt" className={inputCls} autoFocus={!existing} />
             </div>
             <div>
               <Label error={errors.categoryId}>Category</Label>
@@ -249,7 +249,7 @@ export default function ProductForm() {
 
         <div className="mt-6">
           <Label required={false}>Product Description</Label>
-          <textarea value={form.description} onChange={set('description')} rows={3} placeholder="What is in it, how it tastes…" className={`${inputCls} resize-y`} />
+          <textarea value={form.description} onChange={set('description')} rows={3} placeholder="Material, features, what is in the box…" className={`${inputCls} resize-y`} />
         </div>
 
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
@@ -341,7 +341,7 @@ export default function ProductForm() {
           {previewImage ? (
             <img src={previewImage} alt="" className="aspect-[4/3] w-full rounded-2xl object-cover" />
           ) : (
-            <div className="flex aspect-[4/3] w-full items-center justify-center rounded-2xl bg-[#fbe3d3] text-7xl">🍵</div>
+            <div className="flex aspect-[4/3] w-full items-center justify-center rounded-2xl bg-[#fbe3d3] text-7xl">🛍️</div>
           )}
           <button type="button" onClick={() => setLiked(!liked)} className="absolute right-3 top-3 rounded-full bg-white p-2.5 shadow" aria-label="Favourite (preview)">
             <Heart className={`h-6 w-6 ${liked ? 'fill-rose-600 text-rose-600' : 'text-[#7a2e14]'}`} />

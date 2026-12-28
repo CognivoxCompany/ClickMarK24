@@ -73,7 +73,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 10),
           const Text(
-            'Order Chai, Snacks & Daily Essentials\nfrom Your Local Store',
+            'Shop Everything You Need\nfrom Your Local Store',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 15, color: Brand.muted),
           ),

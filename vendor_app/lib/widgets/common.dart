@@ -37,7 +37,7 @@ class ProductImage extends StatelessWidget {
       width: size,
       height: size,
       color: Brand.creamDeep,
-      child: Icon(Icons.fastfood_outlined, color: Brand.muted, size: size * 0.45),
+      child: Icon(Icons.shopping_bag_outlined, color: Brand.muted, size: size * 0.45),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),

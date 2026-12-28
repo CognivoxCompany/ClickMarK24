@@ -26,7 +26,7 @@ class ProfileScreen extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        // Brown header with chai photo on the right.
+        // Brown header with shopping picture on the right.
         ClipRRect(
           borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
           child: Stack(
@@ -40,7 +40,7 @@ class ProfileScreen extends StatelessWidget {
                 child: ShaderMask(
                   shaderCallback: (r) => const LinearGradient(colors: [Colors.transparent, Colors.black], stops: [0, 0.6]).createShader(r),
                   blendMode: BlendMode.dstIn,
-                  child: Image.asset('assets/products/masala-chai.jpg', fit: BoxFit.cover),
+                  child: Image.asset('assets/shopping.jpg', fit: BoxFit.cover, opacity: const AlwaysStoppedAnimation(0.4)),
                 ),
               ),
               Column(
@@ -195,7 +195,7 @@ class ProfileScreen extends StatelessWidget {
                         context: context,
                         applicationName: 'Click Mart 24',
                         applicationVersion: '1.0.0',
-                        applicationLegalese: 'Chai & Everyday Items. Order online, fast delivery.',
+                        applicationLegalese: '$brandTagline. Order online, fast delivery.',
                       ),
                     ),
                   ],

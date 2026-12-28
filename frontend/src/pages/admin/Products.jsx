@@ -32,7 +32,7 @@ export function ProductImage({ product, category, className = 'h-12 w-16' }) {
   return src ? (
     <img src={src} alt={product.name} className={`${className} shrink-0 rounded-lg object-cover`} />
   ) : (
-    <span className={`${className} flex shrink-0 items-center justify-center rounded-lg bg-[#fbe3d3] text-2xl`}>{category?.emoji || '🍵'}</span>
+    <span className={`${className} flex shrink-0 items-center justify-center rounded-lg bg-[#fbe3d3] text-2xl`}>{category?.emoji || '🛍️'}</span>
   );
 }
 

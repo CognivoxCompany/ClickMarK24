@@ -139,7 +139,7 @@ export default function OrderDetails() {
     const c = categories.find((x) => x.id === p?.categoryId);
     if (p?.image) return <img src={p.image} alt="" className="h-12 w-14 rounded-lg object-cover" />;
     if (c?.image) return <img src={c.image} alt="" className="h-12 w-14 rounded-lg object-cover" />;
-    return <span className="flex h-12 w-14 items-center justify-center rounded-lg bg-[#fbe3d3] text-2xl">{c?.emoji || '🍵'}</span>;
+    return <span className="flex h-12 w-14 items-center justify-center rounded-lg bg-[#fbe3d3] text-2xl">{c?.emoji || '🛍️'}</span>;
   };
 
   const changeStatus = (status) => {

@@ -468,7 +468,7 @@ class _RateOrder extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            stars == 0 ? 'Tap a star to rate your chai and delivery' : _labels[stars],
+            stars == 0 ? 'Tap a star to rate your order and delivery' : _labels[stars],
             style: TextStyle(color: stars == 0 ? Brand.muted : Brand.orangeDark, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),

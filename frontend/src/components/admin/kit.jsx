@@ -4,7 +4,7 @@ import { STATUS_STYLES, statusLabel } from '../../lib/constants';
 import { initials } from '../../lib/format';
 import { Button, Modal } from '../ui';
 
-// Shared pieces for the chai-themed admin list pages (categories, products, customers).
+// Shared pieces for the admin list pages (categories, products, customers).
 
 export function SearchBox({ value, onChange, placeholder }) {
   return (
@@ -108,7 +108,7 @@ export function Pagination({ page, pages, total, pageSize, noun, onPage, note })
   );
 }
 
-// Category chip with the category emoji, e.g. "🍵 Chai".
+// Category chip with the category emoji, e.g. "👕 Clothing".
 export function CategoryChip({ category }) {
   if (!category) return <span className="text-slate-400">—</span>;
   return (

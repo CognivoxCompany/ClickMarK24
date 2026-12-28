@@ -68,7 +68,7 @@ class _ProfileTabState extends State<ProfileTab> {
     if (mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
   }
 
-  /// Account deletion request: an email to Click Mart 24 (see clickmark24.in/delete-account#vendor).
+  /// Account deletion request: an email to Click Mart 24 (see clickmart24.com/delete-account#vendor).
   Future<void> _deleteAccount() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -94,7 +94,7 @@ class _ProfileTabState extends State<ProfileTab> {
     );
     final opened = await launchUrl(mail).catchError((_) => false);
     if (!opened) {
-      await launchUrl(Uri.parse('https://www.clickmark24.in/delete-account#vendor'), mode: LaunchMode.externalApplication).catchError((_) => false);
+      await launchUrl(Uri.parse('https://www.clickmart24.com/delete-account#vendor'), mode: LaunchMode.externalApplication).catchError((_) => false);
     }
   }
 
@@ -178,7 +178,7 @@ class _ProfileTabState extends State<ProfileTab> {
               label: const Text('Delete vendor account'),
             ),
             TextButton(
-              onPressed: () => launchUrl(Uri.parse('https://www.clickmark24.in/privacy'), mode: LaunchMode.externalApplication),
+              onPressed: () => launchUrl(Uri.parse('https://www.clickmart24.com/privacy'), mode: LaunchMode.externalApplication),
               child: const Text('Privacy policy'),
             ),
           ],

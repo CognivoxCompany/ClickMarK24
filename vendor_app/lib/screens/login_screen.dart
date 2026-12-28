@@ -158,7 +158,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 8),
             TextButton(
-              onPressed: () => launchUrl(Uri.parse('https://www.clickmark24.in/privacy'), mode: LaunchMode.externalApplication),
+              onPressed: () => launchUrl(Uri.parse('https://www.clickmart24.com/privacy'), mode: LaunchMode.externalApplication),
               child: const Text('Privacy policy'),
             ),
           ],

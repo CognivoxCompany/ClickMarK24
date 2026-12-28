@@ -21,8 +21,8 @@ const devOtp = '123456';
 
 /// An error to show the user (message from the server, or a network problem).
 /// Public pages on the website (Play Store requires the app to link them).
-const privacyUrl = 'https://www.clickmark24.in/privacy';
-const termsUrl = 'https://www.clickmark24.in/terms';
+const privacyUrl = 'https://www.clickmart24.com/privacy';
+const termsUrl = 'https://www.clickmart24.com/terms';
 
 class ApiException implements Exception {
   final String message;

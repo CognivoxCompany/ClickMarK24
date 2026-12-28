@@ -181,7 +181,7 @@ export default function Login() {
                   autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@clickmark24.in"
+                  placeholder="admin@clickmart24.com"
                   className="w-full bg-transparent text-lg outline-none placeholder:text-slate-400"
                   style={{ color: C.brownDark }}
                 />

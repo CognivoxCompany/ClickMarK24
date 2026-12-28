@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpDown, CheckCircle2, Copy, Filter, LayoutGrid, Package, PackageX, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowUpDown, CheckCircle2, Copy, Filter, LayoutGrid, Megaphone, Package, PackageX, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { ConfirmDialog, EmptyState, Toggle } from '../../components/ui';
 import { BigStat, CategoryChip, Pagination, SearchBox, SelectBox, tableCard, theadRow, ResponsiveTable } from '../../components/admin/kit';
@@ -71,7 +71,7 @@ export default function Products() {
   const duplicate = (p) => {
     // eslint-disable-next-line no-unused-vars
     const { id, ...rest } = p;
-    saveProduct({ ...rest, name: `${p.name} (Copy)`, available: false, createdAt: new Date().toISOString() });
+    saveProduct({ ...rest, name: `${p.name} (Copy)`, available: false, sponsored: false });
   };
 
   return (
@@ -140,7 +140,12 @@ export default function Products() {
                       <div className="flex items-center gap-3">
                         <ProductImage product={p} category={catOf(p.categoryId)} />
                         <div className="min-w-0">
-                          <p className="font-bold text-slate-900">{p.name}</p>
+                          <p className="flex flex-wrap items-center gap-2 font-bold text-slate-900">
+                            {p.name}
+                            {p.sponsored && <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800">Sponsored</span>}
+                            {p.deliveryIncluded && <span className="rounded-md bg-green-50 px-1.5 py-0.5 text-xs font-semibold text-green-700">Delivery included</span>}
+                          </p>
+                          {p.sizes?.length > 0 && <p className="text-sm text-slate-600">Sizes: {p.sizes.map((s) => s.name).join(', ')}</p>}
                           <p className="max-w-56 truncate text-sm text-slate-700 2xl:max-w-sm">{p.description}</p>
                         </div>
                       </div>
@@ -162,6 +167,15 @@ export default function Products() {
                       <span className="flex justify-center gap-2">
                         <button onClick={() => navigate(`/admin/products/${p.id}/edit`)} className="rounded-xl p-2.5 text-slate-800 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50" aria-label={`Edit ${p.name}`}>
                           <Pencil className="h-5 w-5" />
+                        </button>
+                        <button
+                          onClick={() => saveProduct({ id: p.id, sponsored: !p.sponsored })}
+                          className={`rounded-xl p-2.5 shadow-sm ring-1 ${p.sponsored ? 'bg-amber-400 text-slate-900 ring-amber-400' : 'text-slate-800 ring-slate-200 hover:bg-slate-50'}`}
+                          aria-pressed={Boolean(p.sponsored)}
+                          aria-label={`Sponsor ${p.name}`}
+                          title={p.sponsored ? 'Stop sponsoring' : 'Sponsor: show first in the app'}
+                        >
+                          <Megaphone className="h-5 w-5" />
                         </button>
                         <button onClick={() => duplicate(p)} className="rounded-xl p-2.5 text-slate-800 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50" aria-label={`Duplicate ${p.name}`} title="Duplicate">
                           <Copy className="h-5 w-5" />

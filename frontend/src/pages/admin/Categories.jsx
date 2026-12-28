@@ -42,23 +42,34 @@ function SelectBox({ icon: Icon, value, onChange, children, label }) {
 }
 
 function CategoryModal({ category, onClose, onSave }) {
+  const { uploadImage } = useData();
+  const [busy, setBusy] = useState(''); // '' | 'upload' | 'save'
   const [form, setForm] = useState(category);
   const [errors, setErrors] = useState({});
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
-  const onImage = (e) => {
+  const onImage = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) return setErrors({ ...errors, image: 'Image must be under 2 MB' });
-    // Preview only; uploaded to storage once the backend exists.
-    const reader = new FileReader();
-    reader.onload = () => setForm((f) => ({ ...f, image: reader.result }));
-    reader.readAsDataURL(file);
+    if (file.size > 5 * 1024 * 1024) return setErrors({ ...errors, image: 'Image must be under 5 MB' });
+    setBusy('upload');
+    try {
+      const url = await uploadImage(file, 'categories');
+      setForm((f) => ({ ...f, image: url }));
+      setErrors((x) => ({ ...x, image: undefined }));
+    } catch (err) {
+      setErrors((x) => ({ ...x, image: err.message }));
+    } finally {
+      setBusy('');
+    }
   };
 
-  const save = () => {
-    if (!form.name.trim()) return setErrors({ name: 'Name is required' });
-    onSave({ ...form, name: form.name.trim(), description: form.description.trim(), sortOrder: Number(form.sortOrder) || 1 });
+  const save = async () => {
+    if (form.name.trim().length < 2) return setErrors({ name: 'Enter at least 2 letters' });
+    setBusy('save');
+    await onSave({ ...form, name: form.name.trim(), description: form.description.trim(), sortOrder: Number(form.sortOrder) || 1 });
+    setBusy('');
   };
 
   return (
@@ -71,7 +82,9 @@ function CategoryModal({ category, onClose, onSave }) {
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save}>{category.id ? 'Save changes' : 'Add category'}</Button>
+          <Button onClick={save} disabled={Boolean(busy)}>
+            {busy === 'save' ? 'Saving…' : category.id ? 'Save changes' : 'Add category'}
+          </Button>
         </>
       }
     >
@@ -80,8 +93,8 @@ function CategoryModal({ category, onClose, onSave }) {
           <CategoryImage category={form} className="h-20 w-28" />
           <div className="space-y-1">
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50">
-              <ImagePlus className="h-4 w-4" /> {form.image ? 'Change image' : 'Upload image'}
-              <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onImage} />
+              <ImagePlus className="h-4 w-4" /> {busy === 'upload' ? 'Uploading…' : form.image ? 'Change image' : 'Upload image'}
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onImage} disabled={Boolean(busy)} />
             </label>
             {form.image && (
               <button type="button" onClick={() => setForm({ ...form, image: '' })} className="block text-sm text-rose-600 hover:underline">
@@ -115,7 +128,7 @@ function CategoryModal({ category, onClose, onSave }) {
 }
 
 export default function Categories() {
-  const { categories, products, saveCategory, deleteCategory } = useData();
+  const { categories, products, saveCategory, reorderCategories, deleteCategory } = useData();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('order');
@@ -160,7 +173,7 @@ export default function Categories() {
     const to = ordered.findIndex((c) => c.id === targetId);
     const [moved] = ordered.splice(from, 1);
     ordered.splice(to, 0, moved);
-    ordered.forEach((c, i) => c.sortOrder !== i + 1 && saveCategory({ id: c.id, sortOrder: i + 1 }));
+    reorderCategories(ordered.map((c) => c.id));
     setDragId(null);
   };
 
@@ -325,9 +338,8 @@ export default function Categories() {
         <CategoryModal
           category={editing}
           onClose={() => setEditing(null)}
-          onSave={(c) => {
-            saveCategory(c);
-            setEditing(null);
+          onSave={async (c) => {
+            if (await saveCategory(c)) setEditing(null);
           }}
         />
       )}

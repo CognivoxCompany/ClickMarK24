@@ -7,6 +7,8 @@ import { firebaseAdminAuth, hasServiceAccount } from '../../lib/firebase.js';
 import { User, VENDOR_APPROVAL } from '../../models/User.js';
 import { Order } from '../../models/Order.js';
 import { Product } from '../../models/Product.js';
+import { getSettings } from '../../models/Settings.js';
+import { NO_EARNINGS, rateFor, vendorEarnings } from '../../lib/commission.js';
 import { newId } from '../../models/plugins.js';
 
 // Admin → Vendors: shops / partners that sell through Click Mart 24 with their own products.
@@ -21,11 +23,14 @@ const vendorBody = z.object({
   email: z.email().transform((e) => e.toLowerCase()),
   area: z.string().trim().max(80).default(''),
   active: z.boolean().default(true),
+  commissionPercent: z.number().min(0).max(100).nullable().default(null), // null = the store's default rate
 });
 
 const withCounts = async (vendors) => {
   const ids = vendors.map((v) => v._id);
-  const [products, orders] = await Promise.all([
+  const [settings, earnings, products, orders] = await Promise.all([
+    getSettings(),
+    vendorEarnings(Order, ids),
     Product.aggregate([
       { $match: { vendorId: { $in: ids } } },
       { $group: { _id: '$vendorId', total: { $sum: 1 }, active: { $sum: { $cond: ['$active', 1, 0] } } } },
@@ -51,6 +56,9 @@ const withCounts = async (vendors) => {
     activeProductCount: p[v._id]?.active || 0,
     orderCount: o[v._id]?.total || 0,
     openOrderCount: o[v._id]?.open || 0,
+    commissionPercent: v.commissionPercent ?? null,
+    commissionRate: rateFor(v, settings), // the rate in use (own or store default)
+    earnings: earnings[v._id] || NO_EARNINGS, // delivered orders: { sales, commission, payable }
   }));
 };
 
@@ -135,22 +143,31 @@ router.patch('/:id/approval', validate({ params: idParam, body: z.object({ appro
 });
 
 // POST /api/admin/vendors/:id/create-login
-// Creates the Firebase email login and returns a password-setup link to send to the vendor.
-router.post('/:id/create-login', validate({ params: idParam }), async (req, res) => {
+// { password? }: with a password the vendor can sign in with it straight away; without one, the vendor opens
+// the returned password-setup link. Calling it again (no password) gives a new link.
+router.post('/:id/create-login', validate({ params: idParam, body: z.object({ password: z.string().min(8, 'Use at least 8 characters').max(100).optional() }) }), async (req, res) => {
+  const { password } = req.body;
   const v = await findVendor(req.params.id);
   if (v.approval !== 'approved') throw conflict('Approve the vendor before creating a login');
   const auth = firebaseAdminAuth();
+  let created = false;
   let fbUser;
   try {
     fbUser = await auth.getUserByEmail(v.email);
   } catch {
-    fbUser = await auth.createUser({ email: v.email, displayName: v.name, disabled: !v.active });
+    fbUser = await auth.createUser({ email: v.email, displayName: v.name, disabled: !v.active, ...(password ? { password } : {}) });
+    created = true;
+  }
+  if (password && !created) {
+    // Never change the password of a login that isn't this vendor's own.
+    if (fbUser.uid !== v.firebaseUid) throw conflict('This email already has a login. Create the login without a password and send the vendor the link.');
+    await auth.updateUser(fbUser.uid, { password });
   }
   await auth.setCustomUserClaims(fbUser.uid, { role: 'vendor' });
   v.firebaseUid = fbUser.uid;
   v.loginCreated = true;
   await v.save();
-  const passwordSetupLink = await auth.generatePasswordResetLink(v.email);
+  const passwordSetupLink = password ? null : await auth.generatePasswordResetLink(v.email);
   res.json({ vendor: v, passwordSetupLink });
 });
 

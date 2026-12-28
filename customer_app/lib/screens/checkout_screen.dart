@@ -289,12 +289,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(l.product.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                                Text('Qty: ${l.qty} × ${rupees(l.product.price)}', style: const TextStyle(color: Brand.muted)),
+                                Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                                Text('Qty: ${l.qty} × ${rupees(l.price)}', style: const TextStyle(color: Brand.muted)),
                               ],
                             ),
                           ),
-                          Text(rupees(l.product.price * l.qty), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                          Text(rupees(l.total), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                         ],
                       ),
                     ),

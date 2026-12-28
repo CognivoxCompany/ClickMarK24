@@ -56,11 +56,10 @@ function EditCustomerModal({ customer, onClose, onSave }) {
   const [errors, setErrors] = useState({});
   const save = () => {
     const errs = {};
-    if (!form.name.trim()) errs.name = 'Enter a name';
-    if (!/^\d{10}$/.test(form.phone)) errs.phone = 'Enter a 10-digit mobile number';
+    if (form.name.trim().length < 2) errs.name = 'Enter a name';
     if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) errs.email = 'Enter a valid email';
     setErrors(errs);
-    if (!Object.keys(errs).length) onSave({ name: form.name.trim(), phone: form.phone, email: form.email.trim() });
+    if (!Object.keys(errs).length) onSave({ name: form.name.trim(), email: form.email.trim() });
   };
   return (
     <Modal
@@ -80,8 +79,8 @@ function EditCustomerModal({ customer, onClose, onSave }) {
         <Field label="Full name" error={errors.name}>
           <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </Field>
-        <Field label="Mobile number" error={errors.phone} hint="Customers log in with this number (OTP).">
-          <Input inputMode="numeric" maxLength={10} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, '') })} />
+        <Field label="Mobile number" error={errors.phone} hint="The customer logs in with this number (OTP), so it can't be changed here.">
+          <Input value={form.phone} disabled />
         </Field>
         <Field label="Email (optional)" error={errors.email}>
           <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
@@ -101,7 +100,11 @@ function AddressModal({ address, onClose, onSave }) {
     if (!form.city.trim()) errs.city = 'Enter the city';
     if (form.pincode && !/^\d{6}$/.test(form.pincode)) errs.pincode = '6 digits';
     setErrors(errs);
-    if (!Object.keys(errs).length) onSave({ ...form, line: form.line.trim(), city: form.city.trim() });
+    if (!Object.keys(errs).length) {
+      const line = form.line.trim();
+      // The app shows house + area when they are set, so a changed address line replaces them.
+      onSave({ ...form, ...(line !== address.line ? { house: '', area: '' } : {}), line, city: form.city.trim() });
+    }
   };
   return (
     <Modal
@@ -181,9 +184,9 @@ export default function CustomerDetails() {
   const rows = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
   const saveAddresses = (list) => saveCustomer({ id: customer.id, addresses: list });
-  const onSaveAddress = (a) => {
-    saveAddresses(a.id ? addresses.map((x) => (x.id === a.id ? a : x)) : [...addresses, { ...a, id: `a-${Date.now()}` }]);
-    setAddress(null);
+  const onSaveAddress = async (a) => {
+    const saved = await saveAddresses(a.id ? addresses.map((x) => (x.id === a.id ? a : x)) : [...addresses, { ...a, id: `a-${Date.now()}` }]);
+    if (saved) setAddress(null);
   };
   const makeDefault = (a) => saveAddresses([a, ...addresses.filter((x) => x.id !== a.id)]);
 
@@ -416,9 +419,8 @@ export default function CustomerDetails() {
         <EditCustomerModal
           customer={customer}
           onClose={() => setEditing(false)}
-          onSave={(c) => {
-            saveCustomer({ id: customer.id, ...c });
-            setEditing(false);
+          onSave={async (c) => {
+            if (await saveCustomer({ id: customer.id, ...c })) setEditing(false);
           }}
         />
       )}

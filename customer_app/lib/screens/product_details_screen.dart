@@ -20,6 +20,28 @@ class ProductDetailsScreen extends StatefulWidget {
 
 class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   int _qty = 1;
+  String? _size; // chosen size, for products with sizes
+  int _photo = 0;
+  final _photos = PageController();
+
+  @override
+  void dispose() {
+    _photos.dispose();
+    super.dispose();
+  }
+
+  /// Puts the chosen quantity in the cart. False when a size still has to be chosen.
+  bool _add(AppState app, Product p) {
+    final size = p.sizeNamed(_size);
+    if (p.hasSizes && (size == null || !size.available)) {
+      showToast(context, 'Please choose a size');
+      return false;
+    }
+    HapticFeedback.mediumImpact();
+    app.addToCart(CartLine.keyOf(p.id, size?.name), _qty);
+    return true;
+  }
+
   bool _infoOpen = true;
 
   @override
@@ -32,7 +54,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       );
     }
     final cat = app.categoryById(p.categoryId);
-    final inCart = app.qtyOf(p.id);
+    final inCart = app.qtyOfProduct(p.id);
+    final size = p.sizeNamed(_size);
     final related = app.productsIn(p.categoryId).where((x) => x.id != p.id).toList();
     final top = MediaQuery.paddingOf(context).top;
 
@@ -40,13 +63,16 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       bottomNavigationBar: _StickyAddBar(
         product: p,
         qty: _qty,
+        price: size == null ? p.lowestPrice : p.priceOf(size),
         inCart: inCart,
         onQty: (v) => setState(() => _qty = v),
         onAdd: () {
-          HapticFeedback.mediumImpact();
-          app.addToCart(p.id, _qty);
-          showToast(context, '$_qty × ${p.name} added to cart');
+          if (!_add(app, p)) return;
+          showToast(context, '$_qty × ${p.name}${size == null ? '' : ' (${size.name})'} added to cart');
           setState(() => _qty = 1);
+        },
+        onBuyNow: () {
+          if (_add(app, p)) openTab(context, AppTab.cart);
         },
       ),
       body: ListView(
@@ -60,7 +86,17 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (widget.heroTag != null)
+                  if (p.images.length > 1)
+                    PageView.builder(
+                      controller: _photos,
+                      itemCount: p.images.length,
+                      onPageChanged: (i) => setState(() => _photo = i),
+                      itemBuilder: (_, i) {
+                        final photo = ProductImage(product: p, photo: p.images[i], radius: 0, photoPadding: EdgeInsets.fromLTRB(12, top + 60, 12, 14));
+                        return i == 0 && widget.heroTag != null ? Hero(tag: widget.heroTag!, child: photo) : photo;
+                      },
+                    )
+                  else if (widget.heroTag != null)
                     Hero(
                       tag: widget.heroTag!,
                       child: ProductImage(product: p, radius: 0, photoPadding: EdgeInsets.fromLTRB(12, top + 60, 12, 14)),
@@ -73,13 +109,16 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                       builder: (_, s, child) => Transform.scale(scale: s, child: child),
                       child: ProductImage(product: p, radius: 0, photoPadding: EdgeInsets.fromLTRB(12, top + 60, 12, 14)),
                     ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0xEE3C1908), Color(0x003C1908)],
-                        stops: [0, 0.4],
+                  // Lets swipes through to the photos.
+                  const IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xEE3C1908), Color(0x003C1908)],
+                          stops: [0, 0.4],
+                        ),
                       ),
                     ),
                   ),
@@ -90,6 +129,31 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
               ),
             ),
           ),
+          if (p.images.length > 1)
+            SizedBox(
+              height: 76,
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                scrollDirection: Axis.horizontal,
+                itemCount: p.images.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, i) => Semantics(
+                  button: true,
+                  label: 'Photo ${i + 1}',
+                  child: GestureDetector(
+                    onTap: () => _photos.animateToPage(i, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic),
+                    child: Container(
+                      width: 60,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: i == _photo ? Brand.orange : Brand.border, width: 2),
+                      ),
+                      child: ProductImage(product: p, photo: p.images[i], radius: 10),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
             child: FadeSlideIn(
@@ -118,9 +182,29 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                   const SizedBox(height: 4),
                   Text(p.description, style: const TextStyle(fontSize: 15, color: Brand.muted)),
                   const SizedBox(height: 12),
-                  PriceRow(product: p, size: 32),
-                  const SizedBox(height: 16),
-                  const SizedBox(height: 16),
+                  PriceRow(product: p, size: 32, price: size == null ? null : p.priceOf(size)),
+                  if (p.deliveryIncluded || app.settings.deliveryIncluded)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text('Delivery included in price', style: TextStyle(color: Brand.green, fontWeight: FontWeight.w700)),
+                    ),
+                  if (p.hasSizes) ...[
+                    const SizedBox(height: 18),
+                    Text(
+                      size == null ? 'Choose a size' : 'Size: ${size.name}',
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Brand.brownDark),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        for (final s in p.sizes)
+                          _SizeChip(size: s, price: p.priceVaries ? p.priceOf(s) : null, selected: s.name == _size, onTap: () => setState(() => _size = s.name)),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 32),
                   const _Features(),
                   const SizedBox(height: 14),
                   Card(
@@ -154,7 +238,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                               children: [
                                 _InfoRow('Brand', 'Click Mart 24'),
                                 _InfoRow('Category', cat?.name ?? '-'),
-                                _InfoRow('Price', '${rupees(p.price)} per item'),
+                                _InfoRow('Price', '${p.priceVaries && size == null ? 'From ' : ''}${rupees(size == null ? p.lowestPrice : p.priceOf(size))} per item'),
+                                if (p.hasSizes) _InfoRow('Sizes', p.sizes.map((s) => s.name).join(', ')),
                                 _InfoRow('Payment', 'Cash on Delivery'),
                               ],
                             ),
@@ -185,6 +270,50 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           ],
           const SizedBox(height: 28),
         ],
+      ),
+    );
+  }
+}
+
+class _SizeChip extends StatelessWidget {
+  final ProductSize size;
+  final int? price;
+  final bool selected;
+  final VoidCallback onTap;
+  const _SizeChip({required this.size, required this.price, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: size.available ? onTap : null,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 54),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? Brand.peach : (size.available ? Colors.white : const Color(0xFFF1EDEA)),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: selected ? Brand.orange : Brand.border, width: selected ? 2 : 1.5),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                size.name,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: size.available ? Brand.text : Brand.muted,
+                  decoration: size.available ? null : TextDecoration.lineThrough,
+                ),
+              ),
+              if (price != null) Text(rupees(price!), style: const TextStyle(fontSize: 12, color: Brand.muted)),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -257,14 +386,24 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
-/// Price, quantity and Add to Cart, fixed at the bottom of the product page.
+/// Quantity, total, Add to Cart and Buy Now, fixed at the bottom of the product page.
 class _StickyAddBar extends StatelessWidget {
   final Product product;
   final int qty;
+  final int price;
   final int inCart;
   final ValueChanged<int> onQty;
   final VoidCallback onAdd;
-  const _StickyAddBar({required this.product, required this.qty, required this.inCart, required this.onQty, required this.onAdd});
+  final VoidCallback onBuyNow;
+  const _StickyAddBar({
+    required this.product,
+    required this.qty,
+    required this.price,
+    required this.inCart,
+    required this.onQty,
+    required this.onAdd,
+    required this.onBuyNow,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -311,21 +450,39 @@ class _StickyAddBar extends StatelessWidget {
                 style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
               ),
             )
-          else
+          else ...[
             Row(
               children: [
                 QtyBox(qty: qty, onChanged: onQty),
+                const Spacer(),
+                Text(rupees(price * qty), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onAdd,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      foregroundColor: Brand.orangeDark,
+                      side: const BorderSide(color: Brand.orange, width: 2),
+                      shape: const StadiumBorder(),
+                      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                    ),
+                    icon: const Icon(Icons.shopping_cart_outlined, size: 20),
+                    label: const Text('Add to Cart'),
+                  ),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: GradientButton(
-                    label: 'Add  ·  ${rupees(product.price * qty)}',
-                    icon: Icons.shopping_cart_outlined,
-                    height: 52,
-                    onPressed: onAdd,
-                  ),
+                  child: GradientButton(label: 'Buy Now', icon: Icons.bolt_rounded, height: 52, fontSize: 16, onPressed: onBuyNow),
                 ),
               ],
             ),
+          ],
         ],
       ),
     );

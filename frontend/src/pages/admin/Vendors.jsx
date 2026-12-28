@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CircleCheck, Clock, Copy, Flame, Mail, MapPin, Package, Pencil, Phone, Plus, Store, Trash2, UserCog, XCircle } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { CircleCheck, Clock, Flame, Mail, MapPin, Package, Pencil, Phone, Plus, Store, Trash2, UserCog, XCircle } from 'lucide-react';
+import { useData } from '../../context/DataContext';
 import { Button, ConfirmDialog, EmptyState, Field, Input, Modal, Toggle } from '../../components/ui';
-import { Avatar, BigStat, SearchBox, SelectBox, tableCard, theadRow, ResponsiveTable } from '../../components/admin/kit';
-import { apiFetch } from '../../lib/api';
+import { Avatar, BigStat, SearchBox, SelectBox, SetupLinkModal, tableCard, theadRow, ResponsiveTable } from '../../components/admin/kit';
+import { useAdminApi } from '../../lib/useAdminApi';
 import { formatCurrency, phoneFmt } from '../../lib/format';
 
 // Admin → Vendors: shops / partners selling their own products through Click Mart 24 (they use the
-// Click Mart 24 Vendor app). Unlike the other admin pages (demo data), this page talks to the backend:
-// /api/admin/vendors and /api/admin/products/:id/status.
+// Click Mart 24 Vendor app). It loads its own data: /api/admin/vendors and /api/admin/products/:id/status.
 
-const EMPTY = { name: '', shopName: '', phone: '', email: '', area: '', active: true };
+const EMPTY = { name: '', shopName: '', phone: '', email: '', area: '', active: true, commissionPercent: null, password: '' };
 
 const APPROVAL = {
   approved: { label: 'Approved', cls: 'bg-green-100 text-green-700' },
@@ -18,21 +17,8 @@ const APPROVAL = {
   rejected: { label: 'Rejected', cls: 'bg-rose-100 text-rose-700' },
 };
 
-// Firebase token when signed in with Firebase; in `npm run dev` without it, the backend's dev bypass.
-const useAdminApi = () => {
-  const { getAdminToken } = useAuth();
-  return useCallback(
-    async (path, options = {}) => {
-      const token = await getAdminToken();
-      const headers = !token && import.meta.env.DEV ? { 'x-dev-role': 'admin' } : undefined;
-      return apiFetch(path, { ...options, token, headers });
-    },
-    [getAdminToken],
-  );
-};
-
-function VendorModal({ vendor, onClose, onSave }) {
-  const [form, setForm] = useState(vendor);
+function VendorModal({ vendor, defaultRate, onClose, onSave }) {
+  const [form, setForm] = useState({ ...vendor, commission: vendor.commissionPercent ?? '', password: '' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -44,11 +30,13 @@ function VendorModal({ vendor, onClose, onSave }) {
     if (form.shopName.trim().length < 2) errs.shopName = 'Shop name is required';
     if (!/^\d{10}$/.test(form.phone)) errs.phone = 'Enter a 10-digit mobile number';
     if (!/^\S+@\S+\.\S+$/.test(email)) errs.email = 'Enter a valid email';
+    if (form.commission !== '' && !(Number(form.commission) >= 0 && Number(form.commission) <= 100)) errs.commission = '0 to 100';
+    if (form.password && form.password.length < 8) errs.password = 'At least 8 characters';
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSaving(true);
     try {
-      await onSave({ ...form, name: form.name.trim(), shopName: form.shopName.trim(), email, area: form.area.trim() });
+      await onSave({ ...form, name: form.name.trim(), shopName: form.shopName.trim(), email, area: form.area.trim(), commissionPercent: form.commission === '' ? null : Number(form.commission) });
     } catch (e) {
       setErrors({ form: e.message });
     } finally {
@@ -93,6 +81,21 @@ function VendorModal({ vendor, onClose, onSave }) {
         <Field label="Email (used to log in to the Vendor app)" error={errors.email}>
           <Input type="email" value={form.email} onChange={set('email')} disabled={Boolean(form.id && form.loginCreated)} />
         </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Commission (%)" error={errors.commission} hint={`Empty = default rate (${defaultRate}%), set in Settings`}>
+            <Input
+              inputMode="decimal"
+              value={form.commission}
+              onChange={(e) => setForm({ ...form, commission: e.target.value.replace(/[^\d.]/g, '') })}
+              placeholder={String(defaultRate)}
+            />
+          </Field>
+          {!form.id && (
+            <Field label="Login password (optional)" error={errors.password} hint="With a password the vendor login is created now">
+              <Input type="password" autoComplete="new-password" value={form.password} onChange={set('password')} placeholder="8+ characters" />
+            </Field>
+          )}
+        </div>
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-slate-700">Active (products shown to customers)</span>
           <Toggle checked={form.active} onChange={(v) => setForm({ ...form, active: v })} label="Active" />
@@ -156,7 +159,8 @@ function VendorProducts({ vendorId, api, onClose }) {
 }
 
 export default function Vendors() {
-  const api = useAdminApi();
+  const { call: api } = useAdminApi();
+  const { settings } = useData();
   const [vendors, setVendors] = useState([]);
   const [stats, setStats] = useState({ approved: 0, pending: 0, rejected: 0 });
   const [loading, setLoading] = useState(true);
@@ -204,9 +208,22 @@ export default function Vendors() {
   }, [vendors, query, filter]);
 
   const save = async (v) => {
-    const body = { name: v.name, shopName: v.shopName, phone: v.phone, area: v.area, active: v.active, ...(v.loginCreated ? {} : { email: v.email }) };
+    const body = { name: v.name, shopName: v.shopName, phone: v.phone, area: v.area, active: v.active, commissionPercent: v.commissionPercent, ...(v.loginCreated ? {} : { email: v.email }) };
     if (v.id) await api(`/api/admin/vendors/${v.id}`, { method: 'PUT', body });
-    else await api('/api/admin/vendors', { method: 'POST', body: { ...body, email: v.email } });
+    else {
+      const added = await api('/api/admin/vendors', { method: 'POST', body: { ...body, email: v.email } });
+      if (v.password) {
+        try {
+          await api(`/api/admin/vendors/${added.id}/create-login`, { method: 'POST', body: { password: v.password } });
+        } catch (e) {
+          // The vendor is saved; only the login is missing. "Create Login" in the list tries again.
+          setEditing(null);
+          await load();
+          setError(`${v.shopName} was added, but the login was not created: ${e.message}`);
+          return;
+        }
+      }
+    }
     setEditing(null);
     await load();
   };
@@ -255,23 +272,25 @@ export default function Vendors() {
               <tr className={theadRow}>
                 <th className="rounded-l-xl px-3 py-3 font-semibold">Vendor</th>
                 <th className="px-3 py-3 font-semibold">Contact</th>
-                <th className="px-3 py-3 text-center font-semibold">Products</th>
-                <th className="px-3 py-3 text-center font-semibold">Orders</th>
-                <th className="px-3 py-3 text-center font-semibold">Approval</th>
-                <th className="px-3 py-3 text-center font-semibold">Status</th>
-                <th className="px-3 py-3 text-center font-semibold">Login</th>
-                <th className="rounded-r-xl px-3 py-3 text-center font-semibold">Actions</th>
+                <th className="px-2 py-3 text-center font-semibold">Products</th>
+                <th className="px-2 py-3 text-center font-semibold">Orders</th>
+                <th className="px-2 py-3 text-center font-semibold">Commission</th>
+                <th className="px-2 py-3 text-center font-semibold">Approval</th>
+                <th className="px-2 py-3 text-center font-semibold">Status</th>
+                <th className="px-2 py-3 text-center font-semibold">Login</th>
+                <th className="rounded-r-xl px-2 py-3 text-center font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {rows.map((v) => (
                 <tr key={v.id} className="hover:bg-slate-50/60">
-                  <td className="px-3 py-2.5">
+                  <td className="px-2 py-2.5">
                     <div className="flex items-center gap-3">
                       <Avatar name={v.shopName || v.name} seed={v.id} className="h-11 w-11" />
-                      <div className="min-w-0">
+                      <div className="min-w-40">
                         <p className="font-bold text-slate-900">{v.shopName || '—'}</p>
                         <p className="text-sm text-slate-600">{v.name}</p>
+                        <p className="whitespace-nowrap text-xs text-slate-500">Vendor ID: {v.id}</p>
                         {v.area && (
                           <p className="flex items-center gap-1 text-sm text-slate-600">
                             <MapPin className="h-3.5 w-3.5 fill-[#7a2e14] text-white" /> {v.area}
@@ -281,7 +300,7 @@ export default function Vendors() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-3 py-2.5 text-sm">
+                  <td className="px-2 py-2.5 text-sm">
                     <a href={`tel:${v.phone}`} className="flex items-center gap-2 whitespace-nowrap hover:text-brand-600">
                       <Phone className="h-4 w-4 text-[#7a2e14]" /> {phoneFmt(v.phone)}
                     </a>
@@ -289,7 +308,7 @@ export default function Vendors() {
                       <Mail className="h-4 w-4 shrink-0 text-[#7a2e14]" /> {v.email}
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 text-center">
+                  <td className="px-2 py-2.5 text-center">
                     <button
                       onClick={() => setProductsOf(v.id)}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-[#fdf0e1] px-2.5 py-1 font-bold text-slate-900 hover:bg-[#fbe5cc]"
@@ -298,11 +317,24 @@ export default function Vendors() {
                       <Package className="h-4 w-4 text-[#7a2e14]" /> {v.activeProductCount}/{v.productCount}
                     </button>
                   </td>
-                  <td className="px-3 py-2.5 text-center font-semibold">
+                  <td className="px-2 py-2.5 text-center font-semibold">
                     {v.orderCount}
                     {v.openOrderCount > 0 && <span className="block text-xs font-normal text-slate-500">{v.openOrderCount} open</span>}
                   </td>
-                  <td className="px-3 py-2.5 text-center">
+                  <td className="px-2 py-2.5 text-center text-sm">
+                    <span className="font-bold text-slate-900">{v.commissionRate ?? 0}%</span>
+                    {v.commissionPercent == null && <span className="text-slate-500"> default</span>}
+                    {v.earnings?.sales > 0 && (
+                      <span className="mt-0.5 block whitespace-nowrap text-xs text-slate-600" title="From delivered orders">
+                        Sales {formatCurrency(v.earnings.sales)}
+                        <br />
+                        Commission {formatCurrency(v.earnings.commission)}
+                        <br />
+                        To pay {formatCurrency(v.earnings.payable)}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-2 py-2.5 text-center">
                     <span className={`inline-block rounded-lg px-3 py-1 text-sm font-semibold ${APPROVAL[v.approval]?.cls || ''}`}>{APPROVAL[v.approval]?.label || v.approval}</span>
                     {v.approval !== 'approved' && (
                       <span className="mt-1.5 flex justify-center gap-1.5">
@@ -317,7 +349,7 @@ export default function Vendors() {
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-2.5 text-center">
+                  <td className="px-2 py-2.5 text-center">
                     <button
                       onClick={() => run(() => api(`/api/admin/vendors/${v.id}/status`, { method: 'PATCH', body: { active: !v.active } }))}
                       title={v.active ? 'Switch off: hides all its products' : 'Switch on'}
@@ -327,10 +359,13 @@ export default function Vendors() {
                       {v.active ? 'On' : 'Off'}
                     </button>
                   </td>
-                  <td className="px-3 py-2.5 text-center">
+                  <td className="px-2 py-2.5 text-center">
                     {v.loginCreated ? (
                       <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-green-50 px-3 py-1 font-semibold text-green-800">
                         <CircleCheck className="h-4 w-4" /> Created
+                        <button onClick={() => createLogin(v)} className="font-medium underline" title="Get a link to set a new password">
+                          New link
+                        </button>
                       </span>
                     ) : v.approval === 'approved' ? (
                       <button onClick={() => setLoginFor(v)} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#fdf0e1] px-3 py-1 font-semibold text-[#7a2e14] ring-1 ring-[#f3d9bf] hover:bg-[#fbe5cc]">
@@ -340,7 +375,7 @@ export default function Vendors() {
                       <span className="text-sm text-slate-500">After approval</span>
                     )}
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-2 py-2.5">
                     <span className="flex justify-center gap-2">
                       <button onClick={() => setEditing(v)} className="rounded-xl bg-white p-2.5 text-[#c2410c] shadow-sm ring-1 ring-[#f3d9bf] hover:bg-[#fdf6ef]" aria-label={`Edit ${v.shopName}`}>
                         <Pencil className="h-5 w-5" />
@@ -357,7 +392,7 @@ export default function Vendors() {
         )}
       </div>
 
-      {editing && <VendorModal vendor={editing} onClose={() => setEditing(null)} onSave={save} />}
+      {editing && <VendorModal vendor={editing} defaultRate={settings.commissionPercent ?? 0} onClose={() => setEditing(null)} onSave={save} />}
       {productsOf && (
         <VendorProducts
           vendorId={productsOf}
@@ -380,15 +415,7 @@ export default function Vendors() {
       />
 
       {setupLink && (
-        <Modal open onClose={() => setSetupLink(null)} title="Login created" footer={<Button onClick={() => setSetupLink(null)}>Done</Button>}>
-          <p className="text-slate-700">Send this link to {setupLink.vendor.name}. They open it to set their password, then sign in to the Click Mart 24 Vendor app with {setupLink.vendor.email}.</p>
-          <div className="mt-3 flex items-center gap-2 rounded-lg bg-slate-100 p-2">
-            <code className="min-w-0 flex-1 truncate text-xs">{setupLink.link}</code>
-            <Button size="sm" variant="secondary" onClick={() => navigator.clipboard?.writeText(setupLink.link)}>
-              <Copy className="h-4 w-4" /> Copy
-            </Button>
-          </div>
-        </Modal>
+        <SetupLinkModal name={setupLink.vendor.name} email={setupLink.vendor.email} app="Click Mart 24 Vendor app" link={setupLink.link} onClose={() => setSetupLink(null)} />
       )}
 
       <ConfirmDialog

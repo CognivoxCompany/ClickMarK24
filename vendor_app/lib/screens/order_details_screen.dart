@@ -89,15 +89,11 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                               ),
                             ),
                           const Divider(),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Row(
-                              children: [
-                                const Expanded(child: Text('Your items total', style: TextStyle(fontWeight: FontWeight.w800))),
-                                Text(rupees(o.amount), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.orangeDark, fontSize: 16)),
-                              ],
-                            ),
-                          ),
+                          AmountRow('Your items total', rupees(o.amount), bold: o.commission == 0),
+                          if (o.commission > 0) ...[
+                            AmountRow('Click Mart 24 commission', '– ${rupees(o.commission)}'),
+                            AmountRow('You earn', rupees(o.payable), bold: true),
+                          ],
                         ],
                       ),
                     ),

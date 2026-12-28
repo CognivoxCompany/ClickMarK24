@@ -9,6 +9,9 @@ import { Category } from '../models/Category.js';
 import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { User } from '../models/User.js';
+import { getSettings } from '../models/Settings.js';
+import { productExtras, syncImages } from '../lib/products.js';
+import { NO_EARNINGS, rateFor, round2, vendorEarnings } from '../lib/commission.js';
 import { newId } from '../models/plugins.js';
 
 // Vendor API: shops / partners selling through Click Mart 24 (the Click Mart 24 Vendor app).
@@ -44,7 +47,7 @@ router.post(
 router.use(authenticate, requireRole('vendor'));
 
 // GET /api/vendor/me: works for pending / rejected vendors too, so the app can show their status.
-router.get('/me', (req, res) => res.json(req.user));
+router.get('/me', async (req, res) => res.json({ ...req.user.toJSON(), commissionPercent: rateFor(req.user, await getSettings()) }));
 
 // Everything below needs an approved vendor.
 router.use((req, _res, next) => {
@@ -76,15 +79,22 @@ router.put(
 // GET /api/vendor/summary: numbers for the dashboard.
 router.get('/summary', async (req, res) => {
   const me = req.user._id;
-  const [products, active, outOfStock, disabledByAdmin, openOrders, totalOrders] = await Promise.all([
+  const [products, active, outOfStock, disabledByAdmin, openOrders, totalOrders, earnings, settings] = await Promise.all([
     Product.countDocuments({ vendorId: me }),
     Product.countDocuments({ vendorId: me, active: true }),
     Product.countDocuments({ vendorId: me, available: false }),
     Product.countDocuments({ vendorId: me, disabledByAdmin: true }),
     Order.countDocuments({ vendorIds: me, status: { $in: ACTIVE_STATUSES } }),
     Order.countDocuments({ vendorIds: me }),
+    vendorEarnings(Order, [me]),
+    getSettings(),
   ]);
-  res.json({ products: { total: products, active, outOfStock, disabledByAdmin }, orders: { open: openOrders, total: totalOrders } });
+  res.json({
+    products: { total: products, active, outOfStock, disabledByAdmin },
+    orders: { open: openOrders, total: totalOrders },
+    // Delivered orders only.
+    earnings: { ...(earnings[me] || NO_EARNINGS), commissionPercent: rateFor(req.user, settings) },
+  });
 });
 
 // GET /api/vendor/categories: enabled categories to pick from.
@@ -100,7 +110,7 @@ const productBody = z.object({
   price: z.number().min(0).max(100000),
   mrp: z.number().min(0).max(100000).nullable().default(null),
   description: z.string().trim().max(1000).default(''),
-  image: z.string().max(500).default(''),
+  ...productExtras,
   available: z.boolean().default(true),
   active: z.boolean().default(true), // false = hidden from customers
 });
@@ -135,7 +145,7 @@ router.get('/products/:id', validate({ params: idParam }), async (req, res) => r
 
 router.post('/products', validate({ body: productBody }), async (req, res) => {
   await checkCategory(req.body.categoryId);
-  res.status(201).json(await Product.create({ ...req.body, vendorId: req.user._id, disabledByAdmin: false }));
+  res.status(201).json(await Product.create({ ...syncImages(req.body), vendorId: req.user._id, disabledByAdmin: false }));
 });
 
 // PUT /api/vendor/products/:id: partial update allowed
@@ -143,7 +153,7 @@ router.put('/products/:id', validate({ params: idParam, body: patchOf(productBod
   const p = await myProduct(req);
   if (req.body.categoryId !== undefined && req.body.categoryId !== p.categoryId) await checkCategory(req.body.categoryId);
   if (req.body.active === true && p.disabledByAdmin) throw conflict(ADMIN_OFF);
-  Object.assign(p, req.body);
+  Object.assign(p, syncImages(req.body, p));
   await p.save();
   res.json(p);
 });
@@ -173,7 +183,7 @@ router.post('/uploads', imageUpload, async (req, res) => {
 // POST /api/vendor/products/:id/image  multipart field "image" → sets product.image
 router.post('/products/:id/image', validate({ params: idParam }), imageUpload, async (req, res) => {
   const p = await myProduct(req);
-  p.image = await saveImage(req.file, 'products', req);
+  Object.assign(p, syncImages({ image: await saveImage(req.file, 'products', req) }, p));
   await p.save();
   res.json(p);
 });
@@ -183,7 +193,9 @@ router.post('/products/:id/image', validate({ params: idParam }), imageUpload, a
 // What a vendor sees of an order: its status and their own items only (no other vendors' items,
 // no customer phone or address: Click Mart 24 handles delivery).
 const forVendor = (order, vendorId) => {
-  const items = order.items.filter((i) => i.vendorId === vendorId).map((i) => ({ productId: i.productId, name: i.name, price: i.price, qty: i.qty }));
+  const items = order.items.filter((i) => i.vendorId === vendorId).map((i) => ({ productId: i.productId, name: i.name, size: i.size, price: i.price, qty: i.qty, commission: i.commission || 0 }));
+  const amount = round2(items.reduce((s, i) => s + i.price * i.qty, 0));
+  const commission = round2(items.reduce((s, i) => s + i.commission, 0));
   return {
     id: order._id,
     status: order.status,
@@ -194,7 +206,9 @@ const forVendor = (order, vendorId) => {
     notes: order.notes,
     items,
     itemCount: items.reduce((s, i) => s + i.qty, 0),
-    amount: items.reduce((s, i) => s + i.price * i.qty, 0), // value of this vendor's items
+    amount, // value of this vendor's items
+    commission, // Click Mart 24's cut
+    payable: round2(amount - commission), // what the vendor gets
     history: order.history.map((h) => ({ status: h.status, at: h.at })),
   };
 };

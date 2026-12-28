@@ -95,6 +95,24 @@ class MessageView extends StatelessWidget {
   );
 }
 
+/// "Commission    – ₹20"
+class AmountRow extends StatelessWidget {
+  final String label;
+  final String amount;
+  final bool bold;
+  const AmountRow(this.label, this.amount, {super.key, this.bold = false});
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: [
+        Expanded(child: Text(label, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500))),
+        Text(amount, style: bold ? const TextStyle(fontWeight: FontWeight.w800, color: Brand.orangeDark, fontSize: 16) : null),
+      ],
+    ),
+  );
+}
+
 class SectionTitle extends StatelessWidget {
   final String text;
   final Widget? trailing;

@@ -25,7 +25,9 @@ router.get('/store', async (_req, res) => {
     openingTime: s.openingTime,
     closingTime: s.closingTime,
     minOrderValue: s.minOrderValue,
-    deliveryCharge: s.deliveryCharge,
+    // 0 when prices include delivery, so older app versions don't add it either.
+    deliveryCharge: s.deliveryChargeMode === 'included' ? 0 : s.deliveryCharge,
+    deliveryChargeMode: s.deliveryChargeMode,
     freeDeliveryAbove: s.freeDeliveryAbove,
     deliveryRadiusKm: s.storeLat != null && s.storeLng != null ? s.deliveryRadiusKm : 0,
     paymentMethods: onlinePaymentsEnabled() ? ['COD', 'Online'] : ['COD'],
@@ -60,7 +62,7 @@ router.get(
     const filter = { active: true, ...(await visibleVendorFilter()), categoryId: categoryId ? (cats.includes(categoryId) ? categoryId : '__none__') : { $in: cats } };
     if (q) filter.$or = [{ name: { $regex: escapeRegex(q), $options: 'i' } }, { description: { $regex: escapeRegex(q), $options: 'i' } }];
     if (inStock === 'true') filter.available = true;
-    const order = { popular: { available: -1, createdAt: 1 }, price_asc: { price: 1 }, price_desc: { price: -1 }, name: { name: 1 } }[sort];
+    const order = { popular: { sponsored: -1, available: -1, createdAt: 1 }, price_asc: { price: 1 }, price_desc: { price: -1 }, name: { name: 1 } }[sort];
     res.json(await Product.find(filter).sort(order));
   },
 );

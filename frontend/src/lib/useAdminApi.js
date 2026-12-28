@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { auth as firebaseAuth } from './firebase';
 import { API_URL, ApiError, apiFetch } from './api';
 
 // Calls the backend as the signed-in admin: the Firebase token when signed in with Firebase; in
@@ -8,6 +9,7 @@ import { API_URL, ApiError, apiFetch } from './api';
 export const useAdminApi = () => {
   const { getAdminToken } = useAuth();
   const auth = useCallback(async () => {
+    await firebaseAuth?.authStateReady(); // after a page reload Firebase needs a moment to restore the sign-in
     const token = await getAdminToken();
     const headers = !token && import.meta.env.DEV ? { 'x-dev-role': 'admin' } : undefined;
     return { token, headers };

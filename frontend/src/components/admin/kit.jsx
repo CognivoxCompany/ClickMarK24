@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp, Ban, CheckCircle2, ChefHat, ChevronDown, ChevronLeft, ChevronRight, Clock, MoreVertical, PackageCheck, Search, Truck, XCircle } from 'lucide-react';
 import { STATUS_STYLES, statusLabel } from '../../lib/constants';
 import { initials } from '../../lib/format';
+import { Button, Modal } from '../ui';
 
 // Shared pieces for the chai-themed admin list pages (categories, products, customers).
 
@@ -211,5 +212,23 @@ export function MoreMenu({ items, label = 'More actions' }) {
         </div>
       )}
     </div>
+  );
+}
+
+// Shown after creating a login: the link the person opens to choose their password.
+export function SetupLinkModal({ name, email, app, link, onClose }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Modal open onClose={onClose} title="Login link" footer={<Button onClick={onClose}>Done</Button>}>
+      <p className="text-slate-700">
+        Send this link to {name}. They open it to set their password, then sign in to the {app} with {email}.
+      </p>
+      <div className="mt-3 flex items-center gap-2 rounded-lg bg-slate-100 p-2">
+        <code className="min-w-0 flex-1 truncate text-xs">{link}</code>
+        <Button size="sm" variant="secondary" onClick={() => navigator.clipboard?.writeText(link).then(() => setCopied(true))}>
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+      </div>
+    </Modal>
   );
 }

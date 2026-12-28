@@ -243,9 +243,8 @@ export default function Enquiries() {
         <EnquiryModal
           enquiry={viewing}
           onClose={() => setViewing(null)}
-          onSave={(e) => {
-            saveEnquiry(e);
-            setViewing(null);
+          onSave={async (e) => {
+            if (await saveEnquiry(e)) setViewing(null);
           }}
           onDelete={() => {
             setToDelete(viewing);

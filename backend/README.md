@@ -135,7 +135,7 @@ Base URL: `http://localhost:5000`. 🔓 = public, 🛡 = admin, 🛵 = delivery,
 |---|---|---|---|
 | GET | `/api/admin/orders` | 🛡 | Query: `status` (one or comma list), `date` = `all·today·yesterday·7d·30d`, `from`, `to` (ISO), `q` (order ID, name or phone), `customerId`, `deliveryPersonId` (`none` = unassigned), `sort` = `newest·oldest·amount_desc·amount_asc`, `page`, `limit`. Returns `{ items, total, page, limit, counts }`, where `counts` is per status for the status tabs |
 | GET | `/api/admin/orders/:id` | 🛡 | `{ order, customer, deliveryPerson }` |
-| POST | `/api/admin/orders` | 🛡 | Phone or walk-in order: `{ customerId?, customerName, phone, address: { label?, house, area or line, city?, state?, pincode? }, notes?, items: [{ productId, qty }] }`. Prices come from the database |
+| POST | `/api/admin/orders` | 🛡 | Phone or walk-in order: `{ customerId?, customerName, phone, address: { label?, house, area or line, city?, state?, pincode? }, notes?, items: [{ productId, qty, size? }] }`. Prices come from the database |
 | POST | `/api/admin/orders/:id/accept` | 🛡 | `{ note? }` |
 | POST | `/api/admin/orders/:id/reject` | 🛡 | `{ note? }` (reason) |
 | PATCH | `/api/admin/orders/:id/status` | 🛡 | `{ status, note? }` (must follow the flow) |
@@ -161,13 +161,18 @@ Base URL: `http://localhost:5000`. 🔓 = public, 🛡 = admin, 🛵 = delivery,
 |---|---|---|---|
 | GET | `/api/admin/products` | 🛡 | Query: `q`, `categoryId` (`none` = no category), `available`, `active`, `sort` = `newest·oldest·price_asc·price_desc·name`, `page`, `limit`. Returns `{ items, total, page, limit, stats: { total, active, outOfStock } }` |
 | GET | `/api/admin/products/:id` | 🛡 | |
-| POST | `/api/admin/products` | 🛡 | `{ name, categoryId, price, description?, image?, available?, active? }` |
+| POST | `/api/admin/products` | 🛡 | `{ name, categoryId, price, mrp?, description?, images?, sizes?, sponsored?, deliveryIncluded?, available?, active? }`, see below |
 | PUT | `/api/admin/products/:id` | 🛡 | Any of the fields above |
 | PATCH | `/api/admin/products/:id/availability` | 🛡 | `{ available }` (In Stock or Out of Stock) |
 | PATCH | `/api/admin/products/:id/status` | 🛡 | `{ active }` (enable or disable) |
 | POST | `/api/admin/products/:id/duplicate` | 🛡 | Copies the product as "Name (copy)" |
 | POST | `/api/admin/products/:id/image` | 🛡 | `multipart/form-data` with field `image` (JPG, PNG or WebP, ≤ 5 MB). Sets `image` |
 | DELETE | `/api/admin/products/:id` | 🛡 | |
+
+- `images`: up to 6 photo URLs. `image` is always the first one (older app versions read and send only `image`).
+- `sizes`: `[{ name, price, available }]`, for example S, M, XL or 1, 2, 3. `price: null` = the product's own price.
+- `sponsored` (admin only): listed first in the app with a "Sponsored" badge.
+- `deliveryIncluded` (admin only): the delivery charge is already in the price. No charge is added when every product in the cart has it.
 
 ### Admin: uploads
 
@@ -208,8 +213,8 @@ Base URL: `http://localhost:5000`. 🔓 = public, 🛡 = admin, 🛵 = delivery,
 
 | Method | Path | Auth | Body |
 |---|---|---|---|
-| GET | `/api/admin/settings` | 🛡 | `{ storeName, logo, phone, email, address, minOrderValue, deliveryCharge, freeDeliveryAbove, openingTime, closingTime, isOpen }` |
-| PUT | `/api/admin/settings` | 🛡 | Any of those fields (`HH:mm` times, 10-digit phone) |
+| GET | `/api/admin/settings` | 🛡 | `{ storeName, logo, phone, email, address, minOrderValue, deliveryCharge, deliveryChargeMode, commissionPercent, freeDeliveryAbove, openingTime, closingTime, isOpen }` |
+| PUT | `/api/admin/settings` | 🛡 | Any of those fields (`HH:mm` times, 10-digit phone). `deliveryChargeMode`: `excluded` (added at checkout) or `included` (in the prices, never added). `commissionPercent`: default vendor commission, 0 to 100 |
 | POST | `/api/admin/settings/logo` | 🛡 | `multipart/form-data` with field `image`. Sets `logo` |
 | GET | `/api/admin/profile` | 🛡 | The signed-in admin |
 | PUT | `/api/admin/profile` | 🛡 | `{ name?, phone? }` (email and password are changed in Firebase) |
@@ -220,13 +225,13 @@ Vendors are shops / partners selling their own products through ClickMark24 (the
 
 | Method | Path | Auth | Body / query |
 |---|---|---|---|
-| GET | `/api/admin/vendors?q=&active=&approval=` | 🛡 | `{ items, stats: { pending, approved, rejected } }`. Each item adds `productCount`, `activeProductCount`, `orderCount`, `openOrderCount` |
+| GET | `/api/admin/vendors?q=&active=&approval=` | 🛡 | `{ items, stats: { pending, approved, rejected } }`. Each item adds `productCount`, `activeProductCount`, `orderCount`, `openOrderCount`, `commissionRate` (the rate in use) and `earnings: { sales, commission, payable }` of delivered orders |
 | GET | `/api/admin/vendors/:id` | 🛡 | Adds `products` and `recentOrders` |
-| POST | `/api/admin/vendors` | 🛡 | `{ name, shopName, phone, email, area?, active? }`. Created as `approved` |
+| POST | `/api/admin/vendors` | 🛡 | `{ name, shopName, phone, email, area?, active?, commissionPercent? }` (`null` = default rate from the settings). Created as `approved` |
 | PUT | `/api/admin/vendors/:id` | 🛡 | Any of the fields above (email only before a login exists). Switching off also disables the Firebase login |
 | PATCH | `/api/admin/vendors/:id/status` | 🛡 | `{ active }`: switch the vendor (and all its products) on / off |
 | PATCH | `/api/admin/vendors/:id/approval` | 🛡 | `{ approval: "approved" \| "rejected" \| "pending" }` |
-| POST | `/api/admin/vendors/:id/create-login` | 🛡 | Approved vendors only. Creates the Firebase email user and returns `{ vendor, passwordSetupLink }`. Needs Firebase |
+| POST | `/api/admin/vendors/:id/create-login` | 🛡 | Approved vendors only. `{ password? }`. Creates the Firebase email user and returns `{ vendor, passwordSetupLink }`. With a password (8+ characters) the login works at once and the link is `null`. Call it again without one for a new link. Needs Firebase |
 | DELETE | `/api/admin/vendors/:id` | 🛡 | `409` if it has products or orders (switch it off instead) |
 
 Admin products also carry vendors: `GET /api/admin/products` items (and single products) have `vendor: { id, name, shopName, active, approval }` or `null`; filter with `vendorId=<id>` or `vendorId=none`; set or clear `vendorId` in `POST` / `PUT`. When an admin switches a vendor's product off (`PATCH /:id/status { active: false }`), `disabledByAdmin` is set and the vendor can't switch it back on; switching it on clears it.
@@ -243,20 +248,20 @@ Everything below needs an **approved** vendor (`403` otherwise).
 | Method | Path | Auth | Body / query |
 |---|---|---|---|
 | PUT | `/api/vendor/me` | 🏪 | `{ name?, phone?, shopName?, area? }` |
-| GET | `/api/vendor/summary` | 🏪 | `{ products: { total, active, outOfStock, disabledByAdmin }, orders: { open, total } }` |
+| GET | `/api/vendor/summary` | 🏪 | `{ products: { total, active, outOfStock, disabledByAdmin }, orders: { open, total }, earnings: { sales, commission, payable, commissionPercent } }` (earnings: delivered orders) |
 | GET | `/api/vendor/categories` | 🏪 | Enabled categories to choose from |
 | GET | `/api/vendor/products?q=&active=&available=` | 🏪 | My products, newest first |
 | GET | `/api/vendor/products/:id` | 🏪 | `404` if not mine |
-| POST | `/api/vendor/products` | 🏪 | `{ name, categoryId, price, mrp?, description?, image?, available?, active? }`. Gets `vendorId` = me |
+| POST | `/api/vendor/products` | 🏪 | `{ name, categoryId, price, mrp?, description?, images?, sizes?, available?, active? }`. Gets `vendorId` = me |
 | PUT | `/api/vendor/products/:id` | 🏪 | Any of those fields. `active: true` is `409` while `disabledByAdmin` |
 | PATCH | `/api/vendor/products/:id/status` | 🏪 | `{ active }` show / hide (same `409` rule) |
 | PATCH | `/api/vendor/products/:id/availability` | 🏪 | `{ available }` in stock / out of stock |
 | POST | `/api/vendor/uploads` | 🏪 | `multipart/form-data` field `image` → `{ url }` (Cloudinary or local, `lib/upload.js`) |
 | POST | `/api/vendor/products/:id/image` | 🏪 | `multipart/form-data` field `image`. Sets `image` |
-| GET | `/api/vendor/orders?scope=active\|all&status=&page=&limit=` | 🏪 | Orders that include my products, newest first: `{ items, total, page, limit }`. Each item has only **my** items: `{ id, status, createdAt, customerName, paymentMethod, notes, items, itemCount, amount, history[{ status, at }] }` (no customer phone or address) |
+| GET | `/api/vendor/orders?scope=active\|all&status=&page=&limit=` | 🏪 | Orders that include my products, newest first: `{ items, total, page, limit }`. Each item has only **my** items: `{ id, status, createdAt, customerName, paymentMethod, notes, items, itemCount, amount, commission, payable, history[{ status, at }] }` (no customer phone or address) |
 | GET | `/api/vendor/orders/:id` | 🏪 | Same shape. `404` if it has none of my products |
 
-Orders remember each item's vendor (`items[].vendorId`, copied at order time) and the list of vendors in `vendorIds`. Vendors can't change order status; ClickMark24 runs the order as usual.
+Orders remember each item's vendor (`items[].vendorId`, copied at order time) and the list of vendors in `vendorIds`. Each vendor item also keeps `commissionPercent` and `commission` from order time, so later rate changes don't affect old orders; customers and delivery staff never see them. Vendors can't change order status; ClickMark24 runs the order as usual.
 
 ### Delivery person (D1–D4)
 
@@ -283,7 +288,7 @@ Mounted at `/api/customer`. See **Customer API** at the end of this file.
 | `users` | `u-…` customer, `d-…` delivery, `v-…` vendor, `adm-…` admin | `role`, `firebaseUid`, `name`, `phone`, `email`, `active`, `addresses[{ id, label, name, phone, house, area, line, city, state, pincode, isDefault }]` (customer), `area`, `loginCreated`, `online` (delivery), `shopName`, `approval`, `note` (vendor), `title` (admin), `joinedAt` |
 | `categories` | `cat-…` | `name`, `emoji`, `image`, `description`, `active`, `sortOrder` |
 | `products` | `p-…` | `name`, `categoryId`, `price`, `description`, `image`, `available`, `active`, `createdAt`, `vendorId` (null = ClickMark24's own), `disabledByAdmin` |
-| `orders` | `CM24049`… | `customerId`, `customerName`, `phone`, `address` (same fields as a saved address; `line` is always set, built from `house, area` when missing), `notes`, `items[{ productId, name, price, qty, vendorId }]`, `vendorIds`, `subtotal`, `deliveryCharge`, `total`, `paymentMethod: COD\|Online`, `paymentStatus: pending\|paid\|failed\|refunded`, `razorpayOrderId`, `razorpayPaymentId`, `paidAt`, `status`, `deliveryPersonId`, `history[{ status, at, by, byUserId, note }]`, `createdAt` |
+| `orders` | `CM24049`… | `customerId`, `customerName`, `phone`, `address` (same fields as a saved address; `line` is always set, built from `house, area` when missing), `notes`, `items[{ productId, name, size, price, qty, vendorId, commissionPercent, commission }]`, `vendorIds`, `subtotal`, `deliveryCharge`, `total`, `paymentMethod: COD\|Online`, `paymentStatus: pending\|paid\|failed\|refunded`, `razorpayOrderId`, `razorpayPaymentId`, `paidAt`, `status`, `deliveryPersonId`, `history[{ status, at, by, byUserId, note }]`, `createdAt` |
 | `enquiries` | `e-…` | `name`, `phone`, `city`, `state`, `message`, `status`, `notes`, `createdAt` |
 | `settings` | `store` (single document) | See *settings* above |
 | `checkouts` | `co-…` | Online payments in progress: the priced cart, `amount` (paise), `razorpayOrderId`, `razorpayPaymentId`, `status: created\|paid\|failed`, `orderId` once placed |
@@ -326,7 +331,7 @@ Used by the Flutter customer app (`customer_app/`). Code: `src/routes/customer.j
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| GET | `/store` | Store name, phone, open/closed, timings, `minOrderValue`, `deliveryCharge`, `freeDeliveryAbove`, `paymentMethods: ["COD"]` |
+| GET | `/store` | Store name, phone, open/closed, timings, `minOrderValue`, `deliveryCharge`, `deliveryChargeMode`, `freeDeliveryAbove`, `paymentMethods: ["COD"]` |
 | GET | `/categories` | Active categories by sort order, each with `productCount` |
 | GET | `/products?categoryId=&q=&inStock=true&sort=popular\|price_asc\|price_desc\|name` | Enabled products in active categories. Out-of-stock items are included (`available: false`) unless `inStock=true` |
 | GET | `/products/:id` | One product plus `related` (up to 6 from the same category). Disabled → `404` |
@@ -352,11 +357,12 @@ Used by the Flutter customer app (`customer_app/`). Code: `src/routes/customer.j
 | POST | `/enquiries` | Franchise enquiry `{ name, phone, email?, city, state?, address?, investment?, message? }` → `201 { id, referenceId, status }` |
 | GET | `/enquiries` | The customer's own enquiries and their status |
 
-**Placing an order.** Body: `{ items: [{ productId, qty }], addressId, notes? }`, or `address: {...}` instead of `addressId` for an unsaved address. The server:
+**Placing an order.** Body: `{ items: [{ productId, qty, size? }], addressId, notes? }`, or `address: {...}` instead of `addressId` for an unsaved address. The server:
 - takes prices from the database (prices sent by the app are ignored);
+- needs `size` for products with sizes, and uses that size's price;
 - refuses disabled or out-of-stock items with `409` and a list of the items;
 - refuses with `409` while the store is closed, and with `400` below `minOrderValue`;
-- adds `deliveryCharge`, which is free when the item total reaches `freeDeliveryAbove`.
+- adds `deliveryCharge`, which is free when the item total reaches `freeDeliveryAbove`, the store's `deliveryChargeMode` is `included`, or every product has `deliveryIncluded`.
 
 Receiver name and phone come from the address, else from the profile. Every order JSON includes `canCancel`.
 

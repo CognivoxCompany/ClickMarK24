@@ -11,7 +11,10 @@ const itemSchema = new mongoose.Schema(
     name: { type: String, required: true }, // copied at order time
     price: { type: Number, required: true }, // copied at order time
     qty: { type: Number, required: true, min: 1 },
+    size: { type: String, default: '' }, // chosen size; `name` already includes it: "T-Shirt (XL)"
     vendorId: { type: String, default: null }, // product's vendor at order time (null = Click Mart 24's own)
+    commissionPercent: { type: Number, default: 0 }, // rate at order time, vendor items only
+    commission: { type: Number, default: 0 }, // rupees for this line; never sent to customers (see lib/commission.js)
   },
   { _id: false },
 );

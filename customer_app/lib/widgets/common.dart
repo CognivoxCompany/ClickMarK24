@@ -456,7 +456,16 @@ class CartControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final qty = context.select<AppState, int>((a) => a.qtyOf(product.id));
+    final qty = context.select<AppState, int>((a) => a.qtyOfProduct(product.id));
+    if (product.available && product.hasSizes) {
+      return GradientButton(
+        label: qty == 0 ? 'Add to Cart' : '$qty in Cart  ·  Add',
+        icon: Icons.shopping_cart_outlined,
+        height: height,
+        fontSize: 14,
+        onPressed: () => showSizePicker(context, product),
+      );
+    }
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       transitionBuilder: (c, a) => FadeTransition(
@@ -516,6 +525,113 @@ class CartControl extends StatelessWidget {
           ),
           _StepBtn(icon: Icons.add, onTap: () => app.setQty(product.id, qty + 1)),
         ],
+      ),
+    );
+  }
+}
+
+/// Bottom sheet to put one or more sizes of [product] in the cart.
+void showSizePicker(BuildContext context, Product product) {
+  HapticFeedback.lightImpact();
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    builder: (_) => _SizeSheet(product: product, page: context),
+  );
+}
+
+class _SizeSheet extends StatelessWidget {
+  final Product product;
+  final BuildContext page; // the screen under the sheet
+  const _SizeSheet({required this.product, required this.page});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final count = app.qtyOfProduct(product.id);
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  ProductImage(product: product, width: 56, height: 56, radius: 10),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          product.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                        ),
+                        const Text('Choose a size', style: TextStyle(color: Brand.muted)),
+                      ],
+                    ),
+                  ),
+                  IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close), tooltip: 'Close'),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: product.sizes.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1, color: Color(0xFFF3E8DC)),
+                  itemBuilder: (_, i) {
+                    final s = product.sizes[i];
+                    final key = CartLine.keyOf(product.id, s.name);
+                    final qty = app.qtyOf(key);
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              s.name,
+                              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: s.available ? Brand.text : Brand.muted),
+                            ),
+                          ),
+                          Text(rupees(product.priceOf(s)), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                          const SizedBox(width: 14),
+                          SizedBox(
+                            width: 104,
+                            child: !s.available
+                                ? const Text('Out of stock', textAlign: TextAlign.center, style: TextStyle(color: Brand.red, fontWeight: FontWeight.w600))
+                                : qty > 0
+                                ? Center(child: QtyBox(qty: qty, min: 0, onChanged: (v) => app.setQty(key, v)))
+                                : GradientButton(label: 'Add', height: 36, fontSize: 14, onPressed: () => app.addToCart(key)),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              if (count > 0) ...[
+                const SizedBox(height: 10),
+                GradientButton(
+                  label: 'View Cart ($count)',
+                  icon: Icons.shopping_cart_outlined,
+                  height: 48,
+                  onPressed: () {
+                    Navigator.pop(context);
+                    openTab(page, AppTab.cart);
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -611,13 +727,17 @@ class ProductImage extends StatelessWidget {
 
   /// Space kept clear around the photo itself (the blurred fill still covers it), e.g. under a header.
   final EdgeInsets photoPadding;
-  const ProductImage({super.key, required this.product, this.width, this.height, this.radius = 14, this.photoPadding = EdgeInsets.zero});
+
+  /// One of [Product.images]; the main photo when null.
+  final String? photo;
+  const ProductImage({super.key, this.photo, required this.product, this.width, this.height, this.radius = 14, this.photoPadding = EdgeInsets.zero});
 
   @override
   Widget build(BuildContext context) {
     final emoji = context.read<AppState>().categoryById(product.categoryId)?.emoji ?? '🍵';
-    Widget img = product.image != null
-        ? _WholePhoto(asset: product.image!, width: width, height: height, padding: photoPadding)
+    final asset = photo ?? product.image;
+    Widget img = asset != null
+        ? _WholePhoto(asset: asset, width: width, height: height, padding: photoPadding)
         : Container(
             width: width,
             height: height,
@@ -683,25 +803,31 @@ const _greyscale = <double>[
 class PriceRow extends StatelessWidget {
   final Product product;
   final double size;
-  const PriceRow({super.key, required this.product, this.size = 18});
+
+  /// Price of the chosen size. Without it, a product whose sizes differ shows "From" and the lowest one.
+  final int? price;
+  const PriceRow({super.key, required this.product, this.size = 18, this.price});
 
   @override
   Widget build(BuildContext context) {
+    final shown = price ?? product.lowestPrice;
+    final mrp = product.mrp ?? 0;
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
       runSpacing: 4,
       children: [
+        if (price == null && product.priceVaries) Text('From', style: TextStyle(fontSize: size * 0.72, color: Brand.muted)),
         Text(
-          rupees(product.price),
+          rupees(shown),
           style: TextStyle(fontSize: size, fontWeight: FontWeight.w800),
         ),
-        if (product.hasDiscount) ...[
+        if (mrp > shown) ...[
           Text(
-            rupees(product.mrp!),
+            rupees(mrp),
             style: TextStyle(fontSize: size * 0.72, color: Brand.muted, decoration: TextDecoration.lineThrough),
           ),
-          Pill(text: '${product.discountPercent}% OFF', bg: Brand.greenLight, fg: Brand.green, fontSize: size * 0.62),
+          Pill(text: '${((mrp - shown) * 100 / mrp).round()}% OFF', bg: Brand.greenLight, fg: Brand.green, fontSize: size * 0.62),
         ],
       ],
     );
@@ -735,7 +861,7 @@ class Pill extends StatelessWidget {
   }
 }
 
-/// Top-left badge on product photos: Bestseller, New Arrival, % OFF or Out of Stock.
+/// Top-left badge on product photos: Sponsored, Bestseller, New Arrival, % OFF or Out of Stock.
 class ProductBadge extends StatelessWidget {
   final Product product;
   const ProductBadge({super.key, required this.product});
@@ -744,6 +870,9 @@ class ProductBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!product.available) {
       return const Pill(text: 'Out of Stock', icon: Icons.block, bg: Color(0xCC4B4B4B), fg: Colors.white);
+    }
+    if (product.sponsored) {
+      return const Pill(text: 'Sponsored', icon: Icons.campaign_outlined, bg: Color(0xDD2B2B2B), fg: Colors.white);
     }
     switch (product.tag) {
       case 'Bestseller':

@@ -6,6 +6,7 @@ import { env } from '../../config/env.js';
 import { Checkout } from '../../models/Checkout.js';
 import { ACTIVE_STATUSES } from '../../lib/orderFlow.js';
 import { addressInput, escapeRegex, idParam, validate } from '../../middleware/validate.js';
+import { withoutCommission } from '../../lib/commission.js';
 import { Order } from '../../models/Order.js';
 import { User } from '../../models/User.js';
 import { buildOrder, markCheckoutFailed, placePaidCheckout, startOnlineCheckout } from '../../services/orders.js';
@@ -21,7 +22,7 @@ const SCOPES = {
 
 // Order JSON for the app, with the delivery partner's name and phone once one is assigned.
 const withRider = async (order) => {
-  const o = order.toJSON();
+  const o = withoutCommission(order.toJSON());
   o.canCancel = o.status === 'Placed';
   o.deliveryPerson = null;
   if (o.deliveryPersonId) {
@@ -41,7 +42,7 @@ const findMine = async (req) => {
 const checkoutBody = z
   .object({
     items: z
-      .array(z.object({ productId: z.string().min(1).max(64), qty: z.coerce.number().int().min(1).max(50) }))
+      .array(z.object({ productId: z.string().min(1).max(64), qty: z.coerce.number().int().min(1).max(50), size: z.string().trim().max(20).default('') }))
       .min(1, 'Your cart is empty')
       .max(50),
     addressId: z.string().max(64).optional(),
@@ -72,7 +73,7 @@ const resolveContact = (req) => {
 
 // POST /api/customer/orders: Cash on Delivery. Prices, stock, delivery charge and the store rules are all checked
 // on the server; prices sent by the app are ignored.
-// Body: { items: [{ productId, qty }], addressId } or { items, address: {...} }, notes?
+// Body: { items: [{ productId, qty, size? }], addressId } or { items, address: {...} }, notes?
 router.post('/', validate({ body: checkoutBody }), async (req, res) => {
   const { address, customer } = resolveContact(req);
   const order = await buildOrder({
@@ -170,7 +171,7 @@ router.get(
       Order.countDocuments(filter),
     ]);
     // The list has no rider lookup; open the order for that.
-    res.json({ orders: orders.map((o) => ({ ...o.toJSON(), canCancel: o.status === 'Placed' })), total, page, limit });
+    res.json({ orders: orders.map((o) => ({ ...withoutCommission(o.toJSON()), canCancel: o.status === 'Placed' })), total, page, limit });
   },
 );
 

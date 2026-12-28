@@ -26,6 +26,17 @@ class Category {
   );
 }
 
+/// One size of a product (S, M, L, 1, 2, 250 g...). [price] is null when it costs the same as the product.
+class ProductSize {
+  final String name;
+  final int? price;
+  final bool available;
+  const ProductSize({required this.name, this.price, this.available = true});
+
+  factory ProductSize.fromJson(Map j) =>
+      ProductSize(name: _str(j['name']), price: j['price'] == null ? null : _int(j['price']), available: j['available'] != false);
+}
+
 class Product {
   final String id;
   final String name;
@@ -41,6 +52,18 @@ class Product {
   /// Optional badge such as 'Bestseller' or 'New Arrival'.
   final String? tag;
 
+  /// All photos; the first one is [image].
+  final List<String> images;
+
+  /// Sizes to choose from (empty when there is only one).
+  final List<ProductSize> sizes;
+
+  /// Promoted by the store: shown first, with a "Sponsored" badge.
+  final bool sponsored;
+
+  /// The delivery charge is already in the price.
+  final bool deliveryIncluded;
+
   const Product({
     required this.id,
     required this.name,
@@ -51,25 +74,66 @@ class Product {
     this.available = true,
     this.mrp,
     this.tag,
+    this.images = const [],
+    this.sizes = const [],
+    this.sponsored = false,
+    this.deliveryIncluded = false,
   });
 
   factory Product.fromJson(Map j) {
     final tag = _str(j['tag']).trim();
+    final image = Api.imageFrom(j['image']);
+    final images = [for (final i in (j['images'] as List? ?? const [])) ?Api.imageFrom(i)];
+    final sizes = [for (final s in (j['sizes'] as List? ?? const [])) ProductSize.fromJson(s as Map)];
     return Product(
       id: _str(j['id']),
       name: _str(j['name']),
       categoryId: _str(j['categoryId']),
       price: _int(j['price']),
       description: _str(j['description']),
-      image: Api.imageFrom(j['image']),
-      available: j['available'] != false,
+      image: image ?? images.firstOrNull,
+      available: j['available'] != false && (sizes.isEmpty || sizes.any((s) => s.available)),
       mrp: j['mrp'] == null ? null : _int(j['mrp']),
       tag: tag.isEmpty ? null : tag,
+      images: images.isEmpty ? [?image] : images,
+      sizes: sizes,
+      sponsored: j['sponsored'] == true,
+      deliveryIncluded: j['deliveryIncluded'] == true,
     );
   }
 
+  bool get hasSizes => sizes.isNotEmpty;
+  ProductSize? sizeNamed(String? name) => sizes.where((s) => s.name == name).firstOrNull;
+  int priceOf(ProductSize? size) => size?.price ?? price;
+
+  /// Lowest price among the sizes, and whether the sizes cost different amounts ("From ₹299").
+  int get lowestPrice => hasSizes ? sizes.map(priceOf).reduce((a, b) => a < b ? a : b) : price;
+  bool get priceVaries => sizes.map(priceOf).toSet().length > 1;
+
   bool get hasDiscount => mrp != null && mrp! > price;
   int get discountPercent => hasDiscount ? ((mrp! - price) * 100 / mrp!).round() : 0;
+}
+
+/// One row of the cart: a product, or one size of it.
+class CartLine {
+  final String key; // "productId" or "productId|size"
+  final Product product;
+  final ProductSize? size;
+  final bool available;
+  final int qty;
+
+  CartLine({required this.key, required this.product, required this.qty, String? sizeName})
+    : size = product.sizeNamed(sizeName),
+      available =
+          product.available && (product.hasSizes || sizeName != null ? (product.sizeNamed(sizeName)?.available ?? false) : true),
+      name = sizeName == null ? product.name : '${product.name} ($sizeName)';
+
+  final String name;
+  int get price => product.priceOf(size);
+  int get total => price * qty;
+  int get saved => (product.mrp ?? 0) > price ? (product.mrp! - price) * qty : 0;
+
+  static String keyOf(String productId, [String? size]) => size == null ? productId : '$productId|$size';
 }
 
 class Address {
@@ -144,10 +208,17 @@ class OrderItem {
   final String name;
   final int price;
   final int qty;
+  final String? size;
 
-  const OrderItem({required this.productId, required this.name, required this.price, required this.qty});
+  const OrderItem({required this.productId, required this.name, required this.price, required this.qty, this.size});
 
-  factory OrderItem.fromJson(Map j) => OrderItem(productId: _str(j['productId']), name: _str(j['name']), price: _int(j['price']), qty: _int(j['qty']));
+  factory OrderItem.fromJson(Map j) => OrderItem(
+    productId: _str(j['productId']),
+    name: _str(j['name']),
+    price: _int(j['price']),
+    qty: _int(j['qty']),
+    size: _str(j['size']).isEmpty ? null : _str(j['size']),
+  );
 
   int get total => price * qty;
 }
@@ -246,6 +317,7 @@ class StoreSettings {
   final String phone;
   final int deliveryCharge;
   final int freeDeliveryAbove;
+  final bool deliveryIncluded; // the store's prices already include delivery: no charge on any order
   final bool isOpen; // the admin's "Store is Open" switch (GET /api/customer/store)
   final int minOrderValue; // the server refuses orders with a smaller item total
   final List<String> paymentMethods; // ["COD"] or ["COD", "Online"] (Online only when Razorpay is set up)
@@ -255,6 +327,7 @@ class StoreSettings {
     required this.phone,
     required this.deliveryCharge,
     required this.freeDeliveryAbove,
+    this.deliveryIncluded = false,
     this.isOpen = true,
     this.minOrderValue = 0,
     this.paymentMethods = const ['COD'],
@@ -267,6 +340,7 @@ class StoreSettings {
     phone: _str(j['phone']),
     deliveryCharge: _int(j['deliveryCharge']),
     freeDeliveryAbove: _int(j['freeDeliveryAbove']),
+    deliveryIncluded: j['deliveryChargeMode'] == 'included',
     isOpen: j['isOpen'] != false,
     minOrderValue: _int(j['minOrderValue']),
     paymentMethods: j['paymentMethods'] is List ? [for (final m in j['paymentMethods'] as List) '$m'] : const ['COD'],

@@ -13,6 +13,7 @@ import { gateway } from '../lib/razorpay.js';
 import { notifyOrderStatus } from '../lib/push.js';
 import { hiddenVendorIds } from '../lib/vendors.js';
 import { deliveryRangeCheck } from '../lib/geo.js';
+import { commissionOn, rateFor } from '../lib/commission.js';
 
 const byLabel = (user) =>
   user.role === 'admin' ? 'Admin' : user.role === 'delivery' ? user.name || 'Delivery' : 'Customer';
@@ -68,7 +69,7 @@ export const assignDelivery = async (orderId, deliveryPersonId) => {
 };
 
 // Prices a cart from the database (never trust prices sent by the app).
-// items: [{ productId, qty }] · enforceStoreRules: store open + minimum order + delivery radius
+// items: [{ productId, qty, size? }] · enforceStoreRules: store open + minimum order + delivery radius
 // (off for admin phone orders) · address: the delivery address, checked against the delivery radius.
 // Returns { lines, subtotal, deliveryCharge, total } in rupees.
 export const priceCart = async (items, { enforceStoreRules = true, address = null } = {}) => {
@@ -90,24 +91,58 @@ export const priceCart = async (items, { enforceStoreRules = true, address = nul
   const activeCats = new Set(categories.filter((c) => c.active).map((c) => c._id));
   const hiddenVendors = new Set(await hiddenVendorIds());
 
-  const qtyById = new Map();
-  for (const i of items) qtyById.set(i.productId, (qtyById.get(i.productId) || 0) + i.qty);
+  const vendorIds = [...new Set(products.map((p) => p.vendorId).filter(Boolean))];
+  const vendors = vendorIds.length ? await User.find({ _id: { $in: vendorIds } }, { commissionPercent: 1 }) : [];
+
+  // One line per product and size.
+  const wanted = new Map();
+  for (const i of items) {
+    const size = (i.size || '').trim();
+    const key = `${i.productId}|${size}`;
+    wanted.set(key, { productId: i.productId, size, qty: (wanted.get(key)?.qty || 0) + i.qty });
+  }
 
   const lines = [];
   const problems = [];
-  for (const [productId, qty] of qtyById) {
+  let allDeliveryIncluded = true;
+  for (const { productId, size, qty } of wanted.values()) {
     const p = products.find((x) => x._id === productId);
     if (!p || !p.active || (p.categoryId && !activeCats.has(p.categoryId)) || (p.vendorId && hiddenVendors.has(p.vendorId))) problems.push({ productId, message: 'Not sold any more' });
     else if (!p.available) problems.push({ productId, message: `${p.name} is out of stock` });
-    else lines.push({ productId, name: p.name, price: p.price, qty, vendorId: p.vendorId || null });
+    else {
+      const option = p.sizes.find((s) => s.name === size);
+      if (p.sizes.length && !size) problems.push({ productId, message: `Choose a size for ${p.name}. If you can't see sizes, update the app.` });
+      else if (size && !option) problems.push({ productId, message: `${p.name} is not sold in size ${size} any more` });
+      else if (option && !option.available) problems.push({ productId, message: `${p.name} (${size}) is out of stock` });
+      else {
+        const price = option?.price ?? p.price;
+        const commissionPercent = p.vendorId ? rateFor(vendors.find((v) => v._id === p.vendorId), settings) : 0;
+        lines.push({
+          productId,
+          name: size ? `${p.name} (${size})` : p.name,
+          size,
+          price,
+          qty,
+          vendorId: p.vendorId || null,
+          commissionPercent,
+          commission: commissionOn(price * qty, commissionPercent),
+        });
+        if (!p.deliveryIncluded) allDeliveryIncluded = false;
+      }
+    }
   }
-  if (problems.length) throw conflict('Some items in the cart are not available', problems);
+  if (problems.length) {
+    // One problem: say exactly what it is, since the apps show only the message.
+    throw conflict(problems.length === 1 ? problems[0].message : 'Some items in the cart are not available', problems);
+  }
 
   const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
   if (enforceStoreRules && settings.minOrderValue && subtotal < settings.minOrderValue) {
     throw badRequest(`Minimum order value is ₹${settings.minOrderValue}`);
   }
-  const free = settings.freeDeliveryAbove > 0 && subtotal >= settings.freeDeliveryAbove;
+  // Nothing is added when prices include delivery: for the whole store, or for every product in this cart.
+  const included = settings.deliveryChargeMode === 'included' || allDeliveryIncluded;
+  const free = included || (settings.freeDeliveryAbove > 0 && subtotal >= settings.freeDeliveryAbove);
   const deliveryCharge = free ? 0 : settings.deliveryCharge;
   return { lines, subtotal, deliveryCharge, total: subtotal + deliveryCharge };
 };

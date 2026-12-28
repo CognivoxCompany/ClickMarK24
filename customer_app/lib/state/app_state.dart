@@ -73,6 +73,13 @@ class AppState extends ChangeNotifier {
   Category? categoryById(String id) => _categories.where((c) => c.id == id).firstOrNull;
   Product? productById(String id) => _products.where((p) => p.id == id).firstOrNull;
 
+  /// "Sponsored" on Home: products the store promotes.
+  List<Product> get sponsored => _products.where((p) => p.sponsored && p.available).toList();
+
+  /// In stock first, then sponsored ones.
+  static int _byStock(Product a, Product b) =>
+      a.available != b.available ? (a.available ? -1 : 1) : (b.sponsored ? 1 : 0) - (a.sponsored ? 1 : 0);
+
   /// "Popular" on Home: tagged products (Bestseller, New Arrival...) first, then other in-stock items.
   List<Product> get popular {
     final tagged = _products.where((p) => p.available && p.tag != null);
@@ -96,7 +103,7 @@ class AppState extends ChangeNotifier {
     return products.where((p) {
       final cat = categoryById(p.categoryId)?.name.toLowerCase() ?? '';
       return p.name.toLowerCase().contains(q) || p.description.toLowerCase().contains(q) || cat.contains(q);
-    }).toList()..sort((a, b) => (b.available ? 1 : 0) - (a.available ? 1 : 0));
+    }).toList()..sort(_byStock);
   }
 
   final List<String> recentSearches = [];
@@ -119,7 +126,7 @@ class AppState extends ChangeNotifier {
   }
 
   List<Product> productsIn(String categoryId) =>
-      products.where((p) => p.categoryId == categoryId).toList()..sort((a, b) => (b.available ? 1 : 0) - (a.available ? 1 : 0));
+      products.where((p) => p.categoryId == categoryId).toList()..sort(_byStock);
 
   // ---------- Auth & profile ----------
   String? phone;
@@ -283,22 +290,27 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------- Cart ----------
-  final Map<String, int> cart = {}; // productId -> qty
+  final Map<String, int> cart = {}; // CartLine.keyOf(productId, size) -> qty
 
-  int qtyOf(String productId) => cart[productId] ?? 0;
+  /// Quantity of one cart row.
+  int qtyOf(String key) => cart[key] ?? 0;
+
+  /// Quantity of a product, all its sizes together.
+  int qtyOfProduct(String productId) =>
+      cart.entries.fold(0, (s, e) => e.key == productId || e.key.startsWith('$productId|') ? s + e.value : s);
   int get cartCount => cart.values.fold(0, (s, q) => s + q);
 
-  void setQty(String productId, int qty) {
+  void setQty(String key, int qty) {
     if (qty <= 0) {
-      cart.remove(productId);
+      cart.remove(key);
     } else {
-      cart[productId] = qty;
+      cart[key] = qty;
     }
     _saveLocal();
     notifyListeners();
   }
 
-  void addToCart(String productId, [int qty = 1]) => setQty(productId, qtyOf(productId) + qty);
+  void addToCart(String key, [int qty = 1]) => setQty(key, qtyOf(key) + qty);
 
   void clearCart() {
     cart.clear();
@@ -306,20 +318,25 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<({Product product, int qty})> get cartLines => [
+  List<CartLine> get cartLines => [
     for (final e in cart.entries)
-      if (productById(e.key) case final p?) (product: p, qty: e.value),
+      if (e.key.indexOf('|') case final cut)
+        if (productById(cut < 0 ? e.key : e.key.substring(0, cut)) case final p?)
+          CartLine(key: e.key, product: p, sizeName: cut < 0 ? null : e.key.substring(cut + 1), qty: e.value),
   ];
 
-  int get subtotal => cartLines.fold(0, (s, l) => s + l.product.price * l.qty);
+  int get subtotal => cartLines.fold(0, (s, l) => s + l.total);
+
+  /// The prices in the cart already include delivery (store setting, or every product in the cart). Same rule as the server.
+  bool get deliveryIncluded => settings.deliveryIncluded || (cart.isNotEmpty && cartLines.every((l) => l.product.deliveryIncluded));
   int get deliveryCharge {
-    if (cart.isEmpty) return 0;
+    if (cart.isEmpty || deliveryIncluded) return 0;
     if (settings.freeDeliveryAbove > 0 && subtotal >= settings.freeDeliveryAbove) return 0;
     return settings.deliveryCharge;
   }
 
   int get cartTotal => subtotal + deliveryCharge;
-  bool get cartHasUnavailable => cartLines.any((l) => !l.product.available);
+  bool get cartHasUnavailable => cartLines.any((l) => !l.available);
 
   /// How much more is needed to reach the store's minimum order (0 when reached).
   int get belowMinimum => cart.isEmpty ? 0 : (settings.minOrderValue - subtotal).clamp(0, settings.minOrderValue);
@@ -393,10 +410,11 @@ class AppState extends ChangeNotifier {
     var added = 0;
     for (final i in o.items) {
       final p = productById(i.productId);
-      if (p != null && p.available) {
-        cart[p.id] = (cart[p.id] ?? 0) + i.qty;
-        added++;
-      }
+      if (p == null) continue;
+      final line = CartLine(key: CartLine.keyOf(p.id, i.size), product: p, sizeName: i.size, qty: i.qty);
+      if (!line.available) continue;
+      cart[line.key] = qtyOf(line.key) + i.qty;
+      added++;
     }
     _saveLocal();
     notifyListeners();
@@ -416,7 +434,7 @@ class AppState extends ChangeNotifier {
 
   /// Places a Cash on Delivery order. Prices and the delivery charge are checked by the server.
   Map<String, Object?> _checkoutBody(Address address, String notes) => {
-    'items': [for (final l in cartLines) {'productId': l.product.id, 'qty': l.qty}],
+    'items': [for (final l in cartLines) {'productId': l.product.id, 'qty': l.qty, if (l.size != null) 'size': l.size!.name}],
     'notes': notes,
     if (address.id != null) 'addressId': address.id else 'address': address.toJson(),
   };
@@ -494,9 +512,9 @@ class AppState extends ChangeNotifier {
       ..addAll(p.getStringList('recentSearches') ?? const []);
     cart.clear();
     for (final e in p.getStringList('cart') ?? const <String>[]) {
-      final parts = e.split('=');
-      final qty = parts.length == 2 ? int.tryParse(parts[1]) : null;
-      if (qty != null && qty > 0) cart[parts[0]] = qty;
+      final cut = e.lastIndexOf('='); // a size name may contain "=" too
+      final qty = cut < 1 ? null : int.tryParse(e.substring(cut + 1));
+      if (qty != null && qty > 0) cart[e.substring(0, cut)] = qty;
     }
     ratings.clear();
     for (final e in p.getStringList('ratings') ?? const <String>[]) {

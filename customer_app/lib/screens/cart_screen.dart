@@ -73,14 +73,14 @@ class CartScreen extends StatelessWidget {
                     ),
                     for (final (idx, l) in lines.indexed)
                       FadeSlideIn(
-                        key: ValueKey(l.product.id),
+                        key: ValueKey(l.key),
                         delay: FadeSlideIn.stagger(idx),
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
                           child: Dismissible(
-                            key: ValueKey('cart-${l.product.id}'),
+                            key: ValueKey('cart-${l.key}'),
                             direction: DismissDirection.endToStart,
-                            onDismissed: (_) => remove(l.product.id, l.product.name, l.qty),
+                            onDismissed: (_) => remove(l.key, l.name, l.qty),
                             background: Container(
                               alignment: Alignment.centerRight,
                               padding: const EdgeInsets.only(right: 24),
@@ -116,12 +116,12 @@ class CartScreen extends StatelessWidget {
                                             children: [
                                               Expanded(
                                                 child: Text(
-                                                  l.product.name,
+                                                  l.name,
                                                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                                                 ),
                                               ),
                                               InkWell(
-                                                onTap: () => remove(l.product.id, l.product.name, l.qty),
+                                                onTap: () => remove(l.key, l.name, l.qty),
                                                 child: const Icon(Icons.delete_outline, color: Brand.brownMid),
                                               ),
                                             ],
@@ -133,16 +133,16 @@ class CartScreen extends StatelessWidget {
                                             style: const TextStyle(color: Brand.muted, fontSize: 12.5),
                                           ),
                                           const SizedBox(height: 4),
-                                          PriceRow(product: l.product, size: 17),
+                                          PriceRow(product: l.product, size: 17, price: l.price),
                                           const SizedBox(height: 4),
-                                          StockLine(l.product.available),
+                                          StockLine(l.available),
                                           const SizedBox(height: 6),
                                           Row(
                                             children: [
-                                              QtyBox(qty: l.qty, min: 0, onChanged: (v) => app.setQty(l.product.id, v)),
+                                              QtyBox(qty: l.qty, min: 0, onChanged: (v) => app.setQty(l.key, v)),
                                               const Spacer(),
                                               AnimatedAmount(
-                                                l.product.price * l.qty,
+                                                l.total,
                                                 style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
                                               ),
                                             ],
@@ -281,7 +281,7 @@ class PriceSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = app.settings;
-    final saved = app.cartLines.fold(0, (sum, l) => sum + (l.product.hasDiscount ? (l.product.mrp! - l.product.price) * l.qty : 0));
+    final saved = app.cartLines.fold(0, (sum, l) => sum + l.saved);
     final remaining = s.freeDeliveryAbove - app.subtotal;
     return SectionCard(
       icon: Icons.receipt_long_outlined,
@@ -293,14 +293,18 @@ class PriceSummary extends StatelessWidget {
           const Divider(height: 1, color: Color(0xFFF3E8DC)),
           SummaryRow(
             'Delivery Charge',
-            app.deliveryCharge == 0 ? 'FREE' : rupees(app.deliveryCharge),
+            app.deliveryIncluded
+                ? 'Included in price'
+                : app.deliveryCharge == 0
+                ? 'FREE'
+                : rupees(app.deliveryCharge),
             color: app.deliveryCharge == 0 ? Brand.green : null,
           ),
           if (saved > 0) ...[
             const Divider(height: 1, color: Color(0xFFF3E8DC)),
             SummaryRow('You Save (on MRP)', '– ${rupees(saved)}', color: Brand.green),
           ],
-          if (s.freeDeliveryAbove > 0) _FreeDeliveryBar(subtotal: app.subtotal, target: s.freeDeliveryAbove, remaining: remaining),
+          if (s.freeDeliveryAbove > 0 && !app.deliveryIncluded) _FreeDeliveryBar(subtotal: app.subtotal, target: s.freeDeliveryAbove, remaining: remaining),
           const SizedBox(height: 6),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),

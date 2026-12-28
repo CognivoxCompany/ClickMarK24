@@ -6,6 +6,7 @@ import { notFound } from '../lib/errors.js';
 import { ACTIVE_STATUSES } from '../lib/orderFlow.js';
 import { addDays, startOfStoreDay, storeDayKey } from '../lib/time.js';
 import { env } from '../config/env.js';
+import { withoutCommission } from '../lib/commission.js';
 import { Order } from '../models/Order.js';
 import { User } from '../models/User.js';
 import { Product } from '../models/Product.js';
@@ -105,7 +106,7 @@ router.get(
 
     if (scope === 'active') {
       filter.status = status || { $in: ACTIVE_STATUSES };
-      return res.json(await Order.find(filter).sort({ createdAt: 1 }));
+      return res.json((await Order.find(filter).sort({ createdAt: 1 })).map((o) => withoutCommission(o.toJSON())));
     }
 
     const from = date ? storeDayStart(date) : addDays(startOfStoreDay(), -(days - 1));
@@ -113,7 +114,7 @@ router.get(
     const orders = await Order.find(filter);
     res.json(
       orders
-        .map((o) => ({ ...o.toJSON(), deliveredAt: deliveredAt(o) }))
+        .map((o) => ({ ...withoutCommission(o.toJSON()), deliveredAt: deliveredAt(o) }))
         .sort((a, b) => b.deliveredAt - a.deliveredAt),
     );
   },
@@ -137,14 +138,14 @@ router.get('/orders/:id', validate({ params: idParam }), async (req, res) => {
     const product = products.find((p) => p._id === i.productId);
     const category = categories.find((c) => c._id === product?.categoryId);
     return {
-      ...i.toObject(),
+      ...withoutCommission({ items: [i.toObject()] }).items[0],
       image: product?.image || '',
       category: category ? { id: category._id, name: category.name, emoji: category.emoji } : null,
     };
   });
 
   res.json({
-    order,
+    order: withoutCommission(order.toJSON()),
     items,
     customer,
     pickup: { storeName: settings.storeName, phone: settings.phone, address: settings.address },
@@ -162,7 +163,7 @@ router.patch(
     body: z.object({ status: z.enum(['Picked Up', 'Out for Delivery', 'Delivered']), note: z.string().trim().max(300).optional() }),
   }),
   async (req, res) => {
-    res.json(await changeStatus(req.params.id, req.body.status, req.user, req.body.note));
+    res.json(withoutCommission((await changeStatus(req.params.id, req.body.status, req.user, req.body.note)).toJSON()));
   },
 );
 

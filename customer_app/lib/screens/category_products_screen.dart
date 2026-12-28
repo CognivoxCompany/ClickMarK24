@@ -33,9 +33,9 @@ class _CategoryProductsScreenState extends State<CategoryProductsScreen> {
     }).toList();
     switch (_sort) {
       case _Sort.priceLow:
-        list.sort((a, b) => a.price.compareTo(b.price));
+        list.sort((a, b) => a.lowestPrice.compareTo(b.lowestPrice));
       case _Sort.priceHigh:
-        list.sort((a, b) => b.price.compareTo(a.price));
+        list.sort((a, b) => b.lowestPrice.compareTo(a.lowestPrice));
       case _Sort.name:
         list.sort((a, b) => a.name.compareTo(b.name));
       case _Sort.relevance:

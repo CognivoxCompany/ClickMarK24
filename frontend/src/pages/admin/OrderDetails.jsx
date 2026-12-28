@@ -268,7 +268,7 @@ export default function OrderDetails() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {order.items.map((i) => (
-                    <tr key={i.productId}>
+                    <tr key={`${i.productId}|${i.size || ""}`}>
                       <td className="px-1 py-2">
                         <span className="flex items-center gap-3 font-semibold text-slate-900">
                           {thumb(i.productId)} {i.name}

@@ -26,25 +26,30 @@ class HomeScreen extends StatelessWidget {
     final again = app.orderAgain;
     final firstName = app.name.trim().split(' ').first;
     void push(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
+    final chai = app.productById('p-1');
+    final snacks = app.categoryById('cat-4');
+    final s = app.settings;
     final offers = [
-      Offer(
-        title: 'Hot & Fresh',
-        highlight: 'Masala Chai ₹20',
-        text: 'Brewed fresh with ginger, elaichi and real spices.',
-        cta: 'Order Now',
-        image: 'assets/categories/chai.jpg',
-        icon: Icons.local_fire_department,
-        onTap: () => push(const ProductDetailsScreen(productId: 'p-1')),
-      ),
-      Offer(
-        title: 'Free Delivery',
-        highlight: 'Above ${rupees(app.settings.freeDeliveryAbove)}',
-        text: 'Add a snack with your chai and skip the delivery charge.',
-        cta: 'Shop Snacks',
-        image: 'assets/categories/snacks.jpg',
-        icon: Icons.local_shipping_outlined,
-        onTap: () => push(const CategoryProductsScreen(categoryId: 'cat-4')),
-      ),
+      if (chai != null)
+        Offer(
+          title: 'Hot & Fresh',
+          highlight: '${chai.name} ${rupees(chai.lowestPrice)}',
+          text: 'Brewed fresh with ginger, elaichi and real spices.',
+          cta: 'Order Now',
+          image: 'assets/categories/chai.jpg',
+          icon: Icons.local_fire_department,
+          onTap: () => push(const ProductDetailsScreen(productId: 'p-1')),
+        ),
+      if (s.deliveryIncluded || s.freeDeliveryAbove > 0)
+        Offer(
+          title: 'Free Delivery',
+          highlight: s.deliveryIncluded ? 'On Every Order' : 'Above ${rupees(s.freeDeliveryAbove)}',
+          text: s.deliveryIncluded ? 'The price you see already includes delivery.' : 'Add a snack with your chai and skip the delivery charge.',
+          cta: snacks == null ? 'Shop Now' : 'Shop Snacks',
+          image: 'assets/categories/snacks.jpg',
+          icon: Icons.local_shipping_outlined,
+          onTap: () => push(snacks == null ? const SearchScreen(showAll: true) : const CategoryProductsScreen(categoryId: 'cat-4')),
+        ),
       Offer(
         title: 'Become a',
         highlight: 'Franchise Partner',
@@ -149,6 +154,12 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             ),
+            if (app.sponsored.isNotEmpty) ...[
+              const SliverToBoxAdapter(
+                child: SectionTitle(icon: Icons.campaign_outlined, iconColor: Brand.orange, title: 'Sponsored'),
+              ),
+              SliverToBoxAdapter(child: ProductRail(products: app.sponsored)),
+            ],
             if (again.isNotEmpty) ...[
               const SliverToBoxAdapter(
                 child: SectionTitle(icon: Icons.replay_rounded, title: 'Order Again'),

@@ -80,7 +80,7 @@ const createBody = z.object({
   phone: phone10,
   address: addressInput,
   notes: z.string().trim().max(500).default(''),
-  items: z.array(z.object({ productId: z.string(), qty: z.number().int().min(1).max(50) })).min(1).max(50),
+  items: z.array(z.object({ productId: z.string(), qty: z.number().int().min(1).max(50), size: z.string().trim().max(20).default('') })).min(1).max(50),
 });
 router.post('/', validate({ body: createBody }), async (req, res) => {
   const b = req.body;

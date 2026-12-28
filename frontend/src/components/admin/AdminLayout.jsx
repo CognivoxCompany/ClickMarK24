@@ -129,7 +129,7 @@ export default function AdminLayout() {
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const { admin: user, logout } = useAuth();
-  const { orders, enquiries, adminProfile, resetDemoData } = useData();
+  const { orders, enquiries, adminProfile, status, loadError, reload } = useData();
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
@@ -228,15 +228,6 @@ export default function AdminLayout() {
           <Link to="/admin/settings" className="flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50">
             <Settings className="h-4 w-4" /> Settings
           </Link>
-          <button
-            onClick={() => {
-              resetDemoData();
-              window.location.reload();
-            }}
-            className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
-          >
-            <RotateCcw className="h-4 w-4" /> Reset demo data
-          </button>
           <button onClick={handleLogout} className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-rose-600 hover:bg-rose-50">
             <LogOut className="h-4 w-4" /> Logout
           </button>
@@ -244,7 +235,19 @@ export default function AdminLayout() {
       </header>
 
       <main className="px-3 pb-8 pt-2 sm:px-6">
-        <Outlet />
+        {status === 'ready' ? (
+          <Outlet />
+        ) : status === 'error' ? (
+          <div className="rounded-2xl bg-white/90 p-8 text-center shadow-sm ring-1 ring-black/5">
+            <p className="text-lg font-semibold text-slate-900">Could not load the admin data</p>
+            <p className="mt-1 text-slate-600">{loadError}</p>
+            <button onClick={reload} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-6 py-2.5 font-semibold text-white hover:bg-brand-700">
+              <RotateCcw className="h-4 w-4" /> Try again
+            </button>
+          </div>
+        ) : (
+          <p className="rounded-2xl bg-white/90 p-8 text-center text-slate-600 shadow-sm ring-1 ring-black/5">Loading…</p>
+        )}
       </main>
     </div>
   );

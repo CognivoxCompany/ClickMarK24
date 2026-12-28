@@ -15,6 +15,9 @@ const settingsSchema = new mongoose.Schema(
     deliveryRadiusKm: { type: Number, default: 0, min: 0 }, // 0 = deliver anywhere
     minOrderValue: { type: Number, default: 0, min: 0 },
     deliveryCharge: { type: Number, default: 0, min: 0 },
+    // excluded = the delivery charge is added at checkout; included = prices already include delivery, nothing is added.
+    deliveryChargeMode: { type: String, enum: ['excluded', 'included'], default: 'excluded' },
+    commissionPercent: { type: Number, default: 0, min: 0, max: 100 }, // Click Mart 24's cut of vendor sales (a vendor can have its own rate)
     freeDeliveryAbove: { type: Number, default: 0, min: 0 }, // 0 = never free
     openingTime: { type: String, default: '08:00' }, // HH:mm
     closingTime: { type: String, default: '22:00' },

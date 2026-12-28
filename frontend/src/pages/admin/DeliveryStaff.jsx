@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { CircleCheck, Flame, Mail, MapPin, Package, Pencil, Phone, Plus, Trash2, UserCog, Users, XCircle } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { Button, ConfirmDialog, EmptyState, Field, Input, Modal, Toggle } from '../../components/ui';
-import { Avatar, BigStat, Pagination, SearchBox, SelectBox, tableCard, theadRow, ResponsiveTable } from '../../components/admin/kit';
+import { Avatar, BigStat, Pagination, SearchBox, SelectBox, SetupLinkModal, tableCard, theadRow, ResponsiveTable } from '../../components/admin/kit';
 import { phoneFmt } from '../../lib/format';
 import { ACTIVE_STATUSES } from '../../lib/constants';
 
@@ -55,7 +55,7 @@ function StaffModal({ person, staff, onClose, onSave }) {
           </Field>
         </div>
         <Field label="Email (used to log in)" error={errors.email}>
-          <Input type="email" value={form.email} onChange={set('email')} />
+          <Input type="email" value={form.email} onChange={set('email')} disabled={Boolean(form.id && form.loginCreated)} />
         </Field>
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-slate-700">Active (can log in and get orders)</span>
@@ -67,7 +67,7 @@ function StaffModal({ person, staff, onClose, onSave }) {
 }
 
 export default function DeliveryStaff() {
-  const { deliveryStaff, orders, saveDeliveryPerson, deleteDeliveryPerson } = useData();
+  const { deliveryStaff, orders, saveDeliveryPerson, createDeliveryLogin, deleteDeliveryPerson } = useData();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
   const [area, setArea] = useState('all');
@@ -75,6 +75,7 @@ export default function DeliveryStaff() {
   const [editing, setEditing] = useState(null);
   const [toDelete, setToDelete] = useState(null);
   const [loginFor, setLoginFor] = useState(null);
+  const [setupLink, setSetupLink] = useState(null); // { person, link }
   const [now] = useState(() => Date.now());
 
   const staff = useMemo(
@@ -249,9 +250,8 @@ export default function DeliveryStaff() {
           person={editing}
           staff={deliveryStaff}
           onClose={() => setEditing(null)}
-          onSave={(p) => {
-            saveDeliveryPerson(p);
-            setEditing(null);
+          onSave={async (p) => {
+            if (await saveDeliveryPerson(p)) setEditing(null);
           }}
         />
       )}
@@ -262,9 +262,14 @@ export default function DeliveryStaff() {
         title="Create login"
         confirmLabel="Create login"
         danger={false}
-        message={`Create a delivery login for ${loginFor?.name} (${loginFor?.email})? In the demo they use the shared demo password; with Firebase they will get a password-setup email.`}
-        onConfirm={() => saveDeliveryPerson({ id: loginFor.id, loginCreated: true })}
+        message={`Create a delivery login for ${loginFor?.name} (${loginFor?.email})? You'll get a password-setup link to send to them.`}
+        onConfirm={async () => {
+          const person = loginFor;
+          const link = await createDeliveryLogin(person.id);
+          if (link) setSetupLink({ person, link });
+        }}
       />
+      {setupLink && <SetupLinkModal name={setupLink.person.name} email={setupLink.person.email} app="delivery page" link={setupLink.link} onClose={() => setSetupLink(null)} />}
 
       {toDelete && toDelete.assigned > 0 ? (
         <Modal open onClose={() => setToDelete(null)} title="Cannot delete yet" footer={<Button onClick={() => setToDelete(null)}>OK</Button>}>

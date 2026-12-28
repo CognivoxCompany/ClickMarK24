@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bike, Clock, CloudUpload, Coffee, Crosshair, ExternalLink, Eye, EyeOff, Info, LayoutGrid, Lock, Mail, MapPin, Menu, Phone, RotateCcw, Save, Search, ShoppingCart, Store, User, X } from 'lucide-react';
+import { Bike, Clock, Percent, CloudUpload, Coffee, Crosshair, ExternalLink, Eye, EyeOff, Info, LayoutGrid, Lock, Mail, MapPin, Menu, Phone, RotateCcw, Save, Search, ShoppingCart, Store, User, X } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { useAuth } from '../../context/AuthContext';
 import { Toggle } from '../../components/ui';
@@ -147,6 +147,8 @@ function StoreTab({ settings, categories, onSave }) {
     else if (radius > 0 && !point) errs.location = 'Set the shop location to use a delivery distance';
     setErrors(errs);
     if (Object.keys(errs).length) return;
+    const commission = Number(form.commissionPercent) || 0;
+    if (commission > 100) return setErrors({ commissionPercent: '0 to 100' });
     const { location: _l, ...rest } = form;
     setSaving(true);
     try {
@@ -160,6 +162,8 @@ function StoreTab({ settings, categories, onSave }) {
         minOrderValue: Number(form.minOrderValue),
         deliveryCharge: Number(form.deliveryCharge),
         freeDeliveryAbove: Number(form.freeDeliveryAbove) || 0,
+        deliveryChargeMode: form.deliveryChargeMode || 'excluded',
+        commissionPercent: commission,
       });
       setSaved(true);
     } catch (e) {
@@ -294,6 +298,30 @@ function StoreTab({ settings, categories, onSave }) {
             </div>
             <div>
               <Label error={errors.deliveryCharge}>Delivery Charge (₹)</Label>
+              <div className="mb-2 grid grid-cols-2 gap-2">
+                {[
+                  ['excluded', 'Excluded', 'Added at checkout'],
+                  ['included', 'Included', 'Already in the prices'],
+                ].map(([value, title, text]) => {
+                  const on = (form.deliveryChargeMode || 'excluded') === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        setSaved(false);
+                        setForm({ ...form, deliveryChargeMode: value });
+                      }}
+                      className={`rounded-xl px-3 py-2 text-left ring-1 ${on ? 'bg-[#fdf0e6] ring-2 ring-accent-500' : 'bg-white ring-slate-300 hover:bg-slate-50'}`}
+                    >
+                      <span className="block font-semibold text-slate-900">{title}</span>
+                      <span className="block text-sm text-slate-600">{text}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {form.deliveryChargeMode === 'included' && <p className="mb-2 text-sm text-slate-600">No delivery charge is added to any order while this is on.</p>}
               <IconInput icon={Bike}>
                 <span className="pl-3 text-[17px]">₹</span>
                 <input inputMode="numeric" value={form.deliveryCharge ?? ''} onChange={num('deliveryCharge')} className={bare} />
@@ -310,6 +338,26 @@ function StoreTab({ settings, categories, onSave }) {
                 />
                 <span className="text-slate-400">(0 = never)</span>
               </p>
+            </div>
+            <div>
+              <Label required={false} error={errors.commissionPercent}>
+                Vendor Commission (%)
+              </Label>
+              <IconInput icon={Percent}>
+                <input
+                  inputMode="decimal"
+                  value={form.commissionPercent ?? ''}
+                  onChange={(e) => {
+                    setSaved(false);
+                    setForm({ ...form, commissionPercent: e.target.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1') });
+                  }}
+                  placeholder="0"
+                  aria-label="Vendor commission percent"
+                  className={bare}
+                />
+                <span className="pr-3 text-[17px] text-slate-700">%</span>
+              </IconInput>
+              <p className="mt-1 text-sm text-slate-500">Your share of vendor sales, on new orders. A vendor can have a different rate in Vendors.</p>
             </div>
           </div>
 
@@ -389,8 +437,8 @@ function StoreTab({ settings, categories, onSave }) {
                 <Bike className="h-5 w-5" />
                 <dt className="flex-1">Delivery Charge</dt>
                 <dd className="font-medium">
-                  ₹{form.deliveryCharge || 0}
-                  {Number(form.freeDeliveryAbove) > 0 && <span className="text-sm text-slate-500"> (free above ₹{form.freeDeliveryAbove})</span>}
+                  {form.deliveryChargeMode === 'included' ? 'Included in prices' : `₹${form.deliveryCharge || 0}`}
+                  {form.deliveryChargeMode !== 'included' && Number(form.freeDeliveryAbove) > 0 && <span className="text-sm text-slate-500"> (free above ₹{form.freeDeliveryAbove})</span>}
                 </dd>
               </div>
               <div className="flex items-center gap-3 py-2">
@@ -447,14 +495,18 @@ function ProfileTab({ profile, onSave }) {
   const [form, setForm] = useState(profile);
   const [errors, setErrors] = useState({});
   const [saved, setSaved] = useState(false);
-  const save = () => {
+  const save = async () => {
     const errs = {};
     if (!form.name.trim()) errs.name = 'Required';
     if (form.phone && !/^\d{10}$/.test(form.phone)) errs.phone = '10 digits';
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    onSave({ ...form, name: form.name.trim() });
-    setSaved(true);
+    try {
+      await onSave({ ...form, name: form.name.trim() });
+      setSaved(true);
+    } catch (e) {
+      setErrors({ form: e.message });
+    }
   };
   return (
     <section className={`${card} max-w-3xl`}>
@@ -510,6 +562,7 @@ function ProfileTab({ profile, onSave }) {
         </div>
       </div>
       <div className="mt-6 flex items-center justify-end gap-4 border-t border-slate-200 pt-5">
+        {errors.form && <span className="text-sm text-rose-600">{errors.form}</span>}
         {saved && <span className="font-medium text-green-700">Saved ✓</span>}
         <button type="button" onClick={save} className="flex items-center gap-3 rounded-xl bg-brand-600 px-10 py-3 text-lg font-semibold text-white shadow-md hover:bg-brand-700">
           <Save className="h-6 w-6" /> Save Profile
@@ -536,14 +589,13 @@ function PasswordField({ label, value, onChange, error }) {
 
 function PasswordTab() {
   const { changeAdminPassword } = useAuth();
-  const [form, setForm] = useState({ current: '', next: '', confirm: '' });
+  const [form, setForm] = useState({ next: '', confirm: '' });
   const [errors, setErrors] = useState({});
   const [state, setState] = useState('idle'); // idle | saving | done
 
   const submit = async (e) => {
     e.preventDefault();
     const errs = {};
-    if (!form.current) errs.current = 'Required';
     if (form.next.length < 8) errs.next = 'At least 8 characters';
     else if (!/\d/.test(form.next) || !/[a-z]/i.test(form.next)) errs.next = 'Use letters and numbers';
     if (form.confirm !== form.next) errs.confirm = 'Passwords do not match';
@@ -551,11 +603,11 @@ function PasswordTab() {
     if (Object.keys(errs).length) return;
     setState('saving');
     try {
-      await changeAdminPassword(form.current, form.next);
-      setForm({ current: '', next: '', confirm: '' });
+      await changeAdminPassword(form.next);
+      setForm({ next: '', confirm: '' });
       setState('done');
     } catch (err) {
-      setErrors({ current: err.message });
+      setErrors({ form: err.message });
       setState('idle');
     }
   };
@@ -575,9 +627,9 @@ function PasswordTab() {
         </div>
       </div>
       <div className="space-y-5">
-        <PasswordField label="Current Password" value={form.current} onChange={set('current')} error={errors.current} />
         <PasswordField label="New Password" value={form.next} onChange={set('next')} error={errors.next} />
         <PasswordField label="Confirm New Password" value={form.confirm} onChange={set('confirm')} error={errors.confirm} />
+        {errors.form && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-rose-700">{errors.form}</p>}
       </div>
       <div className="mt-6 flex items-center justify-end gap-4 border-t border-slate-200 pt-5">
         {state === 'done' && <span className="font-medium text-green-700">Password changed ✓</span>}
@@ -590,8 +642,7 @@ function PasswordTab() {
 }
 
 // Store settings live on the backend (/api/admin/settings): the customer app and order checks read them there.
-// A copy is kept in the local demo data for the other admin pages.
-const SERVER_FIELDS = ['storeName', 'logo', 'phone', 'email', 'address', 'storeLat', 'storeLng', 'deliveryRadiusKm', 'minOrderValue', 'deliveryCharge', 'freeDeliveryAbove', 'openingTime', 'closingTime', 'isOpen'];
+const SERVER_FIELDS = ['storeName', 'logo', 'phone', 'email', 'address', 'storeLat', 'storeLng', 'deliveryRadiusKm', 'minOrderValue', 'deliveryCharge', 'deliveryChargeMode', 'commissionPercent', 'freeDeliveryAbove', 'openingTime', 'closingTime', 'isOpen'];
 
 const dataUrlToFile = async (dataUrl) => {
   const blob = await (await fetch(dataUrl)).blob();
@@ -614,26 +665,24 @@ function useServerSettings(localSettings, saveLocal) {
   }, [call]);
 
   const save = async (form) => {
-    if (state.error) {
-      saveLocal(form); // server not reachable when the page opened: demo mode
-      return;
-    }
+    if (state.error) throw new Error('The settings could not be loaded. Reload the page and try again.');
     const body = Object.fromEntries(SERVER_FIELDS.map((k) => [k, form[k]]));
     if (String(body.logo || '').startsWith('data:')) {
       const r = await upload('/api/admin/settings/logo', 'image', await dataUrlToFile(body.logo));
       body.logo = r.logo;
     }
     const s = await call('/api/admin/settings', { method: 'PUT', body });
-    saveLocal({ ...form, ...s });
+    saveLocal(s);
+    setState((x) => ({ ...x, settings: { ...x.settings, ...s } })); // so reopening this tab shows what was saved
   };
 
   return { ...state, save };
 }
 
 export default function Settings() {
-  const { settings: localSettings, categories, adminProfile, saveSettings, saveAdminProfile } = useData();
+  const { settings: localSettings, categories, adminProfile, setSettings, saveAdminProfile } = useData();
   const [tab, setTab] = useState('store');
-  const server = useServerSettings(localSettings, saveSettings);
+  const server = useServerSettings(localSettings, setSettings);
 
   return (
     <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
@@ -656,7 +705,7 @@ export default function Settings() {
             <>
               {server.error && (
                 <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200">
-                  Could not load the settings from the server ({server.error}). Changes are saved in this browser only.
+                  Could not load the settings from the server ({server.error}). Reload the page before changing anything.
                 </p>
               )}
               <StoreTab settings={server.settings} categories={categories} onSave={server.save} />

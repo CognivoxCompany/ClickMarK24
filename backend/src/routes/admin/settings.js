@@ -17,6 +17,8 @@ const settingsBody = z.object({
   deliveryRadiusKm: z.number().min(0).max(100),
   minOrderValue: z.number().min(0).max(100000),
   deliveryCharge: z.number().min(0).max(10000),
+  deliveryChargeMode: z.enum(['excluded', 'included']),
+  commissionPercent: z.number().min(0).max(100),
   freeDeliveryAbove: z.number().min(0).max(100000),
   openingTime: time24,
   closingTime: time24,

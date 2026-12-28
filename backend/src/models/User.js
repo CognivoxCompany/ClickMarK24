@@ -51,6 +51,7 @@ const userSchema = new mongoose.Schema(
     // vendors (shops / partners selling through Click Mart 24). `loginCreated` and `area` are shared with delivery staff.
     shopName: { type: String, default: '', trim: true },
     approval: { type: String, enum: VENDOR_APPROVAL, default: undefined },
+    commissionPercent: { type: Number, default: undefined, min: 0, max: 100 }, // null / missing = the store's default rate
     note: { type: String, default: undefined }, // vendor's application message
 
     // admins

@@ -133,6 +133,8 @@ class _DashboardTabState extends State<DashboardTab> {
                       _Stat(label: 'Out of stock', value: s.outOfStock, icon: Icons.remove_shopping_cart, color: Brand.red, onTap: () => widget.onOpenTab(1)),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  _EarningsCard(s),
                   if (s.disabledByAdmin > 0) ...[
                     const SizedBox(height: 12),
                     Container(
@@ -162,6 +164,31 @@ class _DashboardTabState extends State<DashboardTab> {
             ),
     );
   }
+}
+
+/// Sales, commission and the vendor's share of delivered orders.
+class _EarningsCard extends StatelessWidget {
+  final Summary s;
+  const _EarningsCard(this.s);
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('My earnings', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          const Text('From delivered orders', style: TextStyle(color: Brand.muted, fontSize: 13)),
+          const SizedBox(height: 8),
+          AmountRow('Sales', rupees(s.sales)),
+          AmountRow('Commission (now ${percent(s.commissionPercent)})', '– ${rupees(s.commission)}'),
+          const Divider(height: 16),
+          AmountRow('You earn', rupees(s.payable), bold: true),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Stat extends StatelessWidget {

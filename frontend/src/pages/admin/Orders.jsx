@@ -98,9 +98,10 @@ function EditOrderModal({ order, onClose }) {
   const [note, setNote] = useState('');
   const options = [order.status, ...NEXT_STATUS[order.status]];
 
-  const save = () => {
-    if (status !== order.status) updateOrderStatus(order.id, status, note.trim() || undefined);
-    if ((person || null) !== order.deliveryPersonId) assignDelivery(order.id, person || null);
+  const save = async () => {
+    // The person first: "Picked Up" and later need one.
+    if ((person || null) !== order.deliveryPersonId && !(await assignDelivery(order.id, person || null))) return;
+    if (status !== order.status && !(await updateOrderStatus(order.id, status, note.trim() || undefined))) return;
     onClose();
   };
 
@@ -155,14 +156,22 @@ function AddOrderModal({ onClose }) {
   const available = products.filter((p) => p.active && p.available && categories.find((c) => c.id === p.categoryId)?.active);
   const [form, setForm] = useState({ name: '', phone: '', line: '', city: 'Noida', pincode: '', notes: '' });
   const [qty, setQty] = useState({});
+  const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
 
-  const items = available.filter((p) => qty[p.id] > 0).map((p) => ({ productId: p.id, name: p.name, price: p.price, qty: qty[p.id] }));
+  // One row per product, or per size when it has sizes.
+  const choices = available.flatMap((p) =>
+    p.sizes?.length
+      ? p.sizes.filter((s) => s.available).map((s) => ({ key: `${p.id}|${s.name}`, productId: p.id, size: s.name, name: `${p.name} (${s.name})`, price: s.price ?? p.price, deliveryIncluded: p.deliveryIncluded }))
+      : [{ key: p.id, productId: p.id, size: '', name: p.name, price: p.price, deliveryIncluded: p.deliveryIncluded }],
+  );
+  const items = choices.filter((c) => qty[c.key] > 0).map((c) => ({ ...c, qty: qty[c.key] }));
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-  const deliveryCharge = !items.length || (settings.freeDeliveryAbove > 0 && subtotal >= settings.freeDeliveryAbove) ? 0 : Number(settings.deliveryCharge) || 0;
+  const noCharge = settings.deliveryChargeMode === 'included' || items.every((i) => i.deliveryIncluded);
+  const deliveryCharge = noCharge || (settings.freeDeliveryAbove > 0 && subtotal >= settings.freeDeliveryAbove) ? 0 : Number(settings.deliveryCharge) || 0;
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
-  const save = () => {
+  const save = async () => {
     const errs = {};
     if (!form.name.trim()) errs.name = 'Enter customer name';
     if (!/^\d{10}$/.test(form.phone)) errs.phone = 'Enter a 10-digit phone number';
@@ -170,18 +179,16 @@ function AddOrderModal({ onClose }) {
     if (!items.length) errs.items = 'Add at least one item';
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    createOrder({
-      customerId: null,
+    setSaving(true);
+    const saved = await createOrder({
       customerName: form.name.trim(),
       phone: form.phone,
       address: { label: 'Other', line: form.line.trim(), city: form.city.trim(), pincode: form.pincode },
       notes: form.notes.trim(),
-      items,
-      subtotal,
-      deliveryCharge,
-      total: subtotal + deliveryCharge,
+      items: items.map(({ productId, size, qty: n }) => ({ productId, size, qty: n })),
     });
-    onClose();
+    setSaving(false);
+    if (saved) onClose();
   };
 
   return (
@@ -196,7 +203,9 @@ function AddOrderModal({ onClose }) {
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save}>Create order</Button>
+          <Button onClick={save} disabled={saving}>
+            {saving ? 'Saving…' : 'Create order'}
+          </Button>
         </>
       }
     >
@@ -224,17 +233,17 @@ function AddOrderModal({ onClose }) {
           <p className="mb-1 text-sm font-medium text-slate-700">Items</p>
           {errors.items && <p className="mb-1 text-xs text-rose-600">{errors.items}</p>}
           <ul className="divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200">
-            {available.map((p) => (
-              <li key={p.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+            {choices.map((p) => (
+              <li key={p.key} className="flex items-center gap-3 px-3 py-2 text-sm">
                 <span className="flex-1">
                   {p.name} <span className="text-slate-400">{formatCurrency(p.price)}</span>
                 </span>
                 <input
                   type="number"
                   min="0"
-                  value={qty[p.id] || ''}
+                  value={qty[p.key] || ''}
                   placeholder="0"
-                  onChange={(e) => setQty({ ...qty, [p.id]: Math.max(0, Number(e.target.value) || 0) })}
+                  onChange={(e) => setQty({ ...qty, [p.key]: Math.max(0, Number(e.target.value) || 0) })}
                   className="w-16 rounded-md px-2 py-1 text-right ring-1 ring-slate-300 focus:outline-none focus:ring-2 focus:ring-accent-500"
                 />
               </li>
@@ -465,7 +474,7 @@ export default function Orders() {
                       <td className="whitespace-nowrap px-2.5 py-2.5" title={o.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}>
                         <div className="flex items-center gap-1">
                           {o.items.slice(0, 2).map((i) => (
-                            <span key={i.productId} className="flex h-9 w-9 items-center justify-center rounded-md bg-[#fbe3d3] text-xl">
+                            <span key={`${i.productId}|${i.size || ""}`} className="flex h-9 w-9 items-center justify-center rounded-md bg-[#fbe3d3] text-xl">
                               {emojiOf(i.productId)}
                             </span>
                           ))}

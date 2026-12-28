@@ -201,7 +201,7 @@ export default function DeliveryOrderDetails() {
               {items.map((i) => {
                 const category = i.category;
                 return (
-                  <li key={i.productId} className="flex items-center gap-3 py-2.5">
+                  <li key={`${i.productId}|${i.size || ""}`} className="flex items-center gap-3 py-2.5">
                     <ProductThumb product={i.image ? { image: i.image, name: i.name } : null} emoji={category?.emoji} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold text-slate-900">{i.name}</p>

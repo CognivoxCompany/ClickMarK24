@@ -130,6 +130,8 @@ class _ProductsTabState extends State<ProductsTab> {
                             ],
                           ],
                         ),
+                        if (p.sizes.isNotEmpty)
+                          Text('Sizes: ${p.sizes.map((s) => s.name).join(', ')}', style: const TextStyle(color: Brand.muted, fontSize: 13)),
                         const SizedBox(height: 4),
                         Wrap(
                           spacing: 6,

@@ -83,13 +83,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               onTap: () => push(OrderDetailsScreen(orderId: o.id)),
             ),
       if (!_ordersOnly) ...[
-        AppNotification(
-          icon: Icons.local_shipping_outlined,
-          color: Brand.green,
-          title: 'Free delivery above ${rupees(app.settings.freeDeliveryAbove)}',
-          text: 'Add a snack with your chai and skip the delivery charge.',
-          at: now.subtract(const Duration(hours: 3)),
-        ),
+        if (app.settings.freeDeliveryAbove > 0 && !app.settings.deliveryIncluded)
+          AppNotification(
+            icon: Icons.local_shipping_outlined,
+            color: Brand.green,
+            title: 'Free delivery above ${rupees(app.settings.freeDeliveryAbove)}',
+            text: 'Add a snack with your chai and skip the delivery charge.',
+            at: now.subtract(const Duration(hours: 3)),
+          ),
         AppNotification(
           icon: Icons.storefront_outlined,
           color: Brand.brownMid,

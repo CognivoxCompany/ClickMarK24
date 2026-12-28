@@ -5,6 +5,7 @@ import { badRequest, notFound } from '../../lib/errors.js';
 import { imageUpload, saveImage } from '../../lib/upload.js';
 import { Category } from '../../models/Category.js';
 import { Product } from '../../models/Product.js';
+import { productExtras, syncImages } from '../../lib/products.js';
 import { User } from '../../models/User.js';
 
 const router = Router();
@@ -16,7 +17,9 @@ const productBody = z.object({
   mrp: z.number().min(0).max(100000).nullable().default(null),
   tag: z.string().trim().max(30).default(''),
   description: z.string().trim().max(1000).default(''),
-  image: z.string().max(500).default(''),
+  ...productExtras,
+  sponsored: z.boolean().default(false),
+  deliveryIncluded: z.boolean().default(false),
   available: z.boolean().default(true),
   active: z.boolean().default(true),
   vendorId: z.string().min(1).nullable().default(null), // null = Click Mart 24's own product
@@ -93,16 +96,16 @@ router.get('/:id', validate({ params: idParam }), async (req, res) => {
 router.post('/', validate({ body: productBody }), async (req, res) => {
   await checkCategory(req.body.categoryId);
   await checkVendor(req.body.vendorId);
-  res.status(201).json(await withVendor(await Product.create({ ...req.body, ...adminActiveFields(req.body) })));
+  res.status(201).json(await withVendor(await Product.create({ ...syncImages(req.body), ...adminActiveFields(req.body) })));
 });
 
 // PUT /api/admin/products/:id — partial update allowed
 router.put('/:id', validate({ params: idParam, body: patchOf(productBody) }), async (req, res) => {
   if (req.body.categoryId !== undefined) await checkCategory(req.body.categoryId);
   if (req.body.vendorId !== undefined) await checkVendor(req.body.vendorId);
-  const current = await Product.findById(req.params.id, { active: 1 });
+  const current = await Product.findById(req.params.id, { active: 1, image: 1, images: 1 });
   if (!current) throw notFound('Product');
-  const p = await Product.findByIdAndUpdate(req.params.id, { $set: { ...req.body, ...adminActiveFields(req.body, current) } }, { returnDocument: 'after', runValidators: true });
+  const p = await Product.findByIdAndUpdate(req.params.id, { $set: { ...syncImages(req.body, current), ...adminActiveFields(req.body, current) } }, { returnDocument: 'after', runValidators: true });
   if (!p) throw notFound('Product');
   res.json(await withVendor(p));
 });
@@ -135,7 +138,7 @@ router.post('/:id/duplicate', validate({ params: idParam }), async (req, res) =>
 router.post('/:id/image', validate({ params: idParam }), imageUpload, async (req, res) => {
   const p = await Product.findById(req.params.id);
   if (!p) throw notFound('Product');
-  p.image = await saveImage(req.file, 'products', req);
+  Object.assign(p, syncImages({ image: await saveImage(req.file, 'products', req) }, p));
   await p.save();
   res.json(p);
 });

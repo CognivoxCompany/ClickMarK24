@@ -10,7 +10,15 @@ const productSchema = new mongoose.Schema(
     mrp: { type: Number, default: null, min: 0 }, // printed price; the app shows it struck through when higher than price
     tag: { type: String, default: '', trim: true }, // badge such as "Bestseller" or "New Arrival"
     description: { type: String, default: '' },
-    image: { type: String, default: '' },
+    image: { type: String, default: '' }, // main photo, always images[0] (see lib/products.js)
+    images: { type: [String], default: [] },
+    // Sizes to choose from (S / M / XL, 1 / 2 / 3...). Empty = sold in one size. price null = same as the product.
+    sizes: {
+      type: [{ _id: false, name: { type: String, required: true, trim: true }, price: { type: Number, default: null, min: 0 }, available: { type: Boolean, default: true } }],
+      default: [],
+    },
+    sponsored: { type: Boolean, default: false }, // set by an admin: shown first with a "Sponsored" badge
+    deliveryIncluded: { type: Boolean, default: false }, // price already includes delivery
     available: { type: Boolean, default: true }, // In Stock / Out of Stock
     active: { type: Boolean, default: true }, // enabled / disabled (hidden from customers)
     // Vendor (User with role "vendor") selling this product; null = Click Mart 24's own product.

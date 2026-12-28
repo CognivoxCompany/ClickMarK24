@@ -1,11 +1,9 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
-  EmailAuthProvider,
   RecaptchaVerifier,
   browserLocalPersistence,
   browserSessionPersistence,
   onAuthStateChanged,
-  reauthenticateWithCredential,
   sendEmailVerification,
   sendPasswordResetEmail,
   setPersistence,
@@ -208,18 +206,22 @@ export function AuthProvider({ children }) {
     setSession(role, null);
   };
 
-  const changeAdminPassword = async (current, next) => {
+  // No current password is asked. Firebase itself refuses the change when the sign-in is older than a few minutes.
+  const changeAdminPassword = async (next) => {
     const fbUser = firebaseEnabled ? auth.currentUser : null;
     if (!fbUser) {
       await wait(400);
-      if (current !== adminPassword()) throw new Error('Current password is wrong');
       return localStorage.setItem(PW_KEY, next);
     }
     if (!fbUser.email || !fbUser.providerData.some((p) => p.providerId === 'password')) {
       throw new Error('You signed in with Google or phone OTP, so there is no Click Mart 24 password to change.');
     }
-    await reauthenticateWithCredential(fbUser, EmailAuthProvider.credential(fbUser.email, current)).catch(fail);
-    await updatePassword(fbUser, next).catch(fail);
+    await updatePassword(fbUser, next).catch((err) => {
+      if (err?.code === 'auth/requires-recent-login') {
+        throw new Error('For your security, log out and log in again, then change the password within 5 minutes.');
+      }
+      return fail(err);
+    });
   };
 
   return (

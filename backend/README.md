@@ -225,6 +225,18 @@ Base URL: `http://localhost:5000`. 🔓 = public, 🛡 = admin, 🛵 = delivery,
 | GET, POST | `/api/admin/support/:id` | 🛡 | The messages / send `{ text }`, or `multipart/form-data` with `text` and / or `image`. The customer gets a push |
 | POST | `/api/admin/support/:id/read` | 🛡 | Marks the customer's messages as seen |
 
+### Admin: reviews, notifications, cancel requests
+
+| Method | Path | Auth | Body / query |
+|---|---|---|---|
+| GET | `/api/admin/reviews` | 🛡 | Query: `q`, `rating` (1 to 5), `page`, `limit`. Returns `{ items, total, counts, average }` |
+| PATCH, DELETE | `/api/admin/reviews/:id` | 🛡 | `{ hidden }`: hidden reviews don't show in the app and don't count in the product's rating |
+| GET, POST | `/api/admin/notifications` | 🛡 | `{ title, message, type: "info"\|"offer"\|"alert", expiresAt? }`. Sending pushes to every customer |
+| PUT, DELETE | `/api/admin/notifications/:id` | 🛡 | Changes the list in the app; phones are not notified again |
+| POST | `/api/admin/orders/:id/cancel-request` | 🛡 | `{ approve, note? }`: answers a customer's cancel request. Approving cancels the order |
+| POST | `/api/admin/orders/:id/refunded` | 🛡 | Marks a cancelled, paid order as refunded. The money itself is sent back in the Razorpay dashboard |
+
+
 - **Stock** (`services/stock.js`): `stock: null` (the default) is not counted. Orders take from a counted product and put it back when they are cancelled or rejected. An order already paid online is placed even if the stock ran out meanwhile.
 - **Coupons** (`services/coupons.js`): once per customer; a cancelled or rejected order gives the use back. `BIRTHDAY` and referral codes work while they are switched on in the settings.
 - **Combos** (`services/combos.js`): each pick becomes a normal order item with `comboName`; the combo price is split over the picks in whole rupees, so stock and vendor commission work as usual.
@@ -314,6 +326,7 @@ Mounted at `/api/customer`. See **Customer API** at the end of this file.
 | `settings` | `store` (single document) | See *settings* above |
 | `checkouts` | `co-…` | Online payments in progress: the priced cart, `amount` (paise), `razorpayOrderId`, `razorpayPaymentId`, `status: created\|paid\|failed`, `orderId` once placed |
 | `banners`, `combooffers`, `coupons`, `supportmessages` | `b-…`, `cb-…`, `cp-…`, `m-…` | See *banners, combo offers, coupons, support chat* above |
+| `reviews`, `notifications` | | See *reviews, notifications, cancel requests* above. Products keep `rating` and `ratingCount`; orders keep `cancelRequest`; users keep `notificationsReadAt` |
 | `counters` | `order` | Next order number |
 
 Order items keep the product name and price from when the order was placed, so later price changes don't alter old orders. The admin panel shows the one-line `line` of an address.
@@ -358,6 +371,7 @@ Used by the Flutter customer app (`customer_app/`). Code: `src/routes/customer.j
 | GET | `/products?categoryId=&q=&inStock=true&sort=popular\|price_asc\|price_desc\|name` | Enabled products in active categories. Out-of-stock items are included (`available: false`) unless `inStock=true` |
 | GET | `/banners` | Active banners in order: `[{ id, image, categoryId }]` |
 | GET | `/combos` | Running combo offers with enough products in stock: `[{ id, title, price, pickCount, image, endDate, productIds }]` |
+| GET | `/products/:id/reviews` | Newest visible reviews: `[{ id, name, rating, text, createdAt }]`. Products carry `rating` and `ratingCount` |
 | GET | `/products/:id` | One product plus `related` (up to 6 from the same category). Disabled → `404` |
 
 ### Signed in as a customer
@@ -385,6 +399,11 @@ Used by the Flutter customer app (`customer_app/`). Code: `src/routes/customer.j
 | GET, POST | `/support` | My support chat / send `{ text }` or multipart `text` + `image` |
 | GET | `/support/unread` | `{ unread }` replies |
 | POST | `/support/read` | Marks the replies as seen |
+| POST | `/orders/:id/cancel-request` | `{ reason? }`: ask the store to cancel an `Accepted` or `Preparing` order (`canRequestCancel`). The answer is in the order's `cancelRequest: { status: pending\|approved\|declined, reason, note, at }` |
+| GET, POST | `/reviews` | My reviews (`?orderId=`) / rate a product of a delivered order: `{ orderId, productId, rating: 1..5, text? }`. Sending it again changes the review |
+| GET | `/notifications` | News from the store: `[{ id, title, message, type, expiresAt, createdAt, read }]` |
+| GET | `/notifications/unread` | `{ unread }` |
+| POST | `/notifications/read` | Marks them all as seen |
 | GET | `/enquiries` | The customer's own enquiries and their status |
 
 **Placing an order.** Body: `{ items: [{ productId, qty, size? }], combos?: [{ comboId, qty, picks: [{ productId, size? }] }], couponCode?, addressId, notes? }`, or `address: {...}` instead of `addressId` for an unsaved address. The server:

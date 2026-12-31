@@ -42,7 +42,8 @@ function NotificationForm({ editing, onSave, onCancel }) {
   };
 
   return (
-    <form onSubmit={submit} noValidate className={`${panel} space-y-4 xl:sticky xl:top-24`}>
+    <div className="xl:sticky xl:top-24">
+    <form onSubmit={submit} noValidate className={`${panel} space-y-4`}>
       <h2 className="text-xl font-bold text-slate-900">{editing ? 'Edit notification' : 'Send to all customers'}</h2>
       <Labeled label="Title">
         <input className={inputCls} value={form.title} maxLength={80} placeholder="Weekend sale" onChange={(e) => set({ title: e.target.value })} />
@@ -74,8 +75,10 @@ function NotificationForm({ editing, onSave, onCancel }) {
         </button>
       </div>
       {editing && <p className="text-sm text-slate-600">This changes the list in the app. Phones are not notified again.</p>}
-      <ConfirmDialog open={asking} danger={false} title="Send to every customer?" message={`"${form.title}" will be sent to the phone of every customer with the app. It can't be taken back.`} confirmLabel="Send" onClose={() => setAsking(false)} onConfirm={save} />
     </form>
+    {/* Outside the form: inside it, "Send" would submit the form again and reopen this box. */}
+    <ConfirmDialog open={asking} danger={false} title="Send to every customer?" message={`"${form.title}" will be sent to the phone of every customer with the app. It can't be taken back.`} confirmLabel="Send" onClose={() => setAsking(false)} onConfirm={save} />
+    </div>
   );
 }
 

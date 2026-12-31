@@ -207,7 +207,7 @@ export default function CustomerDetails() {
             <span className={`absolute bottom-3 right-2 h-7 w-7 rounded-full ring-4 ring-white ${active ? 'bg-green-500' : 'bg-slate-400'}`} />
           </div>
           <h2 className="mt-3 text-2xl font-bold text-slate-900">{customer.name}</h2>
-          <div className="mt-3 space-y-2 text-left text-[16px] text-slate-800">
+          <div className="mt-3 space-y-2 text-left text-control text-slate-800">
             <a href={`tel:${customer.phone}`} className="flex items-center gap-3 hover:text-brand-600">
               <Phone className="h-5 w-5 text-[#7a2e14]" /> {phoneFmt(customer.phone)}
             </a>
@@ -225,7 +225,7 @@ export default function CustomerDetails() {
             <select
               value={active ? 'active' : 'inactive'}
               onChange={(e) => saveCustomer({ id: customer.id, active: e.target.value === 'active' })}
-              className={`w-full appearance-none rounded-xl py-2.5 pl-10 pr-10 text-[17px] font-semibold focus:outline-none focus:ring-2 focus:ring-accent-500 ${active ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-700'}`}
+              className={`w-full appearance-none rounded-xl py-2.5 pl-10 pr-10 text-lead font-semibold focus:outline-none focus:ring-2 focus:ring-accent-500 ${active ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-700'}`}
               aria-label="Account status"
             >
               <option value="active">Active Account</option>
@@ -269,7 +269,7 @@ export default function CustomerDetails() {
                 <Icon className="h-6 w-6 shrink-0 text-slate-700" strokeWidth={1.8} />
                 <div className="min-w-0">
                   <p className="text-sm text-slate-600">{label}</p>
-                  <p className="break-all text-[17px] font-medium leading-snug text-slate-900">
+                  <p className="break-all text-lead font-medium leading-snug text-slate-900">
                     {value}
                   </p>
                 </div>
@@ -366,7 +366,7 @@ export default function CustomerDetails() {
           {rows.length === 0 ? (
             <EmptyState icon={ShoppingBag} title={mine.length ? 'No orders match' : 'No orders yet'} />
           ) : (
-            <ResponsiveTable className="min-w-full text-[15px]">
+            <ResponsiveTable className="min-w-full text-body">
                 <thead>
                   <tr className="bg-slate-100 text-left text-slate-900">
                     <th className="hidden rounded-l-lg px-3 py-2.5 font-semibold 2xl:table-cell">#</th>

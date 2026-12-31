@@ -120,7 +120,7 @@ export default function Products() {
         {visible.length === 0 ? (
           <EmptyState icon={Package} title="No products found" text="Change the search or filters, or add a new product." />
         ) : (
-          <ResponsiveTable className="min-w-full text-[15px]">
+          <ResponsiveTable className="min-w-full text-body">
               <thead>
                 <tr className={theadRow}>
                   <th className="rounded-l-xl px-4 py-3 font-semibold">#</th>

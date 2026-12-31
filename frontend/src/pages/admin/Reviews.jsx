@@ -14,7 +14,7 @@ export function Stars({ value }) {
   return (
     <span className="inline-flex gap-0.5" role="img" aria-label={`${value} out of 5 stars`}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <Star key={n} className={`h-[18px] w-[18px] ${n <= value ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`} />
+        <Star key={n} className={`h-4.5 w-4.5 ${n <= value ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`} />
       ))}
     </span>
   );

@@ -120,7 +120,7 @@ function Conversation({ customer, onBack, onActivity }) {
                     </a>
                   )}
                   {m.text && <p className="whitespace-pre-wrap break-words">{m.text}</p>}
-                  <p className={`mt-0.5 flex items-center justify-end gap-1 text-[11px] ${mine ? 'text-white/75' : 'text-slate-500'}`}>
+                  <p className={`mt-0.5 flex items-center justify-end gap-1 text-xs ${mine ? 'text-white/75' : 'text-slate-500'}`}>
                     {time(m.createdAt)}
                     {mine && (m.read ? <CheckCheck className="h-4 w-4 text-sky-300" aria-label="Seen" /> : <Check className="h-4 w-4" aria-label="Sent" />)}
                   </p>
@@ -225,7 +225,7 @@ function ChatTab() {
   const row = (c) => `flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left ${selected?.id === c.id ? 'bg-[#fbe9dc]' : 'hover:bg-slate-50'}`;
 
   return (
-    <div className="grid h-[calc(100dvh-13rem)] min-h-[460px] overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5 lg:grid-cols-[340px_1fr]">
+    <div className="grid h-[calc(100dvh-var(--spacing)*52)] min-h-[460px] overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5 lg:grid-cols-[340px_1fr]">
       <section className={`min-h-0 flex-col border-r border-slate-200 ${selected ? 'hidden lg:flex' : 'flex'}`}>
         <div className="space-y-3 p-3">
           <label className="relative block">

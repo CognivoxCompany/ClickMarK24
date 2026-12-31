@@ -166,7 +166,7 @@ export default function Customers() {
         {visible.length === 0 ? (
           <EmptyState icon={Users} title="No customers found" text="Customers appear here after they sign up in the app." />
         ) : (
-          <ResponsiveTable className="min-w-full text-[16px]">
+          <ResponsiveTable className="min-w-full text-control">
               <thead>
                 <tr className={theadRow}>
                   <th className="rounded-l-xl px-4 py-3 font-semibold">#</th>

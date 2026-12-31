@@ -59,7 +59,7 @@ function StatCard({ icon: Icon, tone, label, value, trend, highlight, to }) {
         <Icon className="h-6 w-6" strokeWidth={1.8} />
       </span>
       <div className="min-w-0">
-        <p className="text-[15px] leading-tight text-slate-700">{label}</p>
+        <p className="text-body leading-tight text-slate-700">{label}</p>
         <div className="mt-1 flex flex-wrap items-baseline gap-2">
           <p className="text-3xl font-bold text-slate-900">{value.toLocaleString('en-IN')}</p>
           {trend !== undefined && <Trend value={trend} />}
@@ -215,7 +215,7 @@ export default function Dashboard() {
       <TodayPanel />
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
         {stats.map((s) => (
           <StatCard key={s.label} {...s} />
         ))}
@@ -237,7 +237,7 @@ export default function Dashboard() {
             </div>
             <ul className="w-full flex-1 space-y-3.5">
               {segments.map((s) => (
-                <li key={s.label} className="flex items-center gap-3 text-[16px]">
+                <li key={s.label} className="flex items-center gap-3 text-control">
                   <span className="h-3.5 w-3.5 rounded" style={{ background: s.color }} />
                   <span className="flex-1 text-slate-800">{s.label}</span>
                   <span className="font-bold text-slate-900">{s.count}</span>
@@ -281,7 +281,7 @@ export default function Dashboard() {
               <button
                 key={label}
                 onClick={onClick}
-                className="flex flex-col items-center gap-2 rounded-xl bg-white px-2 py-5 text-[15px] font-semibold text-slate-800 shadow-sm ring-1 ring-black/5 transition hover:-translate-y-0.5 hover:shadow-md"
+                className="flex flex-col items-center gap-2 rounded-xl bg-white px-2 py-5 text-body font-semibold text-slate-800 shadow-sm ring-1 ring-black/5 transition hover:-translate-y-0.5 hover:shadow-md"
               >
                 <Icon className="h-8 w-8 text-[#d9662a]" strokeWidth={1.6} />
                 {label}
@@ -305,7 +305,7 @@ export default function Dashboard() {
               View All <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-          <ResponsiveTable className="min-w-full text-[15px]" wrapClassName="mt-4">
+          <ResponsiveTable className="min-w-full text-body" wrapClassName="mt-4">
               <thead>
                 <tr className="bg-slate-100 text-left text-slate-800">
                   <th className="rounded-l-lg px-2.5 py-2.5 font-semibold">Order ID</th>

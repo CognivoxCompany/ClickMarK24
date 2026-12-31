@@ -177,7 +177,7 @@ export default function Enquiries() {
         {visible.length === 0 ? (
           <EmptyState icon={Store} title="No enquiries found" text="Enquiries from the app's franchise form appear here." />
         ) : (
-          <ResponsiveTable className="min-w-full text-[16px]">
+          <ResponsiveTable className="min-w-full text-control">
               <thead>
                 <tr className={theadRow}>
                   <th className="rounded-l-xl px-4 py-3 font-semibold">#</th>

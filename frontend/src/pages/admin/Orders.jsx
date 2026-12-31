@@ -310,7 +310,7 @@ export default function Orders() {
   return (
     <div className="space-y-5">
       {/* Status cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 2xl:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
         {CARDS.map(({ key, label, icon: Icon, tone, match }) => {
           const active = status === key;
           return (
@@ -325,7 +325,7 @@ export default function Orders() {
                 <Icon className="h-6 w-6" strokeWidth={1.8} />
               </span>
               <span>
-                <span className={`block text-[16px] ${active ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>{label}</span>
+                <span className={`block text-control ${active ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>{label}</span>
                 <span className="mt-1 block text-3xl font-bold text-slate-900">{orders.filter((o) => match(o.status)).length}</span>
               </span>
             </button>
@@ -342,7 +342,7 @@ export default function Orders() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by Order ID, Customer Name or Phone..."
-            className="w-full rounded-xl bg-white py-3 pl-12 pr-4 text-[16px] shadow-sm ring-1 ring-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-accent-500"
+            className="w-full rounded-xl bg-white py-3 pl-12 pr-4 text-control shadow-sm ring-1 ring-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-accent-500"
           />
         </label>
         <div className="grid grid-cols-2 gap-3 sm:flex">
@@ -351,7 +351,7 @@ export default function Orders() {
             <select
               value={dateKey}
               onChange={(e) => setDateKey(e.target.value)}
-              className="w-full appearance-none rounded-xl bg-white py-3 pl-11 pr-10 text-[16px] text-slate-800 shadow-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-accent-500"
+              className="w-full appearance-none rounded-xl bg-white py-3 pl-11 pr-10 text-control text-slate-800 shadow-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-accent-500"
             >
               {Object.entries(DATE_FILTERS).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -366,7 +366,7 @@ export default function Orders() {
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className="w-full appearance-none rounded-xl bg-white py-3 pl-11 pr-10 text-[16px] text-slate-800 shadow-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-accent-500"
+              className="w-full appearance-none rounded-xl bg-white py-3 pl-11 pr-10 text-control text-slate-800 shadow-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-accent-500"
             >
               <option value="all">All Status</option>
               {ORDER_STATUSES.map((s) => (
@@ -379,7 +379,7 @@ export default function Orders() {
           </label>
           <button
             onClick={() => setAdding(true)}
-            className="col-span-2 flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-brand-600 px-5 py-3 text-[16px] font-semibold text-white shadow-sm hover:bg-brand-700"
+            className="col-span-2 flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-brand-600 px-5 py-3 text-control font-semibold text-white shadow-sm hover:bg-brand-700"
           >
             <Plus className="h-5 w-5" /> Add Order
           </button>

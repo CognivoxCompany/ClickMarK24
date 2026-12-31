@@ -22,11 +22,11 @@ const toForm = (p) => ({
 });
 
 const card = 'rounded-2xl bg-white/90 p-6 shadow-sm ring-1 ring-black/5';
-const inputCls = 'w-full rounded-xl bg-white px-4 py-3 text-[17px] text-slate-900 ring-1 ring-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-accent-500';
+const inputCls = 'w-full rounded-xl bg-white px-4 py-3 text-lead text-slate-900 ring-1 ring-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-accent-500';
 
 function Label({ children, error, required = true }) {
   return (
-    <p className="mb-2 text-[17px] font-semibold text-slate-900">
+    <p className="mb-2 text-lead font-semibold text-slate-900">
       {children} {required && <span className="text-rose-600">*</span>}
       {error && <span className="ml-2 text-sm font-normal text-rose-600">{error}</span>}
     </p>
@@ -49,7 +49,7 @@ function SizesEditor({ sizes, price, error, onChange }) {
 
   return (
     <div className="mt-6 rounded-xl p-4 ring-1 ring-slate-200">
-      <p className="flex flex-wrap items-center gap-2 text-[17px] font-semibold text-slate-900">
+      <p className="flex flex-wrap items-center gap-2 text-lead font-semibold text-slate-900">
         <Ruler className="h-5 w-5 text-[#7a2e14]" /> Sizes <span className="text-sm font-normal text-slate-500">(optional: leave empty if there is only one size)</span>
         {error && <span className="text-sm font-normal text-rose-600">{error}</span>}
       </p>
@@ -262,7 +262,7 @@ export default function ProductForm() {
                 value={form.price}
                 onChange={(e) => setForm({ ...form, price: e.target.value.replace(/[^\d]/g, '') })}
                 placeholder="0"
-                className="w-full px-4 py-3 text-[17px] focus:outline-none"
+                className="w-full px-4 py-3 text-lead focus:outline-none"
               />
             </div>
           </div>
@@ -270,7 +270,7 @@ export default function ProductForm() {
             <Label required={false}>Availability</Label>
             <div className={`flex items-center gap-4 rounded-xl px-4 py-3 ${form.available ? 'bg-green-50' : 'bg-rose-50'}`}>
               <Toggle checked={form.available} onChange={(v) => setForm({ ...form, available: v })} label="Available" />
-              <span className={`text-[17px] font-medium ${form.available ? 'text-green-800' : 'text-rose-700'}`}>
+              <span className={`text-lead font-medium ${form.available ? 'text-green-800' : 'text-rose-700'}`}>
                 {form.available ? 'Available (In Stock)' : 'Not Available (Out of Stock)'}
               </span>
             </div>
@@ -281,7 +281,7 @@ export default function ProductForm() {
 
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           <div>
-            <p className="mb-2 flex items-center gap-2 text-[17px] font-semibold text-slate-900">
+            <p className="mb-2 flex items-center gap-2 text-lead font-semibold text-slate-900">
               <Bike className="h-5 w-5 text-[#7a2e14]" /> Delivery Charge
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -304,12 +304,12 @@ export default function ProductForm() {
             <p className="mt-1.5 text-sm text-slate-500">The charge is skipped when every item in the cart is "Included".</p>
           </div>
           <div>
-            <p className="mb-2 flex items-center gap-2 text-[17px] font-semibold text-slate-900">
+            <p className="mb-2 flex items-center gap-2 text-lead font-semibold text-slate-900">
               <Megaphone className="h-5 w-5 text-[#7a2e14]" /> Sponsored
             </p>
             <div className={`flex items-center gap-4 rounded-xl px-4 py-3 ${form.sponsored ? 'bg-amber-50' : 'bg-slate-50'}`}>
               <Toggle checked={form.sponsored} onChange={(v) => setForm({ ...form, sponsored: v })} label="Sponsored" />
-              <span className="text-[17px] font-medium text-slate-800">{form.sponsored ? 'Shown first with a "Sponsored" badge' : 'Not sponsored'}</span>
+              <span className="text-lead font-medium text-slate-800">{form.sponsored ? 'Shown first with a "Sponsored" badge' : 'Not sponsored'}</span>
             </div>
           </div>
         </div>

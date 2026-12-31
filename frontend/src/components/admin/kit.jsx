@@ -15,7 +15,7 @@ export function SearchBox({ value, onChange, placeholder }) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-xl bg-white py-3 pl-12 pr-4 text-[16px] shadow-sm ring-1 ring-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-accent-500"
+        className="w-full rounded-xl bg-white py-3 pl-12 pr-4 text-control shadow-sm ring-1 ring-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-accent-500"
       />
     </label>
   );
@@ -29,7 +29,7 @@ export function SelectBox({ icon: Icon, value, onChange, children, label }) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-label={label}
-        className="w-full appearance-none rounded-xl bg-white py-3 pl-12 pr-11 text-[16px] text-slate-800 shadow-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-accent-500"
+        className="w-full appearance-none rounded-xl bg-white py-3 pl-12 pr-11 text-control text-slate-800 shadow-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-accent-500"
       >
         {children}
       </select>
@@ -46,7 +46,7 @@ export function BigStat({ label, value, icon: Icon, tone, bg, trend, badge }) {
         <Icon className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={1.8} />
       </span>
       <div className="min-w-0">
-        <p className="text-base text-slate-800 sm:text-[17px]">{label}</p>
+        <p className="text-base text-slate-800 sm:text-lead">{label}</p>
         <p className="flex flex-wrap items-baseline gap-x-3 text-3xl font-bold text-slate-900 sm:text-4xl">
           {value}
           {trend > 0 && (
@@ -188,7 +188,7 @@ export function MoreMenu({ items, label = 'More actions' }) {
         <MoreVertical className="h-5 w-5" />
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-1 w-52 overflow-hidden rounded-xl bg-white py-1 text-left text-[15px] shadow-lg ring-1 ring-black/10">
+        <div className="absolute right-0 z-20 mt-1 w-52 overflow-hidden rounded-xl bg-white py-1 text-left text-body shadow-lg ring-1 ring-black/10">
           {items.filter(Boolean).map(({ label: text, icon: Icon, onClick, href, danger }) => {
             const cls = `flex w-full items-center gap-2 px-4 py-2 hover:bg-slate-50 ${danger ? 'text-rose-600' : 'text-slate-800'}`;
             return href ? (

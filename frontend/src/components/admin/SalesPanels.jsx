@@ -164,7 +164,7 @@ function Bars({ data, valueOf, textOf, titleOf }) {
     <div className="mt-5 flex h-48 items-end gap-1.5 sm:gap-2.5">
       {data.map((d) => (
         <div key={titleOf(d)} title={`${titleOf(d)}: ${textOf(d)}`} className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end">
-          <span className="mb-1 h-4 whitespace-nowrap text-[11px] font-semibold text-slate-700 opacity-0 group-hover:opacity-100">{textOf(d)}</span>
+          <span className="mb-1 h-4 whitespace-nowrap text-xs font-semibold text-slate-700 opacity-0 group-hover:opacity-100">{textOf(d)}</span>
           <span className="w-full max-w-10 rounded-t-md bg-[#fa940c]" style={{ height: `${(valueOf(d) / top) * 75}%`, minHeight: valueOf(d) ? 3 : 0 }} />
           <span className="w-full border-t border-slate-200 pt-1.5 text-center text-xs text-slate-600">{d.label}</span>
         </div>

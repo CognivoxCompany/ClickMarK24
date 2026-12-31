@@ -6,13 +6,13 @@ import { reasonOf } from '../../lib/useAdminList';
 // Pieces shared by the Coupons, Offers and Banners pages.
 
 export const panel = 'rounded-2xl bg-white/90 p-5 shadow-sm ring-1 ring-black/5';
-export const inputCls = 'block w-full rounded-xl bg-white px-3.5 py-2.5 text-[15px] text-slate-900 ring-1 ring-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-accent-500';
+export const inputCls = 'block w-full rounded-xl bg-white px-3.5 py-2.5 text-body text-slate-900 ring-1 ring-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-accent-500';
 export const primaryBtn = 'inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 font-semibold text-white shadow-sm hover:bg-brand-700 disabled:opacity-60';
 
 export function Labeled({ label, hint, children }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[15px] font-semibold text-slate-900">{label}</span>
+      <span className="mb-1.5 block text-body font-semibold text-slate-900">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-sm text-slate-500">{hint}</span>}
     </label>
@@ -80,7 +80,7 @@ export function ImageField({ value, onChange, folder, label, optional }) {
   };
   return (
     <div>
-      <p className="mb-1.5 text-[15px] font-semibold text-slate-900">
+      <p className="mb-1.5 text-body font-semibold text-slate-900">
         {label} {optional && <span className="font-normal text-slate-500">(optional)</span>}
       </p>
       <div className="relative">

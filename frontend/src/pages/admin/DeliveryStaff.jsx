@@ -145,7 +145,7 @@ export default function DeliveryStaff() {
         {visible.length === 0 ? (
           <EmptyState icon={Users} title="No delivery staff found" text="Change the search or filters, or add a delivery person." />
         ) : (
-          <ResponsiveTable className="min-w-full text-[15px]">
+          <ResponsiveTable className="min-w-full text-body">
               <thead>
                 <tr className={theadRow}>
                   <th className="rounded-l-xl px-3 py-3 font-semibold">#</th>

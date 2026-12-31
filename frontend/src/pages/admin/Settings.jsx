@@ -9,7 +9,7 @@ import DeliverySettings from './DeliverySettings';
 // Design: Admin_Ui/ClickMark24 Store Settings Dashboard.png
 
 const card = 'min-w-0 rounded-2xl bg-white/90 p-6 shadow-sm ring-1 ring-black/5';
-const inputCls = 'w-full rounded-xl bg-white px-4 py-2.5 text-[17px] text-slate-900 ring-1 ring-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-accent-500 disabled:bg-slate-50';
+const inputCls = 'w-full rounded-xl bg-white px-4 py-2.5 text-lead text-slate-900 ring-1 ring-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-accent-500 disabled:bg-slate-50';
 
 const TABS = [
   { key: 'store', label: 'Store Settings', icon: Store },
@@ -37,7 +37,7 @@ const isOpenNow = (s, now = new Date()) => {
 
 function Label({ children, required = true, error }) {
   return (
-    <p className="mb-2 text-[17px] font-semibold text-slate-900">
+    <p className="mb-2 text-lead font-semibold text-slate-900">
       {children} {required && <span className="text-rose-600">*</span>}
       {error && <span className="ml-2 text-sm font-normal text-rose-600">{error}</span>}
     </p>
@@ -54,7 +54,7 @@ function IconInput({ icon: Icon, children }) {
     </div>
   );
 }
-const bare = 'w-full bg-transparent px-3 py-2.5 text-[17px] text-slate-900 focus:outline-none';
+const bare = 'w-full bg-transparent px-3 py-2.5 text-lead text-slate-900 focus:outline-none';
 
 function TimeSelect({ value, onChange, label }) {
   return (
@@ -182,7 +182,7 @@ function StoreTab({ settings, categories, onSave }) {
             <div>
               <Label error={errors.phone}>Phone Number</Label>
               <IconInput icon={Phone}>
-                <span className="pl-3 text-[17px] text-slate-700">+91</span>
+                <span className="pl-3 text-lead text-slate-700">+91</span>
                 <input inputMode="numeric" maxLength={10} value={form.phone} onChange={num('phone')} className={bare} />
               </IconInput>
             </div>
@@ -217,14 +217,14 @@ function StoreTab({ settings, categories, onSave }) {
                   aria-label="Vendor commission percent"
                   className={bare}
                 />
-                <span className="pr-3 text-[17px] text-slate-700">%</span>
+                <span className="pr-3 text-lead text-slate-700">%</span>
               </IconInput>
               <p className="mt-1 text-sm text-slate-500">Your share of vendor sales, on new orders. A vendor can have a different rate in Vendors.</p>
             </div>
           </div>
 
           <div className="mt-5">
-            <p className="mb-2 flex items-center gap-2 text-[17px] font-semibold text-slate-900">
+            <p className="mb-2 flex items-center gap-2 text-lead font-semibold text-slate-900">
               <Clock className="h-5 w-5" /> Store Operating Hours <span className="text-rose-600">*</span>
             </p>
             <div className="grid items-end gap-4 md:grid-cols-[1fr_1fr_1.3fr]">
@@ -239,7 +239,7 @@ function StoreTab({ settings, categories, onSave }) {
               <div className={`rounded-xl px-4 py-2.5 ${form.isOpen ? 'bg-green-50' : 'bg-rose-50'}`}>
                 <div className="flex items-center gap-3">
                   <Toggle checked={!!form.isOpen} onChange={(v) => setForm({ ...form, isOpen: v })} label="Store open" />
-                  <span className={`text-[17px] font-semibold ${form.isOpen ? 'text-green-800' : 'text-rose-700'}`}>{form.isOpen ? 'Store is Open' : 'Store is Closed'}</span>
+                  <span className={`text-lead font-semibold ${form.isOpen ? 'text-green-800' : 'text-rose-700'}`}>{form.isOpen ? 'Store is Open' : 'Store is Closed'}</span>
                 </div>
                 <p className="mt-0.5 text-sm text-slate-600">{form.isOpen ? 'Customers can place orders in opening hours.' : 'Customers cannot place orders now.'}</p>
               </div>
@@ -289,7 +289,7 @@ function StoreTab({ settings, categories, onSave }) {
             <h2 className="mb-3 flex items-center gap-3 text-xl font-bold text-[#3a1605]">
               <Info className="h-7 w-7" strokeWidth={1.8} /> Quick Info
             </h2>
-            <dl className="divide-y divide-slate-100 text-[16px]">
+            <dl className="divide-y divide-slate-100 text-control">
               <div className="flex items-center gap-3 py-2">
                 <ShoppingCart className="h-5 w-5" />
                 <dt className="flex-1">Minimum Order</dt>
@@ -560,7 +560,7 @@ export default function Settings() {
           <button
             key={key}
             onClick={() => setTab(key)}
-            className={`flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-4 py-3 text-left text-[17px] font-medium ${tab === key ? 'bg-[#fbe3d3] font-semibold text-[#3a1605]' : 'text-slate-800 hover:bg-slate-50'}`}
+            className={`flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-4 py-3 text-left text-lead font-medium ${tab === key ? 'bg-[#fbe3d3] font-semibold text-[#3a1605]' : 'text-slate-800 hover:bg-slate-50'}`}
           >
             <Icon className="h-6 w-6" strokeWidth={1.7} /> {label}
           </button>

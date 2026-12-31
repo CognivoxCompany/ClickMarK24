@@ -133,7 +133,7 @@ function Dropdown({ button, children, align = 'right' }) {
       {button(open, () => setOpen((o) => !o))}
       {open && (
         <div
-          className={`absolute top-full z-40 mt-2 min-w-56 overflow-hidden rounded-xl bg-white shadow-xl ring-1 ring-black/5 ${align === 'right' ? 'right-0' : 'left-0'}`}
+          className={`absolute top-full z-40 mt-2 min-w-56 lg:min-w-72 overflow-hidden rounded-xl bg-white shadow-xl ring-1 ring-black/5 ${align === 'right' ? 'right-0' : 'left-0'}`}
           onClick={() => setOpen(false)}
         >
           {children}
@@ -172,12 +172,12 @@ function Sidebar({ counts, onNavigate }) {
                   end={end}
                   onClick={onNavigate}
                   className={({ isActive }) =>
-                    `flex items-center gap-3.5 rounded-xl px-4 py-2.5 text-base transition ${
+                    `flex items-center gap-3.5 rounded-xl px-4 py-2.5 text-control transition ${
                       isActive ? 'bg-gradient-to-r from-[#cc640f] to-[#ba560b] font-semibold text-white shadow-lg shadow-black/20' : 'text-white/90 hover:bg-white/10'
                     }`
                   }
                 >
-                  <Icon className="h-[22px] w-[22px] shrink-0" strokeWidth={1.8} />
+                  <Icon className="h-5.5 w-5.5 shrink-0" strokeWidth={1.8} />
                   <span className="min-w-0 flex-1 truncate">{label}</span>
                   {count > 0 && <span className="rounded-full bg-[#fe2b32] px-2 py-0.5 text-xs font-bold text-white">{count}</span>}
                 </NavLink>
@@ -215,8 +215,8 @@ export default function AdminLayout() {
   const toggleMenu = () => (window.innerWidth >= 1280 ? setCollapsed((c) => !c) : setDrawer(true));
 
   return (
-    <div className={`min-h-screen bg-cream transition-[padding] ${collapsed ? 'xl:pl-0' : 'xl:pl-[272px]'}`}>
-      <aside className={`fixed inset-y-0 left-0 z-30 hidden w-[272px] transition-transform xl:block ${collapsed ? '-translate-x-full' : ''}`}>
+    <div className={`admin-ui min-h-screen bg-cream transition-[padding] ${collapsed ? 'xl:pl-0' : 'xl:pl-(--admin-sidebar)'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-30 hidden w-(--admin-sidebar) transition-transform xl:block ${collapsed ? '-translate-x-full' : ''}`}>
         <Sidebar counts={counts} />
       </aside>
 

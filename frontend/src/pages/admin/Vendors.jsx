@@ -267,7 +267,7 @@ export default function Vendors() {
         ) : rows.length === 0 ? (
           <EmptyState icon={Store} title="No vendors found" text="Add a vendor, or change the search or filter." />
         ) : (
-          <ResponsiveTable className="min-w-full text-[15px]">
+          <ResponsiveTable className="min-w-full text-body">
             <thead>
               <tr className={theadRow}>
                 <th className="rounded-l-xl px-3 py-3 font-semibold">Vendor</th>
@@ -287,7 +287,7 @@ export default function Vendors() {
                   <td className="px-2 py-2.5">
                     <div className="flex items-center gap-3">
                       <Avatar name={v.shopName || v.name} seed={v.id} className="h-11 w-11" />
-                      <div className="min-w-40">
+                      <div className="min-w-0 lg:min-w-40">
                         <p className="font-bold text-slate-900">{v.shopName || '—'}</p>
                         <p className="text-sm text-slate-600">{v.name}</p>
                         <p className="whitespace-nowrap text-xs text-slate-500">Vendor ID: {v.id}</p>

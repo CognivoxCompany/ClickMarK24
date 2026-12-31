@@ -32,7 +32,7 @@ function SelectBox({ icon: Icon, value, onChange, children, label }) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-label={label}
-        className="w-full appearance-none rounded-xl bg-white py-3 pl-12 pr-11 text-[16px] text-slate-800 shadow-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-accent-500"
+        className="w-full appearance-none rounded-xl bg-white py-3 pl-12 pr-11 text-control text-slate-800 shadow-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-accent-500"
       >
         {children}
       </select>
@@ -192,7 +192,7 @@ export default function Categories() {
               <Icon className="h-9 w-9" strokeWidth={1.8} />
             </span>
             <div>
-              <p className="text-[17px] text-slate-800">{label}</p>
+              <p className="text-lead text-slate-800">{label}</p>
               <p className="text-4xl font-bold text-slate-900">{value}</p>
             </div>
           </div>
@@ -213,7 +213,7 @@ export default function Categories() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search category by name..."
-            className="w-full rounded-xl bg-white py-3 pl-12 pr-4 text-[16px] shadow-sm ring-1 ring-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-accent-500"
+            className="w-full rounded-xl bg-white py-3 pl-12 pr-4 text-control shadow-sm ring-1 ring-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-accent-500"
           />
         </label>
         <div className="lg:w-80">
@@ -238,7 +238,7 @@ export default function Categories() {
         {visible.length === 0 ? (
           <EmptyState icon={Layers} title="No categories found" text="Change the search or filter, or add a new category." />
         ) : (
-          <ResponsiveTable className="min-w-full text-[16px]">
+          <ResponsiveTable className="min-w-full text-control">
               <thead>
                 <tr className="bg-slate-100 text-left text-slate-900">
                   <th className="rounded-l-xl px-4 py-3 font-semibold">#</th>

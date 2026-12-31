@@ -42,7 +42,7 @@ function OrderRow({ order: o, reason, children }) {
         {o.items.map((i, n) => {
           const image = products.find((p) => p.id === i.productId)?.image;
           return (
-            <li key={n} className="flex items-center gap-2.5 text-[15px] text-slate-800">
+            <li key={n} className="flex items-center gap-2.5 text-body text-slate-800">
               {image ? <img src={image} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" /> : <span className="h-9 w-9 shrink-0 rounded-lg bg-slate-100" />}
               <span>
                 {i.name} <b className="text-[#c2410c]">×{i.qty}</b>

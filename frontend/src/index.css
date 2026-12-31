@@ -13,11 +13,48 @@
   --color-accent-500: #e07b2c;
   --color-accent-600: #c25a10;
   --color-cream: #f9f1ec;
+  /* Admin text sizes between Tailwind's own steps. Use these, not text-[16px], so .admin-ui can shrink them. */
+  --text-body: 15px;
+  --text-control: 16px;
+  --text-lead: 17px;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
   @apply bg-cream text-slate-800 antialiased;
+}
+
+/* Admin panel sizes, all set here (AdminLayout has the .admin-ui class). Phones and tablets keep the
+   normal scale. From 1024px text, icons, padding and gaps shrink together, because every Tailwind size
+   class reads these variables. */
+.admin-ui {
+  --admin-sidebar: 272px;
+}
+
+@media (min-width: 1024px) {
+  .admin-ui {
+    --admin-sidebar: 15rem;
+    --spacing: 0.2rem;
+    --text-xs: 0.75rem;
+    --text-sm: 0.8125rem;
+    --text-body: 0.8125rem;
+    --text-control: 0.8125rem;
+    --text-base: 0.875rem;
+    --text-lead: 0.875rem;
+    --text-lg: 0.9375rem;
+    --text-xl: 1rem;
+    --text-2xl: 1.125rem;
+    --text-3xl: 1.375rem;
+    --text-4xl: 1.625rem;
+    font-size: 0.875rem;
+  }
+}
+
+/* iOS zooms the page when a focused field has text under 16px. */
+@media (max-width: 1023.98px) {
+  .admin-ui :is(input, select, textarea) {
+    font-size: 16px;
+  }
 }
 
 /* Admin tables (ResponsiveTable): below 1024px each row becomes a card of "label  value" lines,

@@ -91,7 +91,7 @@ export default function Offers() {
         </div>
         <ImageField label="Offer image" optional folder="offers" value={form.image} onChange={(image) => set({ image })} />
         <div>
-          <p className="mb-1.5 flex justify-between text-[15px] font-semibold text-slate-900">
+          <p className="mb-1.5 flex justify-between text-body font-semibold text-slate-900">
             Products to choose from <span className="text-[#7a2e14]">{form.productIds.length} selected</span>
           </p>
           <input type="search" className={inputCls} value={search} placeholder="Search products" aria-label="Search products" onChange={(e) => setSearch(e.target.value)} />

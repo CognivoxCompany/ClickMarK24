@@ -79,7 +79,7 @@ function StatusPill({ status, size = 'sm', raw = false }) {
   const Icon = STATUS_ICON[status] || Clock;
   const big = size === 'lg';
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg font-semibold ${STATUS_STYLES[status]} ${big ? 'px-4 py-2 text-xl' : 'px-3 py-1 text-[15px]'}`}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg font-semibold ${STATUS_STYLES[status]} ${big ? 'px-4 py-2 text-xl' : 'px-3 py-1 text-body'}`}>
       <Icon className={big ? 'h-6 w-6' : 'h-4 w-4'} /> {raw ? status : statusLabel(status)}
     </span>
   );
@@ -93,7 +93,7 @@ function SelectRow({ icon, value, onChange, children, disabled, badge }) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        className="w-full appearance-none rounded-xl bg-white py-3 pl-12 pr-28 text-[16px] font-medium text-slate-900 shadow-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-accent-500 disabled:bg-slate-50 disabled:text-slate-500"
+        className="w-full appearance-none rounded-xl bg-white py-3 pl-12 pr-28 text-control font-medium text-slate-900 shadow-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-accent-500 disabled:bg-slate-50 disabled:text-slate-500"
       >
         {children}
       </select>
@@ -277,7 +277,7 @@ export default function OrderDetails() {
           <div className="min-w-0 space-y-5">
             <section className={card}>
               <CardTitle icon={ShoppingCart}>Ordered Items ({itemCount})</CardTitle>
-              <table className="w-full text-[15px]">
+              <table className="w-full text-body">
                 <thead>
                   <tr className="bg-slate-100 text-slate-900">
                     <th className="rounded-l-lg px-3 py-2 text-left font-semibold">Item</th>
@@ -376,7 +376,7 @@ export default function OrderDetails() {
           {/* Order history spans both columns */}
           <section className={`${card} md:col-span-2`}>
             <CardTitle icon={History}>Order History</CardTitle>
-            <ResponsiveTable className="min-w-full text-[15px]">
+            <ResponsiveTable className="min-w-full text-body">
                 <thead>
                   <tr className="bg-slate-100 text-left text-slate-900">
                     <th className="rounded-l-lg px-3 py-2 font-semibold">#</th>
@@ -413,13 +413,13 @@ export default function OrderDetails() {
               <div className="mb-5 grid grid-cols-2 gap-3">
                 <button
                   onClick={() => updateOrderStatus(order.id, 'Accepted')}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-green-700 py-3 text-[17px] font-semibold text-white shadow-sm hover:bg-green-800"
+                  className="flex items-center justify-center gap-2 rounded-xl bg-green-700 py-3 text-lead font-semibold text-white shadow-sm hover:bg-green-800"
                 >
                   <Check className="h-5 w-5" /> Accept Order
                 </button>
                 <button
                   onClick={() => changeStatus('Rejected')}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-white py-3 text-[17px] font-semibold text-rose-600 ring-1 ring-rose-300 hover:bg-rose-50"
+                  className="flex items-center justify-center gap-2 rounded-xl bg-white py-3 text-lead font-semibold text-rose-600 ring-1 ring-rose-300 hover:bg-rose-50"
                 >
                   <XCircle className="h-5 w-5" /> Reject Order
                 </button>
@@ -479,7 +479,7 @@ export default function OrderDetails() {
                 const nextHit = !last && reached(timeline[i + 1]);
                 return (
                   <li key={step} className={`relative flex items-center gap-4 rounded-xl px-3 py-2.5 ${isCurrent && !bad && step !== 'Delivered' ? 'bg-[#fdf0e1]' : ''}`}>
-                    {!last && <span className={`absolute left-[27px] top-9 h-full w-0.5 ${nextHit ? 'bg-green-600' : hit ? 'bg-[#e07b2c]' : 'bg-slate-300'}`} />}
+                    {!last && <span className={`absolute left-6.75 top-9 h-full w-0.5 ${nextHit ? 'bg-green-600' : hit ? 'bg-[#e07b2c]' : 'bg-slate-300'}`} />}
                     <span
                       className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
                         bad ? 'bg-rose-600 text-white' : isCurrent && step !== 'Delivered' ? 'bg-[#e07b2c] text-white' : hit ? 'bg-green-600 text-white' : 'bg-white ring-2 ring-slate-300'
@@ -487,7 +487,7 @@ export default function OrderDetails() {
                     >
                       {bad ? <XCircle className="h-5 w-5" /> : isCurrent && step !== 'Delivered' ? (() => { const I = STATUS_ICON[step]; return <I className="h-4 w-4" />; })() : hit ? <Check className="h-5 w-5" /> : null}
                     </span>
-                    <span className={`flex-1 text-[17px] font-semibold ${bad ? 'text-rose-700' : isCurrent && step !== 'Delivered' ? 'text-[#c2410c]' : 'text-slate-900'}`}>{step}</span>
+                    <span className={`flex-1 text-lead font-semibold ${bad ? 'text-rose-700' : isCurrent && step !== 'Delivered' ? 'text-[#c2410c]' : 'text-slate-900'}`}>{step}</span>
                     <span className="text-right text-sm text-slate-700">{hit ? fullDate(hit.at) : 'Pending'}</span>
                   </li>
                 );

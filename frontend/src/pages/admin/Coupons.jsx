@@ -53,7 +53,7 @@ function CouponForm({ onCreate }) {
         <input className={inputCls} value={form.code} maxLength={30} placeholder="WELCOME50" autoCapitalize="characters" onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') })} />
       </Labeled>
       <div>
-        <p className="mb-1.5 text-[15px] font-semibold text-slate-900">Discount</p>
+        <p className="mb-1.5 text-body font-semibold text-slate-900">Discount</p>
         <div className="flex gap-2">
           <div className="flex shrink-0 rounded-xl bg-slate-100 p-1" role="group" aria-label="Discount type">
             {[
@@ -76,7 +76,7 @@ function CouponForm({ onCreate }) {
           <input className={inputCls} type="date" min={dayKey()} value={form.expiryDate} onChange={(e) => set({ expiryDate: e.target.value })} />
         </Labeled>
       </div>
-      <label className="flex items-start gap-2.5 text-[15px] text-slate-800">
+      <label className="flex items-start gap-2.5 text-body text-slate-800">
         <input type="checkbox" className="mt-1 h-4 w-4 accent-[#5c2809]" checked={form.notify} onChange={(e) => set({ notify: e.target.checked })} />
         Send a notification about this coupon to all customers
       </label>

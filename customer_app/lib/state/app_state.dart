@@ -334,17 +334,28 @@ class AppState extends ChangeNotifier {
 
   /// The prices in the cart already include delivery (store setting, or every product in the cart). Same rule as the server.
   bool get deliveryIncluded => settings.deliveryIncluded || (cart.isNotEmpty && cartLines.every((l) => l.product.deliveryIncluded));
-  int get deliveryCharge {
+
+  /// Km from the shop to the selected address, or null when unknown.
+  double? get _distanceKm => settings.distanceTo(selectedAddress);
+
+  /// The payment method shown before the customer picks one: Cash on Delivery unless the store switched it off.
+  bool get payOnlineByDefault => !settings.codAvailable && settings.onlinePaymentAvailable;
+
+  int deliveryChargeFor({required bool payOnline}) {
     if (cart.isEmpty || deliveryIncluded) return 0;
     if (settings.freeDeliveryAbove > 0 && subtotal >= settings.freeDeliveryAbove) return 0;
-    return settings.deliveryCharge;
+    return settings.deliveryFee(_distanceKm, payOnline: payOnline);
   }
 
-  int get cartTotal => subtotal + deliveryCharge;
+  int cartTotalFor({required bool payOnline}) =>
+      subtotal +
+      deliveryChargeFor(payOnline: payOnline) +
+      settings.extraCharges(payOnline: payOnline).fold(0, (s, c) => s + c.amount);
   bool get cartHasUnavailable => cartLines.any((l) => !l.available);
 
   /// How much more is needed to reach the store's minimum order (0 when reached).
-  int get belowMinimum => cart.isEmpty ? 0 : (settings.minOrderValue - subtotal).clamp(0, settings.minOrderValue);
+  int get belowMinimum => cart.isEmpty ? 0 : (minOrder - subtotal).clamp(0, minOrder);
+  int get minOrder => settings.minOrderFor(_distanceKm);
   bool get canCheckout => cart.isNotEmpty && !cartHasUnavailable && belowMinimum == 0;
 
   // ---------- Ratings (kept on the phone) ----------

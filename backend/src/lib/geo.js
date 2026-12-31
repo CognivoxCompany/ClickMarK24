@@ -7,7 +7,7 @@ export const distanceKm = (lat1, lng1, lat2, lng2) => {
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(a)));
 };
 
-const hasPoint = (lat, lng) => typeof lat === 'number' && typeof lng === 'number';
+export const hasPoint = (lat, lng) => typeof lat === 'number' && typeof lng === 'number';
 
 // Checks an address against the store's delivery radius.
 // Returns null when the limit doesn't apply (no radius or no shop location set), else

@@ -28,8 +28,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _note = TextEditingController();
   final _razorpay = Razorpay();
   bool _placing = false;
-  PayMethod _method = PayMethod.cod;
+  PayMethod? _picked; // null until the customer taps an option
   String? _razorpayOrderId; // the payment in progress
+
+  /// The chosen method, or the one that is available when the store switched the other off.
+  bool _payOnlineSelected(AppState app) {
+    final s = app.settings;
+    if (!s.onlinePaymentAvailable) return false;
+    return !s.codAvailable || _picked == PayMethod.online;
+  }
 
   @override
   void initState() {
@@ -53,7 +60,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       showError(context, 'Please add a delivery address');
       return;
     }
-    if (_method == PayMethod.online && app.settings.onlinePaymentAvailable) return _payOnline(app, address);
+    if (_payOnlineSelected(app)) return _payOnline(app, address);
     setState(() => _placing = true);
     try {
       final id = await app.placeOrder(customerName: address.name, phoneNo: address.phone, address: address, notes: _note.text.trim());
@@ -183,7 +190,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final app = context.watch<AppState>();
     final lines = app.cartLines;
     final phone = app.phone ?? '';
-    final online = _method == PayMethod.online && app.settings.onlinePaymentAvailable;
+    final online = _payOnlineSelected(app);
+    final canPay = app.settings.codAvailable || app.settings.onlinePaymentAvailable;
+    final total = rupees(app.cartTotalFor(payOnline: online));
 
     if (lines.isEmpty && !_placing) {
       return const Scaffold(
@@ -322,38 +331,40 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               title: 'Payment Method',
               child: Column(
                 children: [
-                  _PayOption(
-                    icon: Icons.payments_outlined,
-                    title: 'Cash on Delivery (COD)',
-                    subtitle: 'Pay when you receive your order',
-                    selected: _method == PayMethod.cod,
-                    onTap: _placing ? null : () => setState(() => _method = PayMethod.cod),
-                  ),
+                  if (!canPay) const Text('No payment method is available right now. Please call the store.', style: TextStyle(color: Brand.red)),
+                  if (app.settings.codAvailable)
+                    _PayOption(
+                      icon: Icons.payments_outlined,
+                      title: 'Cash on Delivery (COD)',
+                      subtitle: 'Pay when you receive your order',
+                      selected: !online,
+                      onTap: _placing ? null : () => setState(() => _picked = PayMethod.cod),
+                    ),
                   if (app.settings.onlinePaymentAvailable) ...[
-                    const SizedBox(height: 10),
+                    if (app.settings.codAvailable) const SizedBox(height: 10),
                     _PayOption(
                       icon: Icons.account_balance_outlined,
                       title: 'Pay Online',
                       subtitle: 'UPI, cards, netbanking, wallets (Razorpay)',
-                      selected: _method == PayMethod.online,
-                      onTap: _placing ? null : () => setState(() => _method = PayMethod.online),
+                      selected: online,
+                      onTap: _placing ? null : () => setState(() => _picked = PayMethod.online),
                     ),
                   ],
                 ],
               ),
             ),
           ),
-          _pad(PriceSummary(app: app)),
+          _pad(PriceSummary(app: app, payOnline: online)),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
             child: Pulse(
               scale: 1.03,
               child: GradientButton(
-                label: online ? 'Pay ${rupees(app.cartTotal)}  &  Place Order' : 'Place Order (COD)  ·  ${rupees(app.cartTotal)}',
+                label: online ? 'Pay $total  &  Place Order' : 'Place Order (COD)  ·  $total',
                 icon: Icons.check_circle_outline,
                 height: 58,
                 loading: _placing,
-                onPressed: app.addresses.isEmpty || !app.canCheckout ? null : () => _place(app),
+                onPressed: app.addresses.isEmpty || !app.canCheckout || !canPay ? null : () => _place(app),
               ),
             ),
           ),

@@ -20,9 +20,15 @@ const SCOPES = {
   cancelled: ['Cancelled', 'Rejected'],
 };
 
+// Order JSON without what the store keeps to itself: commissions and the rider's pay.
+const forCustomer = (order) => {
+  const { riderPayout: _r, ...o } = withoutCommission(order.toJSON());
+  return o;
+};
+
 // Order JSON for the app, with the delivery partner's name and phone once one is assigned.
 const withRider = async (order) => {
-  const o = withoutCommission(order.toJSON());
+  const o = forCustomer(order);
   o.canCancel = o.status === 'Placed';
   o.deliveryPerson = null;
   if (o.deliveryPersonId) {
@@ -171,7 +177,7 @@ router.get(
       Order.countDocuments(filter),
     ]);
     // The list has no rider lookup; open the order for that.
-    res.json({ orders: orders.map((o) => ({ ...withoutCommission(o.toJSON()), canCancel: o.status === 'Placed' })), total, page, limit });
+    res.json({ orders: orders.map((o) => ({ ...forCustomer(o), canCancel: o.status === 'Placed' })), total, page, limit });
   },
 );
 

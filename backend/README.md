@@ -213,8 +213,8 @@ Base URL: `http://localhost:5000`. 🔓 = public, 🛡 = admin, 🛵 = delivery,
 
 | Method | Path | Auth | Body |
 |---|---|---|---|
-| GET | `/api/admin/settings` | 🛡 | `{ storeName, logo, phone, email, address, minOrderValue, deliveryCharge, deliveryChargeMode, commissionPercent, freeDeliveryAbove, openingTime, closingTime, isOpen }` |
-| PUT | `/api/admin/settings` | 🛡 | Any of those fields (`HH:mm` times, 10-digit phone). `deliveryChargeMode`: `excluded` (added at checkout) or `included` (in the prices, never added). `commissionPercent`: default vendor commission, 0 to 100 |
+| GET | `/api/admin/settings` | 🛡 | `{ storeName, logo, phone, email, address, storeLat, storeLng, deliveryRadiusKm, minOrderValue, minOrderSlabs[{ upToKm, minOrder, cutoffTime }], isDeliveryChargeEnabled, deliveryCharge, deliveryChargeSlabs[{ upToKm, amount, cod, online }], riderPayoutSlabs[{ upToKm, amount }], surcharges[{ name, amount, cod, online }], enabledPaymentMethods{ cod, online }, referralRewardFriend, referralRewardReferrer, isBirthdayOfferEnabled, birthdayCouponAmount, deliveryChargeMode, commissionPercent, freeDeliveryAbove, openingTime, closingTime, isOpen, onlinePaymentsReady }` |
+| PUT | `/api/admin/settings` | 🛡 | Any of those fields (`HH:mm` times, 10-digit phone). `deliveryChargeMode`: `excluded` (added at checkout) or `included` (in the prices, never added). `commissionPercent`: default vendor commission, 0 to 100. Distance rules are in `src/lib/charges.js`; `minOrderValue` / `deliveryCharge` apply while there are no rows. The referral and birthday values are only stored: there are no coupons yet |
 | POST | `/api/admin/settings/logo` | 🛡 | `multipart/form-data` with field `image`. Sets `logo` |
 | GET | `/api/admin/profile` | 🛡 | The signed-in admin |
 | PUT | `/api/admin/profile` | 🛡 | `{ name?, phone? }` (email and password are changed in Firebase) |
@@ -269,7 +269,7 @@ Orders remember each item's vendor (`items[].vendorId`, copied at order time) an
 |---|---|---|---|
 | GET | `/api/delivery/me` | 🛵 | The signed-in delivery person (includes `online`) |
 | PATCH | `/api/delivery/me/online` | 🛵 | `{ online: true \| false }`, the dashboard's Online / Offline switch. Returns the updated person |
-| GET | `/api/delivery/summary` | 🛵 | Dashboard and history numbers: `{ date, online, active: { total, assigned, pickedUp, outForDelivery }, today: { delivered, codCollected }, totalDelivered }`. `assigned` = not picked up yet. "Today" counts by delivery time (store timezone) |
+| GET | `/api/delivery/summary` | 🛵 | Dashboard and history numbers: `{ date, online, active: { total, assigned, pickedUp, outForDelivery }, today: { delivered, codCollected, earnings }, totalDelivered, totalEarnings }`. `assigned` = not picked up yet. "Today" counts by delivery time (store timezone) |
 | GET | `/api/delivery/orders?scope=active` | 🛵 | Open orders assigned to me, oldest first. Optional `status=Picked Up\|Out for Delivery` for the tabs, `q` to search |
 | GET | `/api/delivery/orders?scope=history&days=30` | 🛵 | My delivered orders, newest delivery first, each with `deliveredAt`. `date=YYYY-MM-DD` (store-local day) instead of `days`; `q` matches order ID, customer name or phone. Filters on the delivery time, not the order time |
 | GET | `/api/delivery/orders/:id` | 🛵 | `{ order, items, customer, pickup: { storeName, phone, address }, codAmount, deliveredAt }`. `items` adds each product's `image` and `category { id, name, emoji }`. `404` if not mine |
@@ -288,7 +288,7 @@ Mounted at `/api/customer`. See **Customer API** at the end of this file.
 | `users` | `u-…` customer, `d-…` delivery, `v-…` vendor, `adm-…` admin | `role`, `firebaseUid`, `name`, `phone`, `email`, `active`, `addresses[{ id, label, name, phone, house, area, line, city, state, pincode, isDefault }]` (customer), `area`, `loginCreated`, `online` (delivery), `shopName`, `approval`, `note` (vendor), `title` (admin), `joinedAt` |
 | `categories` | `cat-…` | `name`, `emoji`, `image`, `description`, `active`, `sortOrder` |
 | `products` | `p-…` | `name`, `categoryId`, `price`, `description`, `image`, `available`, `active`, `createdAt`, `vendorId` (null = ClickMark24's own), `disabledByAdmin` |
-| `orders` | `CM24049`… | `customerId`, `customerName`, `phone`, `address` (same fields as a saved address; `line` is always set, built from `house, area` when missing), `notes`, `items[{ productId, name, size, price, qty, vendorId, commissionPercent, commission }]`, `vendorIds`, `subtotal`, `deliveryCharge`, `total`, `paymentMethod: COD\|Online`, `paymentStatus: pending\|paid\|failed\|refunded`, `razorpayOrderId`, `razorpayPaymentId`, `paidAt`, `status`, `deliveryPersonId`, `history[{ status, at, by, byUserId, note }]`, `createdAt` |
+| `orders` | `CM24049`… | `customerId`, `customerName`, `phone`, `address` (same fields as a saved address; `line` is always set, built from `house, area` when missing), `notes`, `items[{ productId, name, size, price, qty, vendorId, commissionPercent, commission }]`, `vendorIds`, `subtotal`, `deliveryCharge`, `surcharges[{ name, amount }]`, `distanceKm`, `riderPayout` (hidden from customers), `total`, `paymentMethod: COD\|Online`, `paymentStatus: pending\|paid\|failed\|refunded`, `razorpayOrderId`, `razorpayPaymentId`, `paidAt`, `status`, `deliveryPersonId`, `history[{ status, at, by, byUserId, note }]`, `createdAt` |
 | `enquiries` | `e-…` | `name`, `phone`, `city`, `state`, `message`, `status`, `notes`, `createdAt` |
 | `settings` | `store` (single document) | See *settings* above |
 | `checkouts` | `co-…` | Online payments in progress: the priced cart, `amount` (paise), `razorpayOrderId`, `razorpayPaymentId`, `status: created\|paid\|failed`, `orderId` once placed |
@@ -331,7 +331,7 @@ Used by the Flutter customer app (`customer_app/`). Code: `src/routes/customer.j
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| GET | `/store` | Store name, phone, open/closed, timings, `minOrderValue`, `deliveryCharge`, `deliveryChargeMode`, `freeDeliveryAbove`, `paymentMethods: ["COD"]` |
+| GET | `/store` | Store name, phone, open/closed, timings, `minOrderValue`, `minOrderSlabs`, `deliveryCharge`, `deliveryChargeSlabs`, `surcharges`, `storeLat`, `storeLng`, `deliveryChargeMode`, `freeDeliveryAbove`, `paymentMethods: ["COD"]` |
 | GET | `/categories` | Active categories by sort order, each with `productCount` |
 | GET | `/products?categoryId=&q=&inStock=true&sort=popular\|price_asc\|price_desc\|name` | Enabled products in active categories. Out-of-stock items are included (`available: false`) unless `inStock=true` |
 | GET | `/products/:id` | One product plus `related` (up to 6 from the same category). Disabled → `404` |

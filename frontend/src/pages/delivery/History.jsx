@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bike, CalendarDays, CircleCheck, Eye, Package, Phone, Search, UserRound, WalletMinimal, X } from 'lucide-react';
+import { Bike, CalendarDays, CircleCheck, Eye, IndianRupee, Package, Phone, Search, UserRound, WalletMinimal, X } from 'lucide-react';
 import { BackButton, BellButton, LoadError, Loading, Sheet, TopBar, formatStamp, localYmd } from '../../components/delivery/kit';
 import { useApiData, useDebounced } from '../../components/delivery/useDeliveryApi';
 import { formatCurrency, formatDate, phoneFmt } from '../../lib/format';
@@ -30,7 +30,7 @@ export default function DeliveryHistory() {
       </TopBar>
 
       <Sheet>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Stat icon={CircleCheck} tone="bg-green-50 text-green-600" value={s ? s.today.delivered : '–'} label="Delivered Today" />
           <Stat
             icon={WalletMinimal}
@@ -39,6 +39,7 @@ export default function DeliveryHistory() {
             label="COD Collected Today"
           />
           <Stat icon={CalendarDays} tone="bg-violet-50 text-violet-600" value={s ? s.totalDelivered : '–'} label="Total Delivered" />
+          <Stat icon={IndianRupee} tone="bg-amber-50 text-amber-600" value={s ? formatCurrency(s.today.earnings) : '–'} label={`Earned Today${s ? ` · ${formatCurrency(s.totalEarnings)} total` : ''}`} />
         </div>
 
         <div className="mt-3 flex gap-2">

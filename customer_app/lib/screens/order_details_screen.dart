@@ -185,6 +185,7 @@ class OrderDetailsScreen extends StatelessWidget {
                 children: [
                   SummaryRow('Item Total (${o.itemCount} Items)', rupees(o.subtotal)),
                   SummaryRow('Delivery Charge', o.deliveryCharge == 0 ? 'FREE' : rupees(o.deliveryCharge)),
+                  for (final c in o.surcharges) SummaryRow(c.name, rupees(c.amount)),
                   const SizedBox(height: 4),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),

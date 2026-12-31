@@ -184,7 +184,7 @@ class CartScreen extends StatelessWidget {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  'Minimum order is ${rupees(app.settings.minOrderValue)}. Add ${rupees(app.belowMinimum)} more to place your order.',
+                                  'Minimum order is ${rupees(app.minOrder)}. Add ${rupees(app.belowMinimum)} more to place your order.',
                                   style: const TextStyle(color: Brand.brownDark, fontWeight: FontWeight.w600),
                                 ),
                               ),
@@ -215,7 +215,7 @@ class CartScreen extends StatelessWidget {
                     ],
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                      child: PriceSummary(app: app),
+                      child: PriceSummary(app: app, payOnline: app.payOnlineByDefault),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -273,14 +273,16 @@ class CartScreen extends StatelessWidget {
   }
 }
 
-/// Item total, delivery charge and total, used on Cart and Checkout.
+/// Item total, delivery charge, extra charges and total, used on Cart and Checkout.
 class PriceSummary extends StatelessWidget {
   final AppState app;
-  const PriceSummary({super.key, required this.app});
+  final bool payOnline; // some charges depend on the payment method
+  const PriceSummary({super.key, required this.app, required this.payOnline});
 
   @override
   Widget build(BuildContext context) {
     final s = app.settings;
+    final deliveryCharge = app.deliveryChargeFor(payOnline: payOnline);
     final saved = app.cartLines.fold(0, (sum, l) => sum + l.saved);
     final remaining = s.freeDeliveryAbove - app.subtotal;
     return SectionCard(
@@ -295,11 +297,15 @@ class PriceSummary extends StatelessWidget {
             'Delivery Charge',
             app.deliveryIncluded
                 ? 'Included in price'
-                : app.deliveryCharge == 0
+                : deliveryCharge == 0
                 ? 'FREE'
-                : rupees(app.deliveryCharge),
-            color: app.deliveryCharge == 0 ? Brand.green : null,
+                : rupees(deliveryCharge),
+            color: deliveryCharge == 0 ? Brand.green : null,
           ),
+          for (final c in s.extraCharges(payOnline: payOnline)) ...[
+            const Divider(height: 1, color: Color(0xFFF3E8DC)),
+            SummaryRow(c.name, rupees(c.amount)),
+          ],
           if (saved > 0) ...[
             const Divider(height: 1, color: Color(0xFFF3E8DC)),
             SummaryRow('You Save (on MRP)', '– ${rupees(saved)}', color: Brand.green),
@@ -316,7 +322,7 @@ class PriceSummary extends StatelessWidget {
                   const Expanded(
                     child: Text('Total Amount', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                   ),
-                  AnimatedAmount(app.cartTotal, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                  AnimatedAmount(app.cartTotalFor(payOnline: payOnline), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
                 ],
               ),
             ),

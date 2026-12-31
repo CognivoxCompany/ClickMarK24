@@ -294,6 +294,12 @@ export default function OrderDetails() {
                   <dt>Delivery Charge</dt>
                   <dd>{order.deliveryCharge ? formatCurrency(order.deliveryCharge) : 'Free'}</dd>
                 </div>
+                {order.surcharges?.map((s) => (
+                  <div key={s.name} className="flex justify-between text-slate-800">
+                    <dt>{s.name}</dt>
+                    <dd>{formatCurrency(s.amount)}</dd>
+                  </div>
+                ))}
                 <div className="flex justify-between rounded-xl bg-[#fdf0e1] px-4 py-3 text-xl font-bold text-[#3a1605]">
                   <dt>Total Amount</dt>
                   <dd>{formatCurrency(order.total)}</dd>
@@ -306,6 +312,18 @@ export default function OrderDetails() {
                     {paymentMethodLabel(order) === 'Online' ? 'Paid online (Razorpay)' : 'Cash on Delivery'} · {paymentStatusLabel(order)}
                   </dd>
                 </div>
+                {order.distanceKm != null && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Distance from shop</dt>
+                    <dd className="font-semibold text-slate-900">{order.distanceKm} km</dd>
+                  </div>
+                )}
+                {order.riderPayout > 0 && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Rider payout</dt>
+                    <dd className="font-semibold text-slate-900">{formatCurrency(order.riderPayout)}</dd>
+                  </div>
+                )}
                 {order.razorpayPaymentId && (
                   <div className="flex justify-between gap-3">
                     <dt>Razorpay payment</dt>

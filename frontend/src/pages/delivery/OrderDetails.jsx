@@ -220,6 +220,12 @@ export default function DeliveryOrderDetails() {
                   <span className="font-semibold text-slate-900">{formatCurrency(order.deliveryCharge)}</span>
                 </li>
               )}
+              {order.surcharges?.map((s) => (
+                <li key={s.name} className="flex justify-between py-2 text-sm text-slate-600">
+                  <span>{s.name}</span>
+                  <span className="font-semibold text-slate-900">{formatCurrency(s.amount)}</span>
+                </li>
+              ))}
             </ul>
           </section>
 
@@ -238,7 +244,11 @@ export default function DeliveryOrderDetails() {
               </>
             )}
           </section>
-
+          {order.riderPayout > 0 && (
+            <p className="flex justify-between rounded-2xl bg-green-50 px-4 py-3 font-bold text-green-800">
+              <span>Your earning for this delivery</span> <span>{formatCurrency(order.riderPayout)}</span>
+            </p>
+          )}
         </div>
 
         <div className="min-w-0 space-y-3">

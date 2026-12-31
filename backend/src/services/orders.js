@@ -13,6 +13,7 @@ import { gateway } from '../lib/razorpay.js';
 import { notifyOrderStatus } from '../lib/push.js';
 import { hiddenVendorIds } from '../lib/vendors.js';
 import { deliveryRangeCheck } from '../lib/geo.js';
+import { deliveryFee, distanceFromShop, extraCharges, minimumOrder, riderPayout, storeClock, time12 } from '../lib/charges.js';
 import { commissionOn, rateFor } from '../lib/commission.js';
 
 const byLabel = (user) =>
@@ -69,13 +70,17 @@ export const assignDelivery = async (orderId, deliveryPersonId) => {
 };
 
 // Prices a cart from the database (never trust prices sent by the app).
-// items: [{ productId, qty, size? }] · enforceStoreRules: store open + minimum order + delivery radius
-// (off for admin phone orders) · address: the delivery address, checked against the delivery radius.
-// Returns { lines, subtotal, deliveryCharge, total } in rupees.
-export const priceCart = async (items, { enforceStoreRules = true, address = null } = {}) => {
+// items: [{ productId, qty, size? }] · enforceStoreRules: store open + payment method on + minimum order +
+// last order time + delivery radius (off for admin phone orders) · address: the delivery address; its distance
+// from the shop decides the delivery charge, minimum order and rider payout · paymentMethod: COD | Online.
+// Returns { lines, subtotal, deliveryCharge, surcharges, distanceKm, riderPayout, total } in rupees.
+export const priceCart = async (items, { enforceStoreRules = true, address = null, paymentMethod = 'COD' } = {}) => {
   const settings = await getSettings();
   if (enforceStoreRules && !settings.isOpen) throw conflict('The store is closed right now. Please order later.');
   if (enforceStoreRules) {
+    const { cod, online } = settings.enabledPaymentMethods;
+    if (paymentMethod === 'COD' && !cod) throw conflict('Cash on Delivery is not available right now. Please pay online.');
+    if (paymentMethod === 'Online' && !online) throw conflict('Online payment is not available right now. Please choose Cash on Delivery.');
     const range = deliveryRangeCheck(settings, address);
     if (range && range.distanceKm === null) {
       throw badRequest(`We deliver within ${range.radiusKm} km of the shop. Set your address location with "Use my current location" so we can check the distance.`);
@@ -137,20 +142,33 @@ export const priceCart = async (items, { enforceStoreRules = true, address = nul
   }
 
   const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
-  if (enforceStoreRules && settings.minOrderValue && subtotal < settings.minOrderValue) {
-    throw badRequest(`Minimum order value is ₹${settings.minOrderValue}`);
+  const km = distanceFromShop(settings, address);
+  if (enforceStoreRules) {
+    const { minOrder, cutoffTime } = minimumOrder(settings, km);
+    const forDistance = settings.minOrderSlabs.length && km !== null ? ` for your distance (${km.toFixed(1)} km)` : '';
+    if (subtotal < minOrder) throw badRequest(`Minimum order value is ₹${minOrder}${forDistance}`);
+    if (cutoffTime && storeClock() > cutoffTime) throw conflict(`Orders${forDistance} are accepted only until ${time12(cutoffTime)}.`);
   }
   // Nothing is added when prices include delivery: for the whole store, or for every product in this cart.
   const included = settings.deliveryChargeMode === 'included' || allDeliveryIncluded;
   const free = included || (settings.freeDeliveryAbove > 0 && subtotal >= settings.freeDeliveryAbove);
-  const deliveryCharge = free ? 0 : settings.deliveryCharge;
-  return { lines, subtotal, deliveryCharge, total: subtotal + deliveryCharge };
+  const deliveryCharge = free ? 0 : deliveryFee(settings, km, paymentMethod);
+  const surcharges = extraCharges(settings, paymentMethod);
+  return {
+    lines,
+    subtotal,
+    deliveryCharge,
+    surcharges,
+    distanceKm: km === null ? null : Math.round(km * 100) / 100,
+    riderPayout: riderPayout(settings, km),
+    total: subtotal + deliveryCharge + surcharges.reduce((s, x) => s + x.amount, 0),
+  };
 };
 
 // Builds a Cash on Delivery order.
 // customer: { id?, name, phone } · address: Order address fields (line or house) · createdBy: { label: 'Customer', userId }
 export const buildOrder = async ({ items, customer, address, notes, createdBy, enforceStoreRules = true }) => {
-  const { lines, subtotal, deliveryCharge, total } = await priceCart(items, { enforceStoreRules, address });
+  const { lines, ...amounts } = await priceCart(items, { enforceStoreRules, address });
   const now = new Date();
 
   return Order.create({
@@ -161,9 +179,7 @@ export const buildOrder = async ({ items, customer, address, notes, createdBy, e
     address: { ...address, line: addressLine(address) },
     notes: notes || '',
     items: lines,
-    subtotal,
-    deliveryCharge,
-    total,
+    ...amounts,
     paymentMethod: 'COD',
     paymentStatus: 'pending',
     status: 'Placed',
@@ -176,8 +192,8 @@ export const buildOrder = async ({ items, customer, address, notes, createdBy, e
 // Online payment, step 1: price the cart, open a Razorpay order for that amount and remember the cart.
 // Returns the Checkout; the app opens Razorpay with checkout.razorpayOrderId and checkout.amount.
 export const startOnlineCheckout = async ({ items, customer, address, notes }) => {
-  const { lines, subtotal, deliveryCharge, total } = await priceCart(items, { address });
-  const amount = Math.round(total * 100);
+  const { lines, ...amounts } = await priceCart(items, { address, paymentMethod: 'Online' });
+  const amount = Math.round(amounts.total * 100);
   const _id = newId('co');
   const rzpOrder = await gateway.createOrder({ amount, receipt: _id, notes: { checkoutId: _id, customerId: customer.id } });
   if (rzpOrder.amount !== amount) throw conflict('Payment amount mismatch. Please try again.');
@@ -189,9 +205,7 @@ export const startOnlineCheckout = async ({ items, customer, address, notes }) =
     address: { ...address, line: addressLine(address) },
     notes: notes || '',
     items: lines,
-    subtotal,
-    deliveryCharge,
-    total,
+    ...amounts,
     amount,
     razorpayOrderId: rzpOrder.id,
   });
@@ -223,6 +237,9 @@ export const placePaidCheckout = async (checkout, paymentId, by = 'Customer') =>
       items: c.items,
       subtotal: c.subtotal,
       deliveryCharge: c.deliveryCharge,
+      surcharges: c.surcharges,
+      distanceKm: c.distanceKm,
+      riderPayout: c.riderPayout,
       total: c.total,
       paymentMethod: 'Online',
       paymentStatus: 'paid',

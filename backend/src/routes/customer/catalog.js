@@ -5,6 +5,7 @@ import { escapeRegex, idParam, validate } from '../../middleware/validate.js';
 import { Category } from '../../models/Category.js';
 import { Product } from '../../models/Product.js';
 import { getSettings } from '../../models/Settings.js';
+import { deliveryFee } from '../../lib/charges.js';
 import { onlinePaymentsEnabled } from '../../lib/razorpay.js';
 import { visibleVendorFilter } from '../../lib/vendors.js';
 
@@ -16,6 +17,8 @@ const activeCategoryIds = async () => (await Category.find({ active: true }, { _
 // GET /api/customer/store: what the app needs before checkout (no private admin fields).
 router.get('/store', async (_req, res) => {
   const s = await getSettings();
+  const included = s.deliveryChargeMode === 'included';
+  const { cod, online } = s.enabledPaymentMethods;
   res.json({
     storeName: s.storeName,
     logo: s.logo,
@@ -25,12 +28,18 @@ router.get('/store', async (_req, res) => {
     openingTime: s.openingTime,
     closingTime: s.closingTime,
     minOrderValue: s.minOrderValue,
-    // 0 when prices include delivery, so older app versions don't add it either.
-    deliveryCharge: s.deliveryChargeMode === 'included' ? 0 : s.deliveryCharge,
+    minOrderSlabs: s.minOrderSlabs,
+    // 0 when prices include delivery, so older app versions don't add it either. With distance rows this is the
+    // nearest one, for older versions and addresses without a location; newer versions use the rows.
+    deliveryCharge: included ? 0 : deliveryFee(s, null, 'COD'),
+    deliveryChargeSlabs: included || !s.isDeliveryChargeEnabled ? [] : s.deliveryChargeSlabs,
     deliveryChargeMode: s.deliveryChargeMode,
     freeDeliveryAbove: s.freeDeliveryAbove,
     deliveryRadiusKm: s.storeLat != null && s.storeLng != null ? s.deliveryRadiusKm : 0,
-    paymentMethods: onlinePaymentsEnabled() ? ['COD', 'Online'] : ['COD'],
+    storeLat: s.storeLat,
+    storeLng: s.storeLng,
+    surcharges: s.surcharges,
+    paymentMethods: [...(cod ? ['COD'] : []), ...(online && onlinePaymentsEnabled() ? ['Online'] : [])],
   });
 });
 

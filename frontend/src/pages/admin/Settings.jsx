@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Bike, Clock, Percent, CloudUpload, ShoppingBag, Crosshair, ExternalLink, Eye, EyeOff, Info, LayoutGrid, Lock, Mail, MapPin, Menu, Phone, RotateCcw, Save, Search, ShoppingCart, Store, User, X } from 'lucide-react';
+import { Bike, Clock, Percent, CloudUpload, ShoppingBag, Eye, EyeOff, Info, LayoutGrid, Lock, Mail, MapPin, Menu, Phone, RotateCcw, Save, Search, ShoppingCart, Store, User, X } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { useAuth } from '../../context/AuthContext';
 import { Toggle } from '../../components/ui';
 import { useAdminApi } from '../../lib/useAdminApi';
+import DeliverySettings from './DeliverySettings';
 
 // Design: Admin_Ui/ClickMark24 Store Settings Dashboard.png
 
@@ -12,6 +13,7 @@ const inputCls = 'w-full rounded-xl bg-white px-4 py-2.5 text-[17px] text-slate-
 
 const TABS = [
   { key: 'store', label: 'Store Settings', icon: Store },
+  { key: 'delivery', label: 'Delivery & Payments', icon: Bike },
   { key: 'profile', label: 'Admin Profile', icon: User },
   { key: 'password', label: 'Change Password', icon: Lock },
 ];
@@ -69,47 +71,18 @@ function TimeSelect({ value, onChange, label }) {
   );
 }
 
-// "28.62730, 77.37250" -> { lat, lng }, or null when it isn't a valid position.
-const parseLatLng = (text) => {
-  const m = String(text || '').trim().match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
-  if (!m) return null;
-  const lat = Number(m[1]);
-  const lng = Number(m[2]);
-  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
-};
-const latLngText = (lat, lng) => (lat != null && lng != null ? `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}` : '');
-
-const GEO_ERRORS = {
-  1: 'Location permission was refused. Allow location for this site in the browser and try again.',
-  2: 'Your location could not be found. Turn on location (GPS / Wi-Fi) and try again.',
-  3: 'Finding your location took too long. Try again.',
+// "₹40" or "₹40 – ₹100" for distance rows; the single value while there are no rows.
+const amountRange = (amounts, single) => {
+  const list = amounts?.length ? amounts : [single || 0];
+  const [min, max] = [Math.min(...list), Math.max(...list)];
+  return min === max ? `₹${min}` : `₹${min} – ₹${max}`;
 };
 
 function StoreTab({ settings, categories, onSave }) {
-  const [form, setForm] = useState({ ...settings, location: latLngText(settings.storeLat, settings.storeLng), deliveryRadiusKm: settings.deliveryRadiusKm ?? 0 });
+  const [form, setForm] = useState(settings);
   const [errors, setErrors] = useState({});
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [locating, setLocating] = useState(false);
-  const point = parseLatLng(form.location);
-
-  const useCurrentLocation = () => {
-    if (!navigator.geolocation) return setErrors({ ...errors, location: 'This browser cannot share its location.' });
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false);
-        setSaved(false);
-        setForm((f) => ({ ...f, location: latLngText(pos.coords.latitude, pos.coords.longitude) }));
-        setErrors((e) => ({ ...e, location: undefined }));
-      },
-      (err) => {
-        setLocating(false);
-        setErrors((e) => ({ ...e, location: GEO_ERRORS[err.code] || 'Could not get your location.' }));
-      },
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
-    );
-  };
 
   const set = (k) => (e) => {
     setSaved(false);
@@ -139,32 +112,13 @@ function StoreTab({ settings, categories, onSave }) {
     if (!/^\d{10}$/.test(form.phone)) errs.phone = '10 digits';
     if (!/^\S+@\S+\.\S+$/.test(form.email || '')) errs.email = 'Enter a valid email';
     if (!form.address?.trim()) errs.address = 'Required';
-    if (form.minOrderValue === '') errs.minOrderValue = 'Required';
-    if (form.deliveryCharge === '') errs.deliveryCharge = 'Required';
-    if (form.location?.trim() && !point) errs.location = 'Enter latitude, longitude (e.g. 28.627300, 77.372500)';
-    const radius = Number(form.deliveryRadiusKm) || 0;
-    if (radius > 100) errs.deliveryRadiusKm = 'Max 100 km';
-    else if (radius > 0 && !point) errs.location = 'Set the shop location to use a delivery distance';
     setErrors(errs);
     if (Object.keys(errs).length) return;
     const commission = Number(form.commissionPercent) || 0;
     if (commission > 100) return setErrors({ commissionPercent: '0 to 100' });
-    const { location: _l, ...rest } = form;
     setSaving(true);
     try {
-      await onSave({
-        ...rest,
-        storeName: form.storeName.trim(),
-        address: form.address.trim(),
-        storeLat: point?.lat ?? null,
-        storeLng: point?.lng ?? null,
-        deliveryRadiusKm: radius,
-        minOrderValue: Number(form.minOrderValue),
-        deliveryCharge: Number(form.deliveryCharge),
-        freeDeliveryAbove: Number(form.freeDeliveryAbove) || 0,
-        deliveryChargeMode: form.deliveryChargeMode || 'excluded',
-        commissionPercent: commission,
-      });
+      await onSave({ ...form, storeName: form.storeName.trim(), address: form.address.trim(), commissionPercent: commission });
       setSaved(true);
     } catch (e) {
       setErrors({ form: e.message });
@@ -247,98 +201,6 @@ function StoreTab({ settings, categories, onSave }) {
               </div>
             </div>
 
-            <div>
-              <Label required={false} error={errors.location}>Shop Location (GPS)</Label>
-              <IconInput icon={MapPin}>
-                <input value={form.location || ''} onChange={set('location')} placeholder="latitude, longitude" className={bare} aria-label="Shop location latitude, longitude" />
-              </IconInput>
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                <button
-                  type="button"
-                  onClick={useCurrentLocation}
-                  disabled={locating}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#fbe3d3] px-3 py-1.5 font-semibold text-[#7a2e14] hover:bg-[#f8d4bd] disabled:opacity-60"
-                >
-                  <Crosshair className="h-4 w-4" /> {locating ? 'Finding location…' : 'Use current location'}
-                </button>
-                {point && (
-                  <a href={`https://www.google.com/maps?q=${point.lat},${point.lng}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-[#d9662a] hover:underline">
-                    View on map <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-                )}
-              </div>
-              <p className="mt-1 text-sm text-slate-500">Use it while you are at the shop, or paste the position from Google Maps.</p>
-            </div>
-            <div>
-              <Label required={false} error={errors.deliveryRadiusKm}>Delivery Distance (km)</Label>
-              <IconInput icon={Bike}>
-                <input
-                  inputMode="decimal"
-                  value={form.deliveryRadiusKm ?? ''}
-                  onChange={(e) => {
-                    setSaved(false);
-                    setForm({ ...form, deliveryRadiusKm: e.target.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1') });
-                  }}
-                  placeholder="0"
-                  className={bare}
-                />
-                <span className="pr-3 text-[17px] text-slate-700">km</span>
-              </IconInput>
-              <p className="mt-1 text-sm text-slate-500">
-                Orders are accepted only from addresses within this distance of the shop location. 0 = no limit.
-              </p>
-            </div>
-
-            <div>
-              <Label error={errors.minOrderValue}>Minimum Order Value (₹)</Label>
-              <IconInput icon={ShoppingCart}>
-                <span className="pl-3 text-[17px]">₹</span>
-                <input inputMode="numeric" value={form.minOrderValue ?? ''} onChange={num('minOrderValue')} className={bare} />
-              </IconInput>
-            </div>
-            <div>
-              <Label error={errors.deliveryCharge}>Delivery Charge (₹)</Label>
-              <div className="mb-2 grid grid-cols-2 gap-2">
-                {[
-                  ['excluded', 'Excluded', 'Added at checkout'],
-                  ['included', 'Included', 'Already in the prices'],
-                ].map(([value, title, text]) => {
-                  const on = (form.deliveryChargeMode || 'excluded') === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => {
-                        setSaved(false);
-                        setForm({ ...form, deliveryChargeMode: value });
-                      }}
-                      className={`rounded-xl px-3 py-2 text-left ring-1 ${on ? 'bg-[#fdf0e6] ring-2 ring-accent-500' : 'bg-white ring-slate-300 hover:bg-slate-50'}`}
-                    >
-                      <span className="block font-semibold text-slate-900">{title}</span>
-                      <span className="block text-sm text-slate-600">{text}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {form.deliveryChargeMode === 'included' && <p className="mb-2 text-sm text-slate-600">No delivery charge is added to any order while this is on.</p>}
-              <IconInput icon={Bike}>
-                <span className="pl-3 text-[17px]">₹</span>
-                <input inputMode="numeric" value={form.deliveryCharge ?? ''} onChange={num('deliveryCharge')} className={bare} />
-              </IconInput>
-              <p className="mt-1.5 flex flex-wrap items-center gap-2 whitespace-nowrap text-sm text-slate-600">
-                Free delivery above ₹
-                <input
-                  inputMode="numeric"
-                  value={form.freeDeliveryAbove ?? ''}
-                  onChange={num('freeDeliveryAbove')}
-                  placeholder="0"
-                  className="w-20 rounded-md px-2 py-0.5 ring-1 ring-slate-300 focus:outline-none focus:ring-2 focus:ring-accent-500"
-                  aria-label="Free delivery above"
-                />
-                <span className="text-slate-400">(0 = never)</span>
-              </p>
-            </div>
             <div>
               <Label required={false} error={errors.commissionPercent}>
                 Vendor Commission (%)
@@ -431,20 +293,26 @@ function StoreTab({ settings, categories, onSave }) {
               <div className="flex items-center gap-3 py-2">
                 <ShoppingCart className="h-5 w-5" />
                 <dt className="flex-1">Minimum Order</dt>
-                <dd className="font-medium">₹{form.minOrderValue || 0}</dd>
+                <dd className="font-medium">{amountRange(settings.minOrderSlabs?.map((r) => r.minOrder), settings.minOrderValue)}</dd>
               </div>
               <div className="flex items-center gap-3 py-2">
                 <Bike className="h-5 w-5" />
                 <dt className="flex-1">Delivery Charge</dt>
                 <dd className="font-medium">
-                  {form.deliveryChargeMode === 'included' ? 'Included in prices' : `₹${form.deliveryCharge || 0}`}
-                  {form.deliveryChargeMode !== 'included' && Number(form.freeDeliveryAbove) > 0 && <span className="text-sm text-slate-500"> (free above ₹{form.freeDeliveryAbove})</span>}
+                  {settings.isDeliveryChargeEnabled === false
+                    ? 'Free'
+                    : settings.deliveryChargeMode === 'included'
+                      ? 'Included in prices'
+                      : amountRange(settings.deliveryChargeSlabs?.map((r) => r.amount), settings.deliveryCharge)}
+                  {settings.isDeliveryChargeEnabled !== false && settings.deliveryChargeMode !== 'included' && settings.freeDeliveryAbove > 0 && (
+                    <span className="text-sm text-slate-500"> (free above ₹{settings.freeDeliveryAbove})</span>
+                  )}
                 </dd>
               </div>
               <div className="flex items-center gap-3 py-2">
                 <MapPin className="h-5 w-5" />
                 <dt className="flex-1">Delivery Area</dt>
-                <dd className="font-medium">{Number(form.deliveryRadiusKm) > 0 && point ? `Within ${Number(form.deliveryRadiusKm)} km` : 'No distance limit'}</dd>
+                <dd className="font-medium">{settings.deliveryRadiusKm > 0 && settings.storeLat != null ? `Within ${settings.deliveryRadiusKm} km` : 'No distance limit'}</dd>
               </div>
               <div className="flex items-center gap-3 py-2">
                 <Clock className="h-5 w-5" />
@@ -467,7 +335,7 @@ function StoreTab({ settings, categories, onSave }) {
         <button
           type="button"
           onClick={() => {
-            setForm({ ...settings, location: latLngText(settings.storeLat, settings.storeLng), deliveryRadiusKm: settings.deliveryRadiusKm ?? 0 });
+            setForm(settings);
             setErrors({});
             setSaved(false);
           }}
@@ -642,7 +510,7 @@ function PasswordTab() {
 }
 
 // Store settings live on the backend (/api/admin/settings): the customer app and order checks read them there.
-const SERVER_FIELDS = ['storeName', 'logo', 'phone', 'email', 'address', 'storeLat', 'storeLng', 'deliveryRadiusKm', 'minOrderValue', 'deliveryCharge', 'deliveryChargeMode', 'commissionPercent', 'freeDeliveryAbove', 'openingTime', 'closingTime', 'isOpen'];
+const STORE_FIELDS = ['storeName', 'logo', 'phone', 'email', 'address', 'commissionPercent', 'openingTime', 'closingTime', 'isOpen'];
 
 const dataUrlToFile = async (dataUrl) => {
   const blob = await (await fetch(dataUrl)).blob();
@@ -664,16 +532,17 @@ function useServerSettings(localSettings, saveLocal) {
     };
   }, [call]);
 
-  const save = async (form) => {
+  // Saves only the fields in `body` and returns the saved settings.
+  const save = async (body) => {
     if (state.error) throw new Error('The settings could not be loaded. Reload the page and try again.');
-    const body = Object.fromEntries(SERVER_FIELDS.map((k) => [k, form[k]]));
     if (String(body.logo || '').startsWith('data:')) {
       const r = await upload('/api/admin/settings/logo', 'image', await dataUrlToFile(body.logo));
-      body.logo = r.logo;
+      body = { ...body, logo: r.logo };
     }
     const s = await call('/api/admin/settings', { method: 'PUT', body });
     saveLocal(s);
     setState((x) => ({ ...x, settings: { ...x.settings, ...s } })); // so reopening this tab shows what was saved
+    return s;
   };
 
   return { ...state, save };
@@ -698,7 +567,7 @@ export default function Settings() {
         ))}
       </nav>
       <div className="min-w-0">
-        {tab === 'store' &&
+        {(tab === 'store' || tab === 'delivery') &&
           (server.loading ? (
             <p className="rounded-2xl bg-white/90 p-6 text-slate-600 shadow-sm ring-1 ring-black/5">Loading store settings…</p>
           ) : (
@@ -708,7 +577,11 @@ export default function Settings() {
                   Could not load the settings from the server ({server.error}). Reload the page before changing anything.
                 </p>
               )}
-              <StoreTab settings={server.settings} categories={categories} onSave={server.save} />
+              {tab === 'store' ? (
+                <StoreTab settings={server.settings} categories={categories} onSave={(form) => server.save(Object.fromEntries(STORE_FIELDS.map((k) => [k, form[k]])))} />
+              ) : (
+                <DeliverySettings settings={server.settings} onSave={server.save} />
+              )}
             </>
           ))}
         {tab === 'profile' && <ProfileTab profile={adminProfile} onSave={saveAdminProfile} />}

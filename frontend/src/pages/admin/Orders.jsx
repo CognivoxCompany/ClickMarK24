@@ -28,6 +28,7 @@ import { useData } from '../../context/DataContext';
 import { Button, ConfirmDialog, EmptyState, Field, Input, Modal, Select, Textarea } from '../../components/ui';
 import { NEXT_STATUS, ORDER_STATUSES, PAYMENT_STATUS_STYLES, STATUS_STYLES, paymentMethodLabel, paymentStatusLabel, paymentStatusOf, statusLabel } from '../../lib/constants';
 import { formatCurrency, timeAgo } from '../../lib/format';
+import { phoneOrderCharges } from '../../lib/charges';
 import { ResponsiveTable } from '../../components/admin/kit';
 
 // Design: Admin_Ui/ClickMark24 Orders Dashboard.png
@@ -167,8 +168,7 @@ function AddOrderModal({ onClose }) {
   );
   const items = choices.filter((c) => qty[c.key] > 0).map((c) => ({ ...c, qty: qty[c.key] }));
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-  const noCharge = settings.deliveryChargeMode === 'included' || items.every((i) => i.deliveryIncluded);
-  const deliveryCharge = noCharge || (settings.freeDeliveryAbove > 0 && subtotal >= settings.freeDeliveryAbove) ? 0 : Number(settings.deliveryCharge) || 0;
+  const charges = items.length ? phoneOrderCharges(settings, subtotal, items.every((i) => i.deliveryIncluded)) : 0;
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const save = async () => {
@@ -199,7 +199,7 @@ function AddOrderModal({ onClose }) {
       title="Add order (phone / walk-in)"
       footer={
         <>
-          <span className="mr-auto self-center font-semibold text-slate-900">Total {formatCurrency(subtotal + deliveryCharge)}</span>
+          <span className="mr-auto self-center font-semibold text-slate-900">Total {formatCurrency(subtotal + charges)}</span>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>

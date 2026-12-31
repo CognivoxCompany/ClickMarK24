@@ -60,6 +60,10 @@ const orderSchema = new mongoose.Schema(
     items: { type: [itemSchema], validate: (v) => v.length > 0 },
     subtotal: { type: Number, required: true },
     deliveryCharge: { type: Number, default: 0 },
+    // Extra charges at order time (rain, festival...), already in `total`.
+    surcharges: { type: [new mongoose.Schema({ name: String, amount: Number }, { _id: false })], default: [] },
+    distanceKm: { type: Number, default: null }, // shop to address; null when unknown
+    riderPayout: { type: Number, default: 0 }, // the rider's earning for this delivery; never sent to customers
     total: { type: Number, required: true },
     // COD: paymentStatus stays "pending" until the order is Delivered (cash collected), then "paid".
     // Online (Razorpay): the order is created only after the payment is confirmed, so it starts "paid".

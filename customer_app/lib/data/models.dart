@@ -1,5 +1,7 @@
 // Data models for the customer app. They match the JSON of the backend's /api/customer endpoints.
 
+import 'dart:math';
+
 import 'api.dart';
 
 int _int(Object? v) => v is num ? v.round() : int.tryParse('$v') ?? 0;
@@ -245,6 +247,8 @@ class Order {
   final List<OrderItem> items;
   final int subtotal;
   final int deliveryCharge;
+  final List<ExtraCharge> surcharges; // rain, festival... already in [total]
+  final int total;
   final DateTime createdAt;
   String status;
   String? deliveryPersonName;
@@ -262,6 +266,8 @@ class Order {
     required this.items,
     required this.subtotal,
     required this.deliveryCharge,
+    this.surcharges = const [],
+    required this.total,
     required this.createdAt,
     required this.status,
     required this.history,
@@ -282,6 +288,8 @@ class Order {
       items: [for (final i in (j['items'] as List? ?? const [])) OrderItem.fromJson(i as Map)],
       subtotal: _int(j['subtotal']),
       deliveryCharge: _int(j['deliveryCharge']),
+      surcharges: [for (final s in (j['surcharges'] as List? ?? const [])) ExtraCharge.fromJson(s as Map)],
+      total: _int(j['total']),
       createdAt: _date(j['createdAt']),
       status: _str(j['status']),
       history: [for (final h in (j['history'] as List? ?? const [])) StatusEvent.fromJson(h as Map)],
@@ -305,28 +313,71 @@ class Order {
         }
       : (isPaid ? 'Cash on Delivery · Paid' : 'Cash on Delivery (COD)');
 
-  int get total => subtotal + deliveryCharge;
   bool get canCancel => status == 'Placed';
   int get itemCount => items.fold(0, (s, i) => s + i.qty);
   bool get isClosed => status == 'Rejected' || status == 'Cancelled';
   bool get isActive => !isClosed && status != 'Delivered';
 }
 
+/// A charge added to every order (rain, festival...).
+class ExtraCharge {
+  final String name;
+  final int amount;
+  final bool cod;
+  final bool online;
+  const ExtraCharge({required this.name, required this.amount, this.cod = true, this.online = true});
+
+  factory ExtraCharge.fromJson(Map j) =>
+      ExtraCharge(name: _str(j['name']), amount: _int(j['amount']), cod: j['cod'] != false, online: j['online'] != false);
+}
+
+/// One distance row of the store's delivery fee or minimum order: applies up to [upToKm] from the shop.
+class DistanceRow {
+  final double upToKm;
+  final int amount;
+  final bool cod;
+  final bool online;
+  const DistanceRow({required this.upToKm, required this.amount, this.cod = true, this.online = true});
+
+  factory DistanceRow.fromJson(Map j, String amountKey) => DistanceRow(
+    upToKm: (j['upToKm'] as num?)?.toDouble() ?? 0,
+    amount: _int(j[amountKey]),
+    cod: j['cod'] != false,
+    online: j['online'] != false,
+  );
+
+  static List<DistanceRow> listFrom(Object? list, String amountKey) => [
+    for (final r in (list as List? ?? const [])) DistanceRow.fromJson(r as Map, amountKey),
+  ];
+}
+
+/// The delivery fee, minimum order and extra charges follow the same rules as the server (backend/src/lib/charges.js),
+/// which decides the final amounts when the order is placed.
 class StoreSettings {
   final String storeName;
   final String phone;
-  final int deliveryCharge;
+  final int deliveryCharge; // used while there are no [deliveryRows]
+  final List<DistanceRow> deliveryRows; // nearest first
+  final List<DistanceRow> minOrderRows; // nearest first
+  final List<ExtraCharge> surcharges;
+  final double? lat; // shop position
+  final double? lng;
   final int freeDeliveryAbove;
   final bool deliveryIncluded; // the store's prices already include delivery: no charge on any order
   final bool isOpen; // the admin's "Store is Open" switch (GET /api/customer/store)
-  final int minOrderValue; // the server refuses orders with a smaller item total
-  final List<String> paymentMethods; // ["COD"] or ["COD", "Online"] (Online only when Razorpay is set up)
+  final int minOrderValue; // the server refuses orders with a smaller item total (used while there are no [minOrderRows])
+  final List<String> paymentMethods; // "COD" and / or "Online" (Online only when Razorpay is set up)
 
   const StoreSettings({
     required this.storeName,
     required this.phone,
     required this.deliveryCharge,
     required this.freeDeliveryAbove,
+    this.deliveryRows = const [],
+    this.minOrderRows = const [],
+    this.surcharges = const [],
+    this.lat,
+    this.lng,
     this.deliveryIncluded = false,
     this.isOpen = true,
     this.minOrderValue = 0,
@@ -334,11 +385,38 @@ class StoreSettings {
   });
 
   bool get onlinePaymentAvailable => paymentMethods.contains('Online');
+  bool get codAvailable => paymentMethods.contains('COD');
+
+  /// Straight-line km from the shop, or null when either position is unknown.
+  double? distanceTo(Address? a) {
+    final (aLat, aLng, sLat, sLng) = (a?.lat, a?.lng, lat, lng);
+    if (aLat == null || aLng == null || sLat == null || sLng == null) return null;
+    double rad(double d) => d * pi / 180;
+    final h = pow(sin(rad(aLat - sLat) / 2), 2) + cos(rad(sLat)) * cos(rad(aLat)) * pow(sin(rad(aLng - sLng) / 2), 2);
+    return 2 * 6371 * asin(min(1, sqrt(h)));
+  }
+
+  /// The first row covering the distance; past the last row, the last one. Unknown distance: the nearest row.
+  static DistanceRow? _rowFor(Iterable<DistanceRow> rows, double? km) =>
+      rows.isEmpty ? null : (km == null ? rows.first : rows.where((r) => km <= r.upToKm).firstOrNull ?? rows.last);
+
+  int deliveryFee(double? km, {required bool payOnline}) =>
+      deliveryRows.isEmpty ? deliveryCharge : _rowFor(deliveryRows.where((r) => payOnline ? r.online : r.cod), km)?.amount ?? 0;
+
+  int minOrderFor(double? km) => _rowFor(minOrderRows, km)?.amount ?? minOrderValue;
+
+  List<ExtraCharge> extraCharges({required bool payOnline}) =>
+      [for (final s in surcharges) if (s.amount > 0 && (payOnline ? s.online : s.cod)) s];
 
   factory StoreSettings.fromJson(Map j) => StoreSettings(
     storeName: _str(j['storeName']).isEmpty ? 'Click Mart 24' : _str(j['storeName']),
     phone: _str(j['phone']),
     deliveryCharge: _int(j['deliveryCharge']),
+    deliveryRows: DistanceRow.listFrom(j['deliveryChargeSlabs'], 'amount'),
+    minOrderRows: DistanceRow.listFrom(j['minOrderSlabs'], 'minOrder'),
+    surcharges: [for (final s in (j['surcharges'] as List? ?? const [])) ExtraCharge.fromJson(s as Map)],
+    lat: (j['storeLat'] as num?)?.toDouble(),
+    lng: (j['storeLng'] as num?)?.toDouble(),
     freeDeliveryAbove: _int(j['freeDeliveryAbove']),
     deliveryIncluded: j['deliveryChargeMode'] == 'included',
     isOpen: j['isOpen'] != false,

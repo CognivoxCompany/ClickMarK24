@@ -49,16 +49,19 @@ router.patch('/me/online', validate({ body: z.object({ online: z.boolean() }) })
 router.get('/summary', async (req, res) => {
   const me = req.user._id;
   const today = startOfStoreDay();
-  const [active, todayDone, totalDelivered] = await Promise.all([
+  const [active, todayDone, allDone] = await Promise.all([
     Order.aggregate([
       { $match: { deliveryPersonId: me, status: { $in: ACTIVE_STATUSES } } },
       { $group: { _id: '$status', n: { $sum: 1 } } },
     ]),
     Order.aggregate([
       { $match: { deliveryPersonId: me, ...deliveredBetween(today, addDays(today, 1)) } },
-      { $group: { _id: null, n: { $sum: 1 }, cod: { $sum: { $cond: [{ $eq: ['$paymentMethod', 'Online'] }, 0, '$total'] } } } },
+      { $group: { _id: null, n: { $sum: 1 }, cod: { $sum: { $cond: [{ $eq: ['$paymentMethod', 'Online'] }, 0, '$total'] } }, earned: { $sum: '$riderPayout' } } },
     ]),
-    Order.countDocuments({ deliveryPersonId: me, status: 'Delivered' }),
+    Order.aggregate([
+      { $match: { deliveryPersonId: me, status: 'Delivered' } },
+      { $group: { _id: null, n: { $sum: 1 }, earned: { $sum: '$riderPayout' } } },
+    ]),
   ]);
   const count = (statuses) => active.filter((a) => statuses.includes(a._id)).reduce((s, a) => s + a.n, 0);
 
@@ -71,8 +74,9 @@ router.get('/summary', async (req, res) => {
       pickedUp: count(['Picked Up']),
       outForDelivery: count(['Out for Delivery']),
     },
-    today: { delivered: todayDone[0]?.n || 0, codCollected: todayDone[0]?.cod || 0 },
-    totalDelivered,
+    today: { delivered: todayDone[0]?.n || 0, codCollected: todayDone[0]?.cod || 0, earnings: todayDone[0]?.earned || 0 },
+    totalDelivered: allDone[0]?.n || 0,
+    totalEarnings: allDone[0]?.earned || 0,
   });
 });
 

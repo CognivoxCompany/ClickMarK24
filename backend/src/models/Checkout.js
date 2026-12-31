@@ -15,6 +15,9 @@ const checkoutSchema = new mongoose.Schema(
     items: { type: [mongoose.Schema.Types.Mixed], required: true }, // [{ productId, name, price, qty }]
     subtotal: { type: Number, required: true },
     deliveryCharge: { type: Number, default: 0 },
+    surcharges: { type: [mongoose.Schema.Types.Mixed], default: [] }, // [{ name, amount }]
+    distanceKm: { type: Number, default: null },
+    riderPayout: { type: Number, default: 0 },
     total: { type: Number, required: true }, // rupees
     amount: { type: Number, required: true }, // paise, as sent to Razorpay
     razorpayOrderId: { type: String, required: true, unique: true },

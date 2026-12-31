@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -8,14 +9,14 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'api.dart';
 
-/// Order-update push notifications (Firebase Cloud Messaging).
+/// Push notifications (Firebase Cloud Messaging): order updates, support replies, coupons and store news.
 ///
-/// The server sends a notification when the store or the delivery partner moves an order
-/// (backend/src/lib/push.js). This class:
+/// The server sends them (backend/src/lib/push.js) with data: `type` is order, support, coupon or notification,
+/// and orders carry `orderId`. This class:
 ///  - asks for the notification permission (Android 13+),
 ///  - registers this phone's FCM token with the server after sign-in, and removes it on sign-out,
 ///  - shows notifications that arrive while the app is open (Android hides those by default),
-///  - opens the order when a notification is tapped.
+///  - opens the right page when a notification is tapped.
 class PushService {
   PushService._();
   static final PushService instance = PushService._();
@@ -33,62 +34,61 @@ class PushService {
   String? _token;
   StreamSubscription<String>? _refreshSub;
 
-  /// Called with the order ID when a notification arrives while the app is open (refresh that order).
-  void Function(String orderId)? onOrderUpdate;
+  /// Called with the notification's data when one arrives while the app is open (refresh what it is about).
+  void Function(Map<String, dynamic> data)? onReceived;
 
-  /// Called with the order ID when the customer taps a notification.
-  void Function(String orderId)? onOpenOrder;
+  /// Called with the notification's data when the customer taps it.
+  void Function(Map<String, dynamic> data)? onOpen;
 
-  /// Order to open once the app has finished starting (it was launched by tapping a notification).
-  String? pendingOrderId;
+  /// What to open once the app has finished starting (it was launched by tapping a notification).
+  Map<String, dynamic>? _pending;
 
   Future<void> init() async {
     if (_ready || kIsWeb || Firebase.apps.isEmpty) return;
     try {
       await _local.initialize(
         settings: const InitializationSettings(android: AndroidInitializationSettings('ic_notification')),
-        onDidReceiveNotificationResponse: (r) => _open(r.payload),
+        onDidReceiveNotificationResponse: (r) => _open(r.payload == null ? const {} : jsonDecode(r.payload!) as Map<String, dynamic>),
       );
       await _local
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
           ?.createNotificationChannel(_channel);
 
       FirebaseMessaging.onMessage.listen(_showForeground);
-      FirebaseMessaging.onMessageOpenedApp.listen((m) => _open(m.data['orderId']));
+      FirebaseMessaging.onMessageOpenedApp.listen((m) => _open(m.data));
       final initial = await FirebaseMessaging.instance.getInitialMessage();
-      pendingOrderId = initial?.data['orderId'];
+      _pending = initial?.data;
       _ready = true;
     } catch (e) {
       debugPrint('Push setup failed: $e');
     }
   }
 
-  void _open(String? orderId) {
-    if (orderId == null || orderId.isEmpty) return;
-    if (onOpenOrder != null) {
-      onOpenOrder!(orderId);
+  void _open(Map<String, dynamic> data) {
+    if (data.isEmpty) return;
+    if (onOpen != null) {
+      onOpen!(data);
     } else {
-      pendingOrderId = orderId;
+      _pending = data;
     }
   }
 
-  /// Returns (once) the order a notification asked to open at launch.
-  String? takePendingOrder() {
-    final id = pendingOrderId;
-    pendingOrderId = null;
-    return id;
+  /// Returns (once) the data of the notification that launched the app.
+  Map<String, dynamic>? takePending() {
+    final data = _pending;
+    _pending = null;
+    return data;
   }
 
   Future<void> _showForeground(RemoteMessage m) async {
-    final orderId = m.data['orderId'];
-    if (orderId != null) onOrderUpdate?.call(orderId);
+    onReceived?.call(m.data);
     final n = m.notification;
     if (n == null) return;
     await _local.show(
       id: m.hashCode & 0x7fffffff,
       title: n.title,
       body: n.body,
-      payload: orderId,
+      payload: jsonEncode(m.data),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           _channel.id,

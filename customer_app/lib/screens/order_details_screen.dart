@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,7 +7,9 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/common.dart';
+import '../widgets/reviews.dart';
 import 'orders_screen.dart' show OrderStatusBadge, PaymentStatusPill, formatDateTime, formatTime;
+import 'support_chat_screen.dart';
 
 /// C14 Order Details & tracking.
 class OrderDetailsScreen extends StatelessWidget {
@@ -39,6 +40,17 @@ class OrderDetailsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _askToCancel(BuildContext context, AppState app, Order o) async {
+    final reason = await showDialog<String>(context: context, builder: (_) => const _CancelReasonDialog());
+    if (reason == null) return;
+    try {
+      await app.requestCancel(o, reason);
+      if (context.mounted) showToast(context, 'Request sent to the store');
+    } catch (e) {
+      if (context.mounted) showError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -48,7 +60,7 @@ class OrderDetailsScreen extends StatelessWidget {
         body: EmptyView(icon: Icons.search_off, title: 'Order not found'),
       );
     }
-    void callStore() => launchUrl(Uri(scheme: 'tel', path: app.settings.phone));
+    void help() => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportChatScreen()));
 
     return Scaffold(
       body: ListView(
@@ -58,7 +70,7 @@ class OrderDetailsScreen extends StatelessWidget {
             trailing: Padding(
               padding: const EdgeInsets.only(right: 8),
               child: OutlinedButton.icon(
-                onPressed: callStore,
+                onPressed: help,
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 38),
                   foregroundColor: Colors.white,
@@ -110,6 +122,7 @@ class OrderDetailsScreen extends StatelessWidget {
               child: Column(
                 children: [
                   _Stepper(order: o),
+                  if (o.cancelRequest != null && o.isActive) ...[const SizedBox(height: 14), _CancelRequestNote(o.cancelRequest!)],
                   if (o.deliveryPersonName != null && o.isActive) ...[
                     const SizedBox(height: 14),
                     _DeliveryPartner(name: o.deliveryPersonName!, phone: o.deliveryPersonPhone ?? ''),
@@ -141,6 +154,8 @@ class OrderDetailsScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(i.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                                if (i.comboName != null)
+                                  Text(i.comboName!, style: const TextStyle(color: Brand.orangeDark, fontWeight: FontWeight.w600)),
                                 Text('Qty: ${i.qty}', style: const TextStyle(color: Brand.muted)),
                               ],
                             ),
@@ -186,6 +201,7 @@ class OrderDetailsScreen extends StatelessWidget {
                   SummaryRow('Item Total (${o.itemCount} Items)', rupees(o.subtotal)),
                   SummaryRow('Delivery Charge', o.deliveryCharge == 0 ? 'FREE' : rupees(o.deliveryCharge)),
                   for (final c in o.surcharges) SummaryRow(c.name, rupees(c.amount)),
+                  if (o.discount > 0) SummaryRow('Coupon (${o.couponCode})', '– ${rupees(o.discount)}', color: Brand.green),
                   const SizedBox(height: 4),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
@@ -216,23 +232,23 @@ class OrderDetailsScreen extends StatelessWidget {
           if (o.status == 'Delivered')
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-              child: _RateOrder(orderId: o.id),
+              child: RateItems(order: o),
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Row(
               children: [
-                if (o.canCancel) ...[
+                if (o.canCancel || o.canRequestCancel) ...[
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () => _cancel(context, app, o),
+                      onPressed: () => o.canCancel ? _cancel(context, app, o) : _askToCancel(context, app, o),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(54),
                         foregroundColor: Brand.red,
                         side: const BorderSide(color: Brand.red),
                       ),
                       icon: const Icon(Icons.cancel_outlined),
-                      label: const Text('Cancel Order'),
+                      label: Text(o.canCancel ? 'Cancel Order' : 'Ask to Cancel'),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -280,7 +296,7 @@ class _Stepper extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'This order was ${order.status.toLowerCase()}. Call the store if you have any questions.',
+                'This order was ${order.status.toLowerCase()}. Contact the store if you have any questions.',
                 style: const TextStyle(color: Brand.red, fontWeight: FontWeight.w600),
               ),
             ),
@@ -443,54 +459,76 @@ class _RoundAction extends StatelessWidget {
   }
 }
 
-/// "How was your order?" with 5 tappable stars (saved on the phone for now).
-class _RateOrder extends StatelessWidget {
-  final String orderId;
-  const _RateOrder({required this.orderId});
+/// Asks why the order should be cancelled; returns the reason (may be empty), or null when closed.
+class _CancelReasonDialog extends StatefulWidget {
+  const _CancelReasonDialog();
 
-  static const _labels = ['', 'Poor', 'Okay', 'Good', 'Very good', 'Loved it!'];
+  @override
+  State<_CancelReasonDialog> createState() => _CancelReasonDialogState();
+}
+
+class _CancelReasonDialogState extends State<_CancelReasonDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Ask to cancel?'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('The store has already accepted this order, so it will decide. You will get a notification.'),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _reason,
+          maxLength: 200,
+          minLines: 1,
+          maxLines: 3,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(hintText: 'Reason (optional)'),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Keep Order')),
+      TextButton(
+        onPressed: () => Navigator.pop(context, _reason.text),
+        child: const Text('Send Request', style: TextStyle(color: Brand.red)),
+      ),
+    ],
+  );
+}
+
+class _CancelRequestNote extends StatelessWidget {
+  final CancelRequest request;
+  const _CancelRequestNote(this.request);
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    final stars = app.ratings[orderId] ?? 0;
+    final declined = request.status == 'declined';
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFFFFF4E0), Color(0xFFFDEBCF)]),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Brand.amber.withValues(alpha: 0.6)),
+        color: declined ? const Color(0xFFFFE4E6) : const Color(0xFFFFF4E0),
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(
+      child: Row(
         children: [
-          Text(
-            stars == 0 ? 'How was your order?' : 'Thanks for rating!',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            stars == 0 ? 'Tap a star to rate your order and delivery' : _labels[stars],
-            style: TextStyle(color: stars == 0 ? Brand.muted : Brand.orangeDark, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (var i = 1; i <= 5; i++)
-                GestureDetector(
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    app.rateOrder(orderId, i);
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: PopOnChange(
-                      trigger: i <= stars,
-                      child: Icon(i <= stars ? Icons.star_rounded : Icons.star_outline_rounded, size: 40, color: Brand.amber),
-                    ),
-                  ),
-                ),
-            ],
+          Icon(declined ? Icons.block : Icons.hourglass_top_rounded, color: declined ? Brand.red : Brand.orangeDark),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              declined
+                  ? 'The store could not cancel this order.${request.note.isEmpty ? '' : ' ${request.note}'}'
+                  : 'You asked to cancel this order. The store will answer soon.',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),

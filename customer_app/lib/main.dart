@@ -3,27 +3,38 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'data/push.dart';
+import 'screens/coupons_screen.dart';
+import 'screens/notifications_screen.dart';
 import 'screens/order_details_screen.dart';
 import 'screens/splash_screen.dart';
+import 'screens/support_chat_screen.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 
-/// Lets a tapped push notification open an order from anywhere in the app.
+/// Lets a tapped push notification open a page from anywhere in the app.
 final navigatorKey = GlobalKey<NavigatorState>();
 
-/// Opens an order's details (refreshing it first); used by notification taps.
-void openOrderFromNotification(String orderId) {
+/// Opens what a tapped notification is about: an order, the support chat, the coupons or the store's news.
+void openFromNotification(Map<String, dynamic> data) {
   final ctx = navigatorKey.currentContext;
   if (ctx == null) return;
   final app = Provider.of<AppState>(ctx, listen: false);
   if (!app.isLoggedIn) return;
-  app.loadOrder(orderId).catchError((_) {});
-  navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => OrderDetailsScreen(orderId: orderId)));
+  final orderId = '${data['orderId'] ?? ''}';
+  if (orderId.isNotEmpty) app.loadOrder(orderId).catchError((_) {});
+  final page = switch (data['type']) {
+    _ when orderId.isNotEmpty => OrderDetailsScreen(orderId: orderId),
+    'support' => const SupportChatScreen(),
+    'coupon' => const CouponsScreen(),
+    'notification' => const NotificationsScreen(),
+    _ => null,
+  };
+  if (page != null) navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => page));
 }
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  PushService.instance.onOpenOrder = openOrderFromNotification;
+  PushService.instance.onOpen = openFromNotification;
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light),
   );

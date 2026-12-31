@@ -50,12 +50,24 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _ordersOnly = false;
+  late final AppState _app; // read in initState: dispose() can't look it up
+
+  @override
+  void dispose() {
+    _app.loadInbox(); // the news is read now: the bell's dot goes away
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    _app = context.read<AppState>();
     // Opening the page marks everything as read (the bell's red dot goes away).
-    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<AppState>().markNotificationsSeen());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _app.markNotificationsSeen();
+      await _app.loadInbox();
+      await _app.markStoreNotificationsRead();
+    });
   }
 
   @override
@@ -83,6 +95,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               onTap: () => push(OrderDetailsScreen(orderId: o.id)),
             ),
       if (!_ordersOnly) ...[
+        for (final n in app.storeNotifications)
+          AppNotification(
+            icon: switch (n.type) {
+              'offer' => Icons.local_offer_outlined,
+              'alert' => Icons.warning_amber_rounded,
+              _ => Icons.campaign_outlined,
+            },
+            color: switch (n.type) {
+              'offer' => Brand.green,
+              'alert' => Brand.red,
+              _ => const Color(0xFF2563EB),
+            },
+            title: n.title,
+            text: n.message,
+            at: n.at,
+            unread: !n.read,
+          ),
         if (app.settings.freeDeliveryAbove > 0 && !app.settings.deliveryIncluded)
           AppNotification(
             icon: Icons.local_shipping_outlined,

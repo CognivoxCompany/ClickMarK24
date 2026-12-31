@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/animations.dart';
+import '../widgets/combos.dart';
 import '../widgets/common.dart';
 import 'checkout_screen.dart';
 import 'home_screen.dart';
@@ -17,6 +18,8 @@ class CartScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final lines = app.cartLines;
+    final combos = app.comboLines;
+    final rows = lines.length + combos.length;
     final inCart = {for (final l in lines) l.product.id};
     final suggestions = [
       for (final p in {...app.recommended, ...app.deals, ...app.popular})
@@ -41,7 +44,7 @@ class CartScreen extends StatelessWidget {
       children: [
         const BrandHeader(showBack: false, showCart: false),
         Expanded(
-          child: lines.isEmpty
+          child: rows == 0
               ? EmptyView(
                   icon: Icons.shopping_cart_outlined,
                   title: 'Your cart is empty',
@@ -57,7 +60,7 @@ class CartScreen extends StatelessWidget {
                     PageHeading(
                       icon: Icons.shopping_cart_outlined,
                       title: 'My Cart',
-                      count: '(${lines.length} ${lines.length == 1 ? 'Item' : 'Items'})',
+                      count: '($rows ${rows == 1 ? 'Item' : 'Items'})',
                       subtitle: 'Review your items and proceed to checkout',
                       trailing: OutlinedButton.icon(
                         onPressed: () => _confirmClear(context, app),
@@ -71,6 +74,12 @@ class CartScreen extends StatelessWidget {
                         label: const Text('Clear'),
                       ),
                     ),
+                    for (final c in combos)
+                      Padding(
+                        key: ValueKey(c.key),
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                        child: ComboCartCard(line: c),
+                      ),
                     for (final (idx, l) in lines.indexed)
                       FadeSlideIn(
                         key: ValueKey(l.key),
@@ -135,11 +144,11 @@ class CartScreen extends StatelessWidget {
                                           const SizedBox(height: 4),
                                           PriceRow(product: l.product, size: 17, price: l.price),
                                           const SizedBox(height: 4),
-                                          StockLine(l.available),
+                                          StockLine(l.available, left: l.product.stock),
                                           const SizedBox(height: 6),
                                           Row(
                                             children: [
-                                              QtyBox(qty: l.qty, min: 0, onChanged: (v) => app.setQty(l.key, v)),
+                                              QtyBox(qty: l.qty, min: 0, max: app.maxFor(l.key), onChanged: (v) => app.setQty(l.key, v)),
                                               const Spacer(),
                                               AnimatedAmount(
                                                 l.total,
@@ -157,7 +166,7 @@ class CartScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-                    if (lines.length == 1)
+                    if (rows == 1 && lines.length == 1)
                       const Padding(
                         padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
                         child: Row(
@@ -203,7 +212,7 @@ class CartScreen extends StatelessWidget {
                               Icon(Icons.warning_amber_rounded, color: Brand.red),
                               SizedBox(width: 8),
                               Expanded(
-                                child: Text('Some items are out of stock. Remove them to continue.', style: TextStyle(color: Brand.red)),
+                                child: Text('Some items are out of stock, or fewer are left than you chose. Change or remove them to continue.', style: TextStyle(color: Brand.red)),
                               ),
                             ],
                           ),
@@ -305,6 +314,10 @@ class PriceSummary extends StatelessWidget {
           for (final c in s.extraCharges(payOnline: payOnline)) ...[
             const Divider(height: 1, color: Color(0xFFF3E8DC)),
             SummaryRow(c.name, rupees(c.amount)),
+          ],
+          if (app.discount > 0) ...[
+            const Divider(height: 1, color: Color(0xFFF3E8DC)),
+            SummaryRow('Coupon (${app.coupon!.code})', '– ${rupees(app.discount)}', color: Brand.green),
           ],
           if (saved > 0) ...[
             const Divider(height: 1, color: Color(0xFFF3E8DC)),

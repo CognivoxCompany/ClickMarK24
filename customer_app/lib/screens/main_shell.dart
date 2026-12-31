@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/push.dart';
-import '../main.dart' show openOrderFromNotification;
+import '../main.dart' show openFromNotification;
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -21,9 +21,9 @@ class MainShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    // The app was opened by tapping an order notification: show that order once the home screen is up.
-    final pending = PushService.instance.takePendingOrder();
-    if (pending != null) WidgetsBinding.instance.addPostFrameCallback((_) => openOrderFromNotification(pending));
+    // The app was opened by tapping a notification: show what it is about once the home screen is up.
+    final pending = PushService.instance.takePending();
+    if (pending != null) WidgetsBinding.instance.addPostFrameCallback((_) => openFromNotification(pending));
     return PopScope(
       canPop: app.tab == 0,
       onPopInvokedWithResult: (didPop, _) {

@@ -9,6 +9,7 @@ import '../screens/product_details_screen.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import 'animations.dart';
+import 'reviews.dart' show RatingPill;
 
 /// A product or category picture: a web link (images uploaded in the admin panel) or a bundled asset.
 Widget appImage(String src, {BoxFit fit = BoxFit.cover, FilterQuality filterQuality = FilterQuality.medium}) {
@@ -407,8 +408,9 @@ class QtyBox extends StatelessWidget {
   final int qty;
   final ValueChanged<int> onChanged;
   final int min;
+  final int max;
   final bool large;
-  const QtyBox({super.key, required this.qty, required this.onChanged, this.min = 1, this.large = false});
+  const QtyBox({super.key, required this.qty, required this.onChanged, this.min = 1, this.max = AppState.maxQty, this.large = false});
 
   @override
   Widget build(BuildContext context) {
@@ -444,7 +446,7 @@ class QtyBox extends StatelessWidget {
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: large ? 22 : 15),
             ),
           ),
-          btn(Icons.add, qty < 20 ? () => onChanged(qty + 1) : null),
+          btn(Icons.add, qty < max ? () => onChanged(qty + 1) : null),
         ],
       ),
     );
@@ -500,8 +502,8 @@ class CartControl extends StatelessWidget {
         fontSize: 14,
         onPressed: () {
           HapticFeedback.lightImpact();
-          app.addToCart(product.id);
-          showToast(context, '${product.name} added to cart');
+          final added = app.addToCart(product.id);
+          showToast(context, added > 0 ? '${product.name} added to cart' : 'No more ${product.name} in stock');
         },
       );
     }
@@ -526,7 +528,12 @@ class CartControl extends StatelessWidget {
               ),
             ),
           ),
-          _StepBtn(icon: Icons.add, onTap: () => app.setQty(product.id, qty + 1)),
+          _StepBtn(
+            icon: Icons.add,
+            onTap: () {
+              if (app.addToCart(product.id) == 0) showToast(context, "You can't add more of this item");
+            },
+          ),
         ],
       ),
     );
@@ -611,8 +618,8 @@ class _SizeSheet extends StatelessWidget {
                             child: !s.available
                                 ? const Text('Out of stock', textAlign: TextAlign.center, style: TextStyle(color: Brand.red, fontWeight: FontWeight.w600))
                                 : qty > 0
-                                ? Center(child: QtyBox(qty: qty, min: 0, onChanged: (v) => app.setQty(key, v)))
-                                : GradientButton(label: 'Add', height: 36, fontSize: 14, onPressed: () => app.addToCart(key)),
+                                ? Center(child: QtyBox(qty: qty, min: 0, max: app.maxFor(key), onChanged: (v) => app.setQty(key, v)))
+                                : GradientButton(label: 'Add', height: 36, fontSize: 14, onPressed: app.maxFor(key) == 0 ? null : () => app.addToCart(key)),
                           ),
                         ],
                       ),
@@ -890,22 +897,36 @@ class ProductBadge extends StatelessWidget {
   }
 }
 
+/// "In Stock", "Only 3 left" (when the store counts the pieces) or "Out of Stock".
 class StockLine extends StatelessWidget {
   final bool available;
-  const StockLine(this.available, {super.key});
+  final int? left;
+  const StockLine(this.available, {super.key, this.left});
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(available ? Icons.check_circle : Icons.cancel, size: 18, color: available ? Brand.green : Brand.red),
-      const SizedBox(width: 5),
-      Text(
-        available ? 'In Stock' : 'Out of Stock',
-        style: TextStyle(color: available ? Brand.green : Brand.red, fontWeight: FontWeight.w600, fontSize: 13),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final few = available && left != null && left! <= 5;
+    final color = few
+        ? Brand.orangeDark
+        : available
+        ? Brand.green
+        : Brand.red;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(available ? Icons.check_circle : Icons.cancel, size: 18, color: color),
+        const SizedBox(width: 5),
+        Text(
+          few
+              ? 'Only $left left'
+              : available
+              ? 'In Stock'
+              : 'Out of Stock',
+          style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13),
+        ),
+      ],
+    );
+  }
 }
 
 /// Opens product details. With [heroTag] the photo flies from the card into the details page.
@@ -979,6 +1000,7 @@ class ProductCard extends StatelessWidget {
                       ),
                       Positioned(left: 6, top: 6, child: ProductBadge(product: product)),
                       Positioned(right: 6, top: 6, child: FavouriteButton(product: product, size: 18)),
+                      Positioned(left: 6, bottom: 6, child: RatingPill(product: product)),
                     ],
                   ),
                 ),
@@ -1037,6 +1059,7 @@ class ProductListTile extends StatelessWidget {
                       ),
                     ),
                     Positioned(right: 6, bottom: 6, child: FavouriteButton(product: product, size: 18)),
+                    Positioned(left: 6, bottom: 6, child: RatingPill(product: product)),
                     Positioned(
                       left: 6,
                       top: 6,
@@ -1065,7 +1088,7 @@ class ProductListTile extends StatelessWidget {
                     const SizedBox(height: 6),
                     PriceRow(product: product, size: 17),
                     const SizedBox(height: 4),
-                    StockLine(product.available),
+                    StockLine(product.available, left: product.stock),
                     const SizedBox(height: 8),
                     CartControl(product: product, height: 38),
                   ],

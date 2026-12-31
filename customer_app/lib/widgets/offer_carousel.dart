@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 import 'animations.dart';
+import 'common.dart' show appImage;
 
 class Offer {
   final String title;
@@ -22,6 +23,9 @@ class Offer {
     required this.icon,
     required this.onTap,
   });
+
+  /// A picture made by the store: shown as it is, without text over it.
+  const Offer.picture({required this.image, required this.onTap}) : title = '', highlight = '', text = '', cta = '', icon = Icons.image_outlined;
 }
 
 /// Auto-sliding banner with page dots (Home).
@@ -118,6 +122,15 @@ class _OfferCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (offer.title.isEmpty) {
+      return GestureDetector(
+        onTap: offer.onTap,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: SizedBox.expand(child: appImage(offer.image)),
+        ),
+      );
+    }
     return GestureDetector(
       onTap: offer.onTap,
       child: ClipRRect(

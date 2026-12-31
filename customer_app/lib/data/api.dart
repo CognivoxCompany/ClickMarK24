@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Backend address. Change it at build time:
@@ -170,12 +171,30 @@ class Api {
   Future<dynamic> patch(String path, [Object? body]) => _send('PATCH', path, body);
   Future<dynamic> delete(String path, [Object? body]) => _send('DELETE', path, body);
 
+  /// Sends form [fields] with a picture in "image" (multipart/form-data).
+  Future<dynamic> postImage(String path, String filePath, [Map<String, String> fields = const {}]) async {
+    final type = switch (filePath.split('.').last.toLowerCase()) {
+      'png' => 'png',
+      'webp' => 'webp',
+      _ => 'jpeg',
+    };
+    final req = http.MultipartRequest('POST', Uri.parse('$apiUrl$path'))
+      ..headers.addAll(await _headers()..remove('Content-Type')) // set by the request, with its boundary
+      ..fields.addAll(fields)
+      ..files.add(await http.MultipartFile.fromPath('image', filePath, contentType: MediaType('image', type)));
+    return _receive(req, const Duration(seconds: 60));
+  }
+
   Future<dynamic> _send(String method, String path, [Object? body]) async {
     final req = http.Request(method, Uri.parse('$apiUrl$path'))..headers.addAll(await _headers());
     if (body != null) req.body = jsonEncode(body);
+    return _receive(req, const Duration(seconds: 20));
+  }
+
+  Future<dynamic> _receive(http.BaseRequest req, Duration limit) async {
     http.Response res;
     try {
-      res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 20)));
+      res = await http.Response.fromStream(await req.send().timeout(limit));
     } on TimeoutException {
       throw const ApiException('The server is taking too long. Please try again.');
     } on SocketException {

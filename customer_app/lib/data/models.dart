@@ -66,6 +66,13 @@ class Product {
   /// The delivery charge is already in the price.
   final bool deliveryIncluded;
 
+  /// Pieces left, all sizes together. Null when the store doesn't count this product.
+  final int? stock;
+
+  /// Average of the customers' reviews (one decimal), and how many there are.
+  final double rating;
+  final int ratingCount;
+
   const Product({
     required this.id,
     required this.name,
@@ -80,6 +87,9 @@ class Product {
     this.sizes = const [],
     this.sponsored = false,
     this.deliveryIncluded = false,
+    this.stock,
+    this.rating = 0,
+    this.ratingCount = 0,
   });
 
   factory Product.fromJson(Map j) {
@@ -101,6 +111,9 @@ class Product {
       sizes: sizes,
       sponsored: j['sponsored'] == true,
       deliveryIncluded: j['deliveryIncluded'] == true,
+      stock: j['stock'] == null ? null : _int(j['stock']),
+      rating: (j['rating'] as num?)?.toDouble() ?? 0,
+      ratingCount: _int(j['ratingCount']),
     );
   }
 
@@ -211,8 +224,9 @@ class OrderItem {
   final int price;
   final int qty;
   final String? size;
+  final String? comboName; // the combo offer it was picked for
 
-  const OrderItem({required this.productId, required this.name, required this.price, required this.qty, this.size});
+  const OrderItem({required this.productId, required this.name, required this.price, required this.qty, this.size, this.comboName});
 
   factory OrderItem.fromJson(Map j) => OrderItem(
     productId: _str(j['productId']),
@@ -220,6 +234,7 @@ class OrderItem {
     price: _int(j['price']),
     qty: _int(j['qty']),
     size: _str(j['size']).isEmpty ? null : _str(j['size']),
+    comboName: _str(j['comboName']).isEmpty ? null : _str(j['comboName']),
   );
 
   int get total => price * qty;
@@ -236,6 +251,17 @@ class StatusEvent {
     final note = _str(j['note']).trim();
     return StatusEvent(_str(j['status']), _date(j['at']), note: note.isEmpty ? null : note);
   }
+}
+
+/// The customer asked the store to cancel an accepted order.
+class CancelRequest {
+  final String status; // pending | approved | declined
+  final String reason;
+  final String note; // the store's answer
+  const CancelRequest({required this.status, this.reason = '', this.note = ''});
+
+  static CancelRequest? from(Object? j) =>
+      j is Map && _str(j['status']).isNotEmpty ? CancelRequest(status: _str(j['status']), reason: _str(j['reason']), note: _str(j['note'])) : null;
 }
 
 class Order {
@@ -256,6 +282,10 @@ class Order {
   final List<StatusEvent> history;
   final String paymentMethod; // COD | Online
   final String paymentStatus; // pending | paid | failed | refunded
+  final String couponCode;
+  final int discount; // already taken off [total]
+  final bool canRequestCancel; // accepted already: the store decides
+  final CancelRequest? cancelRequest;
 
   Order({
     required this.id,
@@ -275,6 +305,10 @@ class Order {
     this.deliveryPersonPhone,
     this.paymentMethod = 'COD',
     this.paymentStatus = 'pending',
+    this.couponCode = '',
+    this.discount = 0,
+    this.canRequestCancel = false,
+    this.cancelRequest,
   });
 
   factory Order.fromJson(Map j) {
@@ -297,6 +331,10 @@ class Order {
       deliveryPersonPhone: rider == null ? null : _str(rider['phone']),
       paymentMethod: _str(j['paymentMethod']).isEmpty ? 'COD' : _str(j['paymentMethod']),
       paymentStatus: _str(j['paymentStatus']).isEmpty ? 'pending' : _str(j['paymentStatus']),
+      couponCode: _str(j['couponCode']),
+      discount: _int(j['discount']),
+      canRequestCancel: j['canRequestCancel'] == true,
+      cancelRequest: CancelRequest.from(j['cancelRequest']),
     );
   }
 

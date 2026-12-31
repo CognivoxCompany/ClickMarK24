@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/common.dart';
+import '../widgets/reviews.dart';
 
 /// C8 Product details: big photo, price, quantity, Add to Cart, info and related products.
 class ProductDetailsScreen extends StatefulWidget {
@@ -38,7 +39,12 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       return false;
     }
     HapticFeedback.mediumImpact();
-    app.addToCart(CartLine.keyOf(p.id, size?.name), _qty);
+    final added = app.addToCart(CartLine.keyOf(p.id, size?.name), _qty);
+    if (added < _qty) {
+      showToast(context, added == 0 ? "You can't add more of this item" : 'Only $added more could be added');
+      setState(() => _qty = 1);
+      return false;
+    }
     return true;
   }
 
@@ -63,6 +69,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       bottomNavigationBar: _StickyAddBar(
         product: p,
         qty: _qty,
+        maxQty: app.roomFor(p.id).clamp(1, AppState.maxQty),
         price: size == null ? p.lowestPrice : p.priceOf(size),
         inCart: inCart,
         onQty: (v) => setState(() => _qty = v),
@@ -175,10 +182,11 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(color: p.available ? const Color(0xFF86EFAC) : const Color(0xFFFDA4AF)),
                         ),
-                        child: StockLine(p.available),
+                        child: StockLine(p.available, left: p.stock),
                       ),
                     ],
                   ),
+                  if (p.ratingCount > 0) Padding(padding: const EdgeInsets.only(top: 6), child: RatingPill(product: p, fontSize: 14)),
                   const SizedBox(height: 4),
                   Text(p.description, style: const TextStyle(fontSize: 15, color: Brand.muted)),
                   const SizedBox(height: 12),
@@ -251,6 +259,11 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
               ),
             ),
           ),
+          if (p.ratingCount > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              child: ProductReviews(product: p),
+            ),
           if (related.isNotEmpty) ...[
             const SectionTitle(icon: Icons.shopping_basket_outlined, title: 'Related Products'),
             SizedBox(
@@ -390,6 +403,7 @@ class _InfoRow extends StatelessWidget {
 class _StickyAddBar extends StatelessWidget {
   final Product product;
   final int qty;
+  final int maxQty;
   final int price;
   final int inCart;
   final ValueChanged<int> onQty;
@@ -398,6 +412,7 @@ class _StickyAddBar extends StatelessWidget {
   const _StickyAddBar({
     required this.product,
     required this.qty,
+    required this.maxQty,
     required this.price,
     required this.inCart,
     required this.onQty,
@@ -453,7 +468,7 @@ class _StickyAddBar extends StatelessWidget {
           else ...[
             Row(
               children: [
-                QtyBox(qty: qty, onChanged: onQty),
+                QtyBox(qty: qty, max: maxQty, onChanged: onQty),
                 const Spacer(),
                 Text(rupees(price * qty), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
               ],

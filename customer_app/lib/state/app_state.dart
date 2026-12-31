@@ -3,12 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 
 import '../data/api.dart';
+import '../data/extras.dart';
 import '../data/models.dart';
 import '../data/push.dart';
 
 /// App-wide state: login, profile, cart, orders and franchise enquiries.
 /// Catalog, profile, addresses and orders come from the backend (/api/customer/*);
-/// the cart, favourites, recent searches and ratings are kept on the phone.
+/// the cart, favourites and recent searches are kept on the phone.
 class AppState extends ChangeNotifier {
   final Api _api = Api.instance;
 
@@ -23,9 +24,12 @@ class AppState extends ChangeNotifier {
     if (ready) return;
     await _api.init();
     await PushService.instance.init();
-    // A notification about an order arrived while the app is open: refresh that order.
-    PushService.instance.onOrderUpdate = (id) {
-      if (_api.isSignedIn) loadOrder(id).catchError((_) {});
+    // A notification arrived while the app is open: refresh what it is about.
+    PushService.instance.onReceived = (data) {
+      if (!_api.isSignedIn) return;
+      final id = '${data['orderId'] ?? ''}';
+      if (id.isNotEmpty) loadOrder(id).catchError((_) {});
+      if (data['type'] == 'support' || data['type'] == 'notification') loadInbox();
     };
     _restoreLocal();
     await Future.wait([
@@ -53,6 +57,11 @@ class AppState extends ChangeNotifier {
   List<Product> get products => _products;
 
   Future<void> loadCatalog() async {
+    await Future.wait([_loadProducts(), _loadPromotions()]);
+    notifyListeners();
+  }
+
+  Future<void> _loadProducts() async {
     try {
       final results = await Future.wait([
         _api.get('/api/customer/store'),
@@ -67,7 +76,42 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       catalogError = e.toString();
     }
-    notifyListeners();
+  }
+
+  /// Home works without banners and combos; when loading fails, the ones already shown stay.
+  Future<void> _loadPromotions() async {
+    await Future.wait([
+      _api.get('/api/customer/banners').then<void>((j) => banners = StoreBanner.listFrom(j)).catchError((_) {}),
+      _api
+          .get('/api/customer/combos')
+          .then<void>((j) {
+            combos = [for (final c in j as List) ComboOffer.fromJson(c as Map)];
+            _refreshCombos();
+          })
+          .catchError((_) {}),
+    ]);
+  }
+
+  // ---------- Banners and combo offers ----------
+  List<StoreBanner> banners = [];
+
+  /// Running offers. Null until they were loaded once.
+  List<ComboOffer>? combos;
+
+  List<Product> comboProducts(ComboOffer c) => [for (final id in c.productIds) ?productById(id)];
+
+  /// Offers with enough products in stock to fill them.
+  List<ComboOffer> get openCombos => [
+    for (final c in combos ?? const <ComboOffer>[])
+      if (comboProducts(c).where((p) => p.available).length >= c.pickCount) c,
+  ];
+
+  /// The store may have changed a combo's price or name since it was put in the cart.
+  void _refreshCombos() {
+    for (final (i, c) in cartCombos.indexed) {
+      final live = combos!.where((o) => o.id == c.comboId).firstOrNull;
+      if (live != null) cartCombos[i] = c.copyWith(price: live.price, title: live.title);
+    }
   }
 
   Category? categoryById(String id) => _categories.where((c) => c.id == id).firstOrNull;
@@ -137,6 +181,9 @@ class AppState extends ChangeNotifier {
   String? phone;
   String name = '';
   String email = '';
+
+  /// "YYYY-MM-DD", or null. Can be set once (the birthday coupon depends on it).
+  String? birthDate;
   final List<Address> addresses = [];
 
   int get defaultAddress {
@@ -174,6 +221,7 @@ class AppState extends ChangeNotifier {
       rethrow;
     }
     unawaited(PushService.instance.register(_api)); // order notifications on this phone
+    unawaited(loadInbox());
     await loadOrders();
   }
 
@@ -181,6 +229,7 @@ class AppState extends ChangeNotifier {
     phone = '${j['phone'] ?? ''}';
     name = '${j['name'] ?? ''}';
     email = '${j['email'] ?? ''}';
+    birthDate = j['birthDate'] as String?;
     _setAddresses(j['addresses']);
     notifyListeners();
   }
@@ -191,8 +240,10 @@ class AppState extends ChangeNotifier {
       ..addAll([for (final a in (list as List? ?? const [])) Address.fromJson(a as Map)]);
   }
 
-  Future<void> saveProfile({required String newName, String newEmail = ''}) async {
-    _applyProfile(await _api.put('/api/customer/me', {'name': newName.trim(), 'email': newEmail.trim()}) as Map);
+  Future<void> saveProfile({required String newName, String newEmail = '', String? newBirthDate}) async {
+    _applyProfile(
+      await _api.put('/api/customer/me', {'name': newName.trim(), 'email': newEmail.trim(), 'birthDate': ?newBirthDate}) as Map,
+    );
   }
 
   Future<void> addAddress(Address a, {bool makeDefault = false}) async {
@@ -233,17 +284,18 @@ class AppState extends ChangeNotifier {
     await _api.signOut();
     _clearAccount();
     tab = 0;
-    cart.clear();
-    _saveLocal();
-    notifyListeners();
+    clearCart();
   }
 
   void _clearAccount() {
     phone = null;
     name = '';
     email = '';
+    birthDate = null;
     addresses.clear();
     orders.clear();
+    storeNotifications = [];
+    supportUnread = 0;
     _pollTimer?.cancel();
   }
 
@@ -252,6 +304,7 @@ class AppState extends ChangeNotifier {
 
   /// Red dot on the bell: an order update arrived since the Notifications page was last opened.
   bool get hasUnreadNotifications =>
+      storeNotifications.any((n) => !n.read) ||
       orders.any((o) => o.history.any((e) => notificationsSeenAt == null || e.at.isAfter(notificationsSeenAt!)));
 
   void markNotificationsSeen() {
@@ -259,6 +312,53 @@ class AppState extends ChangeNotifier {
     _saveLocal();
     notifyListeners();
   }
+
+  /// News from the store, newest first.
+  List<StoreNotification> storeNotifications = [];
+
+  /// Replies from the store the customer has not seen yet.
+  int supportUnread = 0;
+
+  /// Store news and the number of new support replies. Both are extras: a failure changes nothing.
+  Future<void> loadInbox() async {
+    if (!_api.isSignedIn) return;
+    await Future.wait([
+      _api
+          .get('/api/customer/notifications')
+          .then<void>((j) => storeNotifications = [for (final n in j as List) StoreNotification.fromJson(n as Map)])
+          .catchError((_) {}),
+      _api.get('/api/customer/support/unread').then<void>((j) => supportUnread = ((j as Map)['unread'] as num).round()).catchError((_) {}),
+    ]);
+    notifyListeners();
+  }
+
+  /// The Notifications page was opened. The rows keep their "new" look until the page is opened again.
+  Future<void> markStoreNotificationsRead() async {
+    if (storeNotifications.every((n) => n.read)) return;
+    try {
+      await _api.post('/api/customer/notifications/read');
+    } catch (_) {}
+  }
+
+  // ---------- Support chat ----------
+  /// My conversation, oldest first.
+  Future<List<ChatMessage>> loadSupport() async => [
+    for (final m in await _api.get('/api/customer/support') as List) ChatMessage.fromJson(m as Map),
+  ];
+
+  Future<void> markSupportRead() async {
+    await _api.post('/api/customer/support/read');
+    if (supportUnread == 0) return;
+    supportUnread = 0;
+    notifyListeners();
+  }
+
+  Future<ChatMessage> sendSupport(String text, {String? imagePath}) async => ChatMessage.fromJson(
+    (imagePath == null
+            ? await _api.post('/api/customer/support', {'text': text})
+            : await _api.postImage('/api/customer/support', imagePath, {'text': text}))
+        as Map,
+  );
 
   // ---------- Favourites (kept on the phone) ----------
   final Set<String> favourites = {};
@@ -291,6 +391,7 @@ class AppState extends ChangeNotifier {
     await Future.wait([
       loadCatalog(),
       if (isLoggedIn) loadOrders().catchError((_) {}),
+      if (isLoggedIn) loadInbox(),
     ]);
   }
 
@@ -303,7 +404,34 @@ class AppState extends ChangeNotifier {
   /// Quantity of a product, all its sizes together.
   int qtyOfProduct(String productId) =>
       cart.entries.fold(0, (s, e) => e.key == productId || e.key.startsWith('$productId|') ? s + e.value : s);
-  int get cartCount => cart.values.fold(0, (s, q) => s + q);
+  int get cartCount => cart.values.fold(0, (s, q) => s + q) + cartCombos.fold(0, (s, c) => s + c.qty);
+  bool get cartIsEmpty => cart.isEmpty && cartCombos.isEmpty;
+
+  static const maxQty = 20; // of one cart row
+
+  /// Pieces of a product in the cart: all its sizes, and those picked in combos.
+  int _taken(String productId) =>
+      qtyOfProduct(productId) + cartCombos.fold(0, (s, c) => s + c.qty * c.picks.where((p) => p.productId == productId).length);
+
+  /// How many more pieces of a product fit in the cart, by its stock.
+  int roomFor(String productId) => switch (productById(productId)?.stock) {
+    null => 999,
+    final stock => (stock - _taken(productId)).clamp(0, 999),
+  };
+
+  /// The highest quantity this cart row can go to.
+  int maxFor(String key) => (qtyOf(key) + roomFor(key.split('|').first)).clamp(0, maxQty);
+
+  int comboMax(CartCombo c) => [
+    maxQty,
+    for (final p in c.picks) c.qty + roomFor(p.productId),
+  ].reduce((a, b) => a < b ? a : b);
+
+  /// The cart has more of this product than the store has left.
+  bool overStock(String productId) => switch (productById(productId)?.stock) {
+    null => false,
+    final stock => _taken(productId) > stock,
+  };
 
   void setQty(String key, int qty) {
     if (qty <= 0) {
@@ -315,10 +443,83 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void addToCart(String key, [int qty = 1]) => setQty(key, qtyOf(key) + qty);
+  /// Adds up to [qty] pieces, as many as the stock allows. Returns how many were added.
+  int addToCart(String key, [int qty = 1]) {
+    final had = qtyOf(key);
+    final now = (had + qty).clamp(had, maxFor(key) < had ? had : maxFor(key));
+    if (now > had) setQty(key, now);
+    return now - had;
+  }
+
+  // Combos in the cart
+  final List<CartCombo> cartCombos = [];
+
+  void addCombo(CartCombo c) {
+    final i = cartCombos.indexWhere((e) => e.key == c.key);
+    if (i < 0) {
+      cartCombos.add(c);
+    } else {
+      cartCombos[i] = cartCombos[i].copyWith(qty: (cartCombos[i].qty + c.qty).clamp(1, maxQty));
+    }
+    _saveLocal();
+    notifyListeners();
+  }
+
+  void setComboQty(String key, int qty) {
+    final i = cartCombos.indexWhere((e) => e.key == key);
+    if (i < 0) return;
+    if (qty <= 0) {
+      cartCombos.removeAt(i);
+    } else {
+      cartCombos[i] = cartCombos[i].copyWith(qty: qty);
+    }
+    _saveLocal();
+    notifyListeners();
+  }
+
+  List<ComboLine> get comboLines => [
+    for (final c in cartCombos)
+      if ([
+            for (final p in c.picks)
+              if (productById(p.productId) case final product?)
+                CartLine(key: CartLine.keyOf(p.productId, p.size), product: product, sizeName: p.size, qty: c.qty),
+          ]
+          case final items)
+        ComboLine(
+          entry: c,
+          items: items,
+          available:
+              items.length == c.picks.length &&
+              items.every((l) => l.available) &&
+              (combos == null || combos!.any((o) => o.id == c.comboId && o.pickCount == c.picks.length)),
+        ),
+  ];
+
+  // ---------- Coupon ----------
+  Coupon? coupon;
+
+  int get discount => coupon?.discountOn(subtotal) ?? 0;
+
+  /// Checks a code for this customer and cart; throws with the reason when it can't be used.
+  Future<void> applyCoupon(String code) async {
+    coupon = Coupon.fromJson(await _api.post('/api/customer/coupons/check', {'code': code.trim(), 'subtotal': subtotal}) as Map);
+    notifyListeners();
+  }
+
+  void removeCoupon() {
+    coupon = null;
+    notifyListeners();
+  }
+
+  /// Coupons the customer can still use.
+  Future<List<Coupon>> loadCoupons() async => [for (final c in await _api.get('/api/customer/coupons') as List) Coupon.fromJson(c as Map)];
+
+  Future<Referral?> loadReferral() async => Referral.fromJson(await _api.get('/api/customer/coupons/referral') as Map);
 
   void clearCart() {
     cart.clear();
+    cartCombos.clear();
+    coupon = null;
     _saveLocal();
     notifyListeners();
   }
@@ -330,10 +531,14 @@ class AppState extends ChangeNotifier {
           CartLine(key: e.key, product: p, sizeName: cut < 0 ? null : e.key.substring(cut + 1), qty: e.value),
   ];
 
-  int get subtotal => cartLines.fold(0, (s, l) => s + l.total);
+  int get subtotal => cartLines.fold(0, (s, l) => s + l.total) + comboLines.fold(0, (s, c) => s + c.total);
 
   /// The prices in the cart already include delivery (store setting, or every product in the cart). Same rule as the server.
-  bool get deliveryIncluded => settings.deliveryIncluded || (cart.isNotEmpty && cartLines.every((l) => l.product.deliveryIncluded));
+  bool get deliveryIncluded =>
+      settings.deliveryIncluded ||
+      (!cartIsEmpty &&
+          cartLines.every((l) => l.product.deliveryIncluded) &&
+          comboLines.every((c) => c.items.every((l) => l.product.deliveryIncluded)));
 
   /// Km from the shop to the selected address, or null when unknown.
   double? get _distanceKm => settings.distanceTo(selectedAddress);
@@ -342,29 +547,41 @@ class AppState extends ChangeNotifier {
   bool get payOnlineByDefault => !settings.codAvailable && settings.onlinePaymentAvailable;
 
   int deliveryChargeFor({required bool payOnline}) {
-    if (cart.isEmpty || deliveryIncluded) return 0;
+    if (cartIsEmpty || deliveryIncluded) return 0;
     if (settings.freeDeliveryAbove > 0 && subtotal >= settings.freeDeliveryAbove) return 0;
     return settings.deliveryFee(_distanceKm, payOnline: payOnline);
   }
 
   int cartTotalFor({required bool payOnline}) =>
-      subtotal +
+      subtotal -
+      discount +
       deliveryChargeFor(payOnline: payOnline) +
       settings.extraCharges(payOnline: payOnline).fold(0, (s, c) => s + c.amount);
-  bool get cartHasUnavailable => cartLines.any((l) => !l.available);
+  bool get cartHasUnavailable =>
+      cartLines.any((l) => !l.available || overStock(l.product.id)) ||
+      comboLines.any((c) => !c.available || c.entry.picks.any((p) => overStock(p.productId)));
 
   /// How much more is needed to reach the store's minimum order (0 when reached).
-  int get belowMinimum => cart.isEmpty ? 0 : (minOrder - subtotal).clamp(0, minOrder);
+  int get belowMinimum => cartIsEmpty ? 0 : (minOrder - subtotal).clamp(0, minOrder);
   int get minOrder => settings.minOrderFor(_distanceKm);
-  bool get canCheckout => cart.isNotEmpty && !cartHasUnavailable && belowMinimum == 0;
+  bool get canCheckout => !cartIsEmpty && !cartHasUnavailable && belowMinimum == 0;
 
-  // ---------- Ratings (kept on the phone) ----------
-  final Map<String, int> ratings = {};
-  void rateOrder(String orderId, int stars) {
-    ratings[orderId] = stars;
-    _saveLocal();
-    notifyListeners();
+  // ---------- Reviews ----------
+  /// The customer's own reviews of an order's products, by product id.
+  Future<Map<String, Review>> loadMyReviews(String orderId) async {
+    final list = await _api.get('/api/customer/reviews?orderId=${Uri.encodeQueryComponent(orderId)}') as List;
+    return {for (final r in list) '${(r as Map)['productId']}': Review.fromJson(r)};
   }
+
+  Future<Review> saveReview({required String orderId, required String productId, required int rating, String text = ''}) async {
+    final r = await _api.post('/api/customer/reviews', {'orderId': orderId, 'productId': productId, 'rating': rating, 'text': text.trim()});
+    unawaited(loadCatalog()); // the product's new average
+    return Review.fromJson(r as Map);
+  }
+
+  Future<List<Review>> loadProductReviews(String productId) async => [
+    for (final r in await _api.get('/api/customer/products/${Uri.encodeComponent(productId)}/reviews') as List) Review.fromJson(r as Map),
+  ];
 
   // ---------- Orders ----------
   final List<Order> orders = [];
@@ -425,15 +642,12 @@ class AppState extends ChangeNotifier {
   int reorder(Order o) {
     var added = 0;
     for (final i in o.items) {
+      // Combo picks go in at their normal price: the offer may have ended.
       final p = productById(i.productId);
       if (p == null) continue;
       final line = CartLine(key: CartLine.keyOf(p.id, i.size), product: p, sizeName: i.size, qty: i.qty);
-      if (!line.available) continue;
-      cart[line.key] = qtyOf(line.key) + i.qty;
-      added++;
+      if (line.available && addToCart(line.key, i.qty) > 0) added++;
     }
-    _saveLocal();
-    notifyListeners();
     return added;
   }
 
@@ -446,11 +660,20 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Asks the store to cancel an order it has already accepted.
+  Future<void> requestCancel(Order o, String reason) async {
+    await _api.post('/api/customer/orders/${o.id}/cancel-request', {'reason': reason.trim()});
+    await loadOrder(o.id);
+  }
+
   Order? orderById(String id) => orders.where((o) => o.id == id).firstOrNull;
 
-  /// Places a Cash on Delivery order. Prices and the delivery charge are checked by the server.
+  /// What the customer orders. Prices, the discount and the delivery charge are worked out by the server.
   Map<String, Object?> _checkoutBody(Address address, String notes) => {
     'items': [for (final l in cartLines) {'productId': l.product.id, 'qty': l.qty, if (l.size != null) 'size': l.size!.name}],
+    if (cartCombos.isNotEmpty)
+      'combos': [for (final c in cartCombos) {'comboId': c.comboId, 'qty': c.qty, 'picks': [for (final p in c.picks) p.toJson()]}],
+    if (discount > 0) 'couponCode': coupon!.code,
     'notes': notes,
     if (address.id != null) 'addressId': address.id else 'address': address.toJson(),
   };
@@ -459,10 +682,9 @@ class AppState extends ChangeNotifier {
     final order = Order.fromJson(json);
     orders.removeWhere((o) => o.id == order.id);
     orders.insert(0, order);
-    cart.clear();
-    _saveLocal();
-    notifyListeners();
+    clearCart();
     _schedulePolling();
+    unawaited(loadCatalog()); // stock has changed
     return order.id;
   }
 
@@ -532,12 +754,9 @@ class AppState extends ChangeNotifier {
       final qty = cut < 1 ? null : int.tryParse(e.substring(cut + 1));
       if (qty != null && qty > 0) cart[e.substring(0, cut)] = qty;
     }
-    ratings.clear();
-    for (final e in p.getStringList('ratings') ?? const <String>[]) {
-      final parts = e.split('=');
-      final stars = parts.length == 2 ? int.tryParse(parts[1]) : null;
-      if (stars != null) ratings[parts[0]] = stars;
-    }
+    cartCombos
+      ..clear()
+      ..addAll([for (final e in p.getStringList('cartCombos') ?? const <String>[]) ?CartCombo.decode(e)]);
     final seen = p.getString('notificationsSeenAt');
     notificationsSeenAt = seen == null ? null : DateTime.tryParse(seen);
   }
@@ -547,7 +766,7 @@ class AppState extends ChangeNotifier {
     p.setStringList('favourites', favourites.toList());
     p.setStringList('recentSearches', recentSearches);
     p.setStringList('cart', [for (final e in cart.entries) '${e.key}=${e.value}']);
-    p.setStringList('ratings', [for (final e in ratings.entries) '${e.key}=${e.value}']);
+    p.setStringList('cartCombos', [for (final c in cartCombos) c.encode()]);
     if (notificationsSeenAt != null) p.setString('notificationsSeenAt', notificationsSeenAt!.toIso8601String());
   }
 

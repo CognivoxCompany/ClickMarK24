@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/common.dart';
+import '../widgets/coupon_box.dart';
 import 'address_form_screen.dart';
 import 'addresses_screen.dart' show AddressCard;
 import 'cart_screen.dart';
@@ -189,12 +190,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final lines = app.cartLines;
+    final combos = app.comboLines;
+    final rows = lines.length + combos.length;
     final phone = app.phone ?? '';
     final online = _payOnlineSelected(app);
     final canPay = app.settings.codAvailable || app.settings.onlinePaymentAvailable;
     final total = rupees(app.cartTotalFor(payOnline: online));
 
-    if (lines.isEmpty && !_placing) {
+    if (rows == 0 && !_placing) {
       return const Scaffold(
         body: EmptyView(icon: Icons.shopping_cart_outlined, title: 'Your cart is empty'),
       );
@@ -279,7 +282,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             SectionCard(
               icon: Icons.shopping_bag_outlined,
               title: 'Order Items',
-              titleSuffix: '(${lines.length} ${lines.length == 1 ? 'Item' : 'Items'})',
+              titleSuffix: '($rows ${rows == 1 ? 'Item' : 'Items'})',
               action: TextButton.icon(
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.shopping_cart_outlined, size: 20),
@@ -287,6 +290,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
               child: Column(
                 children: [
+                  for (final c in combos)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          const SizedBox(width: 64, child: Icon(Icons.redeem_outlined, color: Brand.orangeDark, size: 34)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(c.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                                Text(c.items.map((i) => i.name).join(', '), style: const TextStyle(color: Brand.muted)),
+                                Text('Qty: ${c.qty} × ${rupees(c.entry.price)}', style: const TextStyle(color: Brand.muted)),
+                              ],
+                            ),
+                          ),
+                          Text(rupees(c.total), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                        ],
+                      ),
+                    ),
                   for (final l in lines)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -354,6 +378,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
             ),
           ),
+          _pad(const CouponBox()),
           _pad(PriceSummary(app: app, payOnline: online)),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),

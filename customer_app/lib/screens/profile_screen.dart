@@ -8,10 +8,12 @@ import '../theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/common.dart';
 import 'addresses_screen.dart';
+import 'coupons_screen.dart';
 import 'favourites_screen.dart';
 import 'franchise_screen.dart';
 import 'login_screen.dart';
 import 'profile_setup_screen.dart';
+import 'support_chat_screen.dart';
 
 /// C15 My Profile (a tab in the main shell).
 class ProfileScreen extends StatelessWidget {
@@ -151,6 +153,12 @@ class ProfileScreen extends StatelessWidget {
                 onTap: () => push(const FavouritesScreen()),
               ),
               _MenuTile(
+                icon: Icons.local_offer_outlined,
+                title: 'Coupons & Rewards',
+                subtitle: 'Your coupons and refer a friend',
+                onTap: () => push(const CouponsScreen()),
+              ),
+              _MenuTile(
                 icon: Icons.location_on_outlined,
                 title: 'My Addresses',
                 subtitle: 'Manage your delivery addresses',
@@ -170,8 +178,9 @@ class ProfileScreen extends StatelessWidget {
                     _MenuRow(
                       icon: Icons.headset_mic_outlined,
                       title: 'Help & Support',
-                      subtitle: 'Call the store for any help',
-                      onTap: () => launchUrl(Uri(scheme: 'tel', path: app.settings.phone)),
+                      subtitle: app.supportUnread > 0 ? 'The store has replied' : 'Chat with the store or call',
+                      trailingText: app.supportUnread > 0 ? '${app.supportUnread} new' : null,
+                      onTap: () => push(const SupportChatScreen()),
                     ),
                     _MenuRow(
                       icon: Icons.description_outlined,
@@ -189,12 +198,12 @@ class ProfileScreen extends StatelessWidget {
                       icon: Icons.info_outline,
                       title: 'About Click Mart 24',
                       subtitle: 'Know more about our platform',
-                      trailingText: 'v1.0.0',
+                      trailingText: 'v1.2.0',
                       last: true,
                       onTap: () => showAboutDialog(
                         context: context,
                         applicationName: 'Click Mart 24',
-                        applicationVersion: '1.0.0',
+                        applicationVersion: '1.2.0',
                         applicationLegalese: '$brandTagline. Order online, fast delivery.',
                       ),
                     ),

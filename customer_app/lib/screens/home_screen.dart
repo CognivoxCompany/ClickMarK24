@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/cart_bar.dart';
+import '../widgets/combos.dart';
 import '../widgets/common.dart';
 import '../widgets/offer_carousel.dart';
 import 'addresses_screen.dart';
@@ -30,6 +31,11 @@ class HomeScreen extends StatelessWidget {
     final topDeal = app.deals.firstOrNull;
     void shopAll() => push(const SearchScreen(showAll: true));
     final offers = [
+      for (final b in app.banners)
+        Offer.picture(
+          image: b.image,
+          onTap: () => b.categoryId != null && app.categoryById(b.categoryId!) != null ? push(CategoryProductsScreen(categoryId: b.categoryId!)) : shopAll(),
+        ),
       Offer(
         title: 'Shop Online',
         highlight: 'Everything You Need',
@@ -163,6 +169,12 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             ),
+            if (app.openCombos.isNotEmpty) ...[
+              const SliverToBoxAdapter(
+                child: SectionTitle(icon: Icons.redeem_outlined, iconColor: Brand.orange, title: 'Combo Offers'),
+              ),
+              SliverToBoxAdapter(child: ComboRail(combos: app.openCombos)),
+            ],
             if (app.sponsored.isNotEmpty) ...[
               const SliverToBoxAdapter(
                 child: SectionTitle(icon: Icons.campaign_outlined, iconColor: Brand.orange, title: 'Sponsored'),

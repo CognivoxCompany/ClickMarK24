@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../data/extras.dart' show niceDay;
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/animations.dart';
@@ -21,6 +22,19 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   late final _name = TextEditingController(text: _app.name);
   late final _email = TextEditingController(text: _app.email);
   bool _saving = false;
+  String? _birthDate; // chosen now; saved with the profile
+
+  Future<void> _pickBirthDate() async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: DateTime.tryParse(_birthDate ?? '') ?? DateTime(now.year - 20, now.month, now.day),
+      firstDate: DateTime(1900),
+      lastDate: now.subtract(const Duration(days: 1)),
+      helpText: 'Your birth date',
+    );
+    if (d != null) setState(() => _birthDate = d.toIso8601String().substring(0, 10));
+  }
 
   @override
   void dispose() {
@@ -38,7 +52,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     }
     setState(() => _saving = true);
     try {
-      await _app.saveProfile(newName: _name.text, newEmail: email);
+      await _app.saveProfile(newName: _name.text, newEmail: email, newBirthDate: _birthDate);
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
@@ -91,6 +105,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         _Field(icon: Icons.person_outline, label: 'Full Name', required: true, controller: _name, onChanged: () => setState(() {})),
         const SizedBox(height: 12),
         _Field(icon: Icons.mail_outline, label: 'Email Address (Optional)', controller: _email, keyboard: TextInputType.emailAddress),
+        if (widget.editing) ...[
+          const SizedBox(height: 12),
+          _BirthDate(saved: _app.birthDate, picked: _birthDate, onTap: _pickBirthDate),
+        ],
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
@@ -141,6 +159,53 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Birth date: can be set once, then it only shows.
+class _BirthDate extends StatelessWidget {
+  final String? saved;
+  final String? picked;
+  final VoidCallback onTap;
+  const _BirthDate({required this.saved, required this.picked, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final date = saved ?? picked;
+    return InkWell(
+      onTap: saved == null ? onTap : null,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Brand.border),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.cake_outlined, color: Brand.brownMid),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    saved == null ? "Birth Date (Optional, can't be changed later)" : 'Birth Date',
+                    style: const TextStyle(fontSize: 12.5, color: Brand.muted),
+                  ),
+                  Text(
+                    date == null ? 'Choose a date' : niceDay(date),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: date == null ? Brand.muted : Brand.text),
+                  ),
+                ],
+              ),
+            ),
+            if (saved == null) const Icon(Icons.edit_calendar_outlined, color: Brand.brownMid),
+          ],
+        ),
       ),
     );
   }

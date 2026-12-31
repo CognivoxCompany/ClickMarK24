@@ -7,6 +7,7 @@ import { Order } from '../../models/Order.js';
 import { addressInput, normaliseAddresses, optionalEmail, validate } from '../../middleware/validate.js';
 import { newId } from '../../models/plugins.js';
 import { Coupon } from '../../models/Coupon.js';
+import { Review } from '../../models/Review.js';
 import { SupportMessage } from '../../models/SupportMessage.js';
 import { storeDayKey } from '../../lib/time.js';
 import { User } from '../../models/User.js';
@@ -54,7 +55,7 @@ router.put(
 
 // DELETE /api/customer/me: deletes the customer's account (Play Store account-deletion requirement).
 // Their name, phone, email, birth date, saved addresses and support chat are erased and their Firebase login is removed.
-// Past orders stay for the store's accounts, no longer linked to a person. Signing in again
+// Their reviews stay without their name. Past orders stay for the store's accounts, no longer linked to a person. Signing in again
 // with the same number starts a brand-new account.
 router.delete('/me', async (req, res) => {
   const u = req.user;
@@ -72,9 +73,10 @@ router.delete('/me', async (req, res) => {
   u.firebaseUids = undefined;
   u.fcmTokens = undefined;
   u.birthDate = undefined;
+  u.notificationsReadAt = undefined;
   u.referralCode = undefined;
   await u.save();
-  await Promise.all([SupportMessage.deleteMany({ customerId: u._id }), Coupon.deleteMany({ userId: u._id })]);
+  await Promise.all([SupportMessage.deleteMany({ customerId: u._id }), Coupon.deleteMany({ userId: u._id }), Review.updateMany({ customerId: u._id }, { $set: { customerId: null, customerName: 'Customer' } })]);
   res.status(204).end();
 });
 

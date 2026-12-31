@@ -5,11 +5,13 @@ import profile from './customer/profile.js';
 import orders from './customer/orders.js';
 import coupons from './customer/coupons.js';
 import support from './customer/support.js';
+import reviews from './customer/reviews.js';
+import notifications from './customer/notifications.js';
 import enquiries from './customer/enquiries.js';
 
 // Customer app API (/api/customer).
-// Public:  store settings, categories, products, banners, combo offers (no sign-in needed to browse).
-// Signed in as a customer: profile, addresses, orders, coupons, support chat, franchise enquiry.
+// Public:  store settings, categories, products, banners, combo offers, product reviews (no sign-in needed to browse).
+// Signed in as a customer: profile, addresses, orders, coupons, support chat, reviews, announcements, franchise enquiry.
 const router = Router();
 
 router.use(catalog);
@@ -20,5 +22,7 @@ router.use('/orders', orders);
 router.use('/enquiries', enquiries);
 router.use('/coupons', coupons);
 router.use('/support', support);
+router.use('/reviews', reviews);
+router.use('/notifications', notifications);
 
 export default router;

@@ -3,10 +3,10 @@ import { z } from 'zod';
 import { addressInput, escapeRegex, idParam, pagination, phone10, validate } from '../../middleware/validate.js';
 import { ORDER_STATUSES } from '../../lib/orderFlow.js';
 import { namedRange } from '../../lib/time.js';
-import { notFound } from '../../lib/errors.js';
+import { conflict, notFound } from '../../lib/errors.js';
 import { Order } from '../../models/Order.js';
 import { User } from '../../models/User.js';
-import { assignDelivery, buildOrder, changeStatus } from '../../services/orders.js';
+import { assignDelivery, buildOrder, changeStatus, declineCancel, markRefunded } from '../../services/orders.js';
 
 const router = Router();
 
@@ -95,6 +95,23 @@ router.post('/', validate({ body: createBody }), async (req, res) => {
   });
   res.status(201).json(order);
 });
+
+// POST /api/admin/orders/:id/cancel-request  { approve: true } or { approve: false, note: "Already packed" }
+router.post(
+  '/:id/cancel-request',
+  validate({ params: idParam, body: z.object({ approve: z.boolean(), note: z.string().trim().max(300).default('') }) }),
+  async (req, res) => {
+    const { approve, note } = req.body;
+    if (!approve) return res.json(await declineCancel(req.params.id, note || 'The order is already being prepared.'));
+    const order = await Order.findById(req.params.id);
+    if (!order) throw notFound('Order');
+    if (order.cancelRequest?.status !== 'pending') throw conflict('There is no open cancel request for this order');
+    return res.json(await changeStatus(order._id, 'Cancelled', req.user, order.cancelRequest.reason || 'Cancelled on request'));
+  },
+);
+
+// POST /api/admin/orders/:id/refunded: the money was sent back in the Razorpay dashboard
+router.post('/:id/refunded', validate({ params: idParam }), async (req, res) => res.json(await markRefunded(req.params.id)));
 
 const noteBody = z.object({ note: z.string().trim().max(300).optional() });
 

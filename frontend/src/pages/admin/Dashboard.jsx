@@ -22,6 +22,7 @@ import {
 import { useData } from '../../context/DataContext';
 import { Badge } from '../../components/ui';
 import { formatCurrency, isToday, timeAgo } from '../../lib/format';
+import { EarningsPanel, TodayPanel, TrendsPanel } from '../../components/admin/SalesPanels';
 import { ResponsiveTable } from '../../components/admin/kit';
 
 // Design: Admin_Ui/ClickMark24 Chai Admin Dashboard.png
@@ -175,7 +176,7 @@ export default function Dashboard() {
     { label: 'Pending', color: '#fe4638', count: count((o) => o.status === 'Placed') },
   ];
 
-  // Delivered COD sales per day.
+  // Delivered sales per day.
   const sales = useMemo(() => {
     const perDay = (n, offset) =>
       Array.from({ length: n }, (_, i) => {
@@ -211,6 +212,8 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-5">
+      <TodayPanel />
+
       {/* Stat cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7">
         {stats.map((s) => (
@@ -264,7 +267,7 @@ export default function Dashboard() {
             <p className="text-3xl font-bold text-slate-900">{formatCurrency(sales.total)}</p>
             <Trend value={sales.change} />
           </div>
-          <p className="text-slate-600">Total COD Orders (delivered)</p>
+          <p className="text-slate-600">Delivered orders</p>
           <SalesChart days={range === 7 ? sales.days : sales.days.filter((_, i) => i % 2 === 1)} />
         </section>
 
@@ -287,6 +290,9 @@ export default function Dashboard() {
           </div>
         </section>
       </div>
+
+      <TrendsPanel />
+      <EarningsPanel />
 
       <div className="grid gap-5 xl:grid-cols-12">
         {/* Recent orders */}

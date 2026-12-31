@@ -43,6 +43,7 @@ const userSchema = new mongoose.Schema(
     addresses: { type: [addressSchema], default: [] }, // the one with isDefault: true is the default
     birthDate: { type: String, default: undefined }, // YYYY-MM-DD, for the birthday coupon
     referralCode: { type: String, index: { unique: true, sparse: true } }, // services/coupons.js
+    notificationsReadAt: { type: Date, default: undefined }, // when the customer last opened the announcements
     fcmTokens: { type: [String], default: undefined }, // push notification tokens, one per signed-in phone (lib/push.js)
 
     // delivery staff

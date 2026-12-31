@@ -6,6 +6,9 @@ export const ORDER_STATUSES = ['Placed', 'Accepted', 'Preparing', 'Picked Up', '
 export const ACTIVE_STATUSES = ['Placed', 'Accepted', 'Preparing', 'Picked Up', 'Out for Delivery'];
 export const CLOSED_STATUSES = ['Delivered', 'Rejected', 'Cancelled'];
 
+// The customer can cancel a Placed order alone; in these they ask, and an admin decides.
+export const CANCEL_ON_REQUEST = ['Accepted', 'Preparing'];
+
 // Same table as frontend/src/lib/constants.js (NEXT_STATUS).
 export const ADMIN_NEXT = {
   Placed: ['Accepted', 'Rejected'],

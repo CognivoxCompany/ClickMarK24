@@ -6,6 +6,7 @@ import { Banner } from '../../models/Banner.js';
 import { liveCombos } from '../../services/combos.js';
 import { Category } from '../../models/Category.js';
 import { Product } from '../../models/Product.js';
+import { Review } from '../../models/Review.js';
 import { getSettings } from '../../models/Settings.js';
 import { deliveryFee } from '../../lib/charges.js';
 import { onlinePaymentsEnabled } from '../../lib/razorpay.js';
@@ -87,6 +88,12 @@ router.get('/products/:id', validate({ params: idParam }), async (req, res) => {
     .sort({ available: -1 })
     .limit(6);
   res.json({ ...p.toJSON(), related });
+});
+
+// GET /api/customer/products/:id/reviews: the newest 50, with the first name only
+router.get('/products/:id/reviews', validate({ params: idParam }), async (req, res) => {
+  const list = await Review.find({ productId: req.valid.params.id, hidden: false }).sort({ createdAt: -1 }).limit(50);
+  res.json(list.map((r) => ({ id: r._id, name: r.customerName.split(' ')[0] || 'Customer', rating: r.rating, text: r.text, createdAt: r.createdAt })));
 });
 
 // GET /api/customer/banners: pictures for the home screen, in order.

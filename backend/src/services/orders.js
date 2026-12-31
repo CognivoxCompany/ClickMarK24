@@ -1,5 +1,5 @@
 import { badRequest, conflict, notFound } from '../lib/errors.js';
-import { CLOSED_STATUSES, NEEDS_DELIVERY_PERSON, canMove } from '../lib/orderFlow.js';
+import { CANCEL_ON_REQUEST, CLOSED_STATUSES, NEEDS_DELIVERY_PERSON, canMove } from '../lib/orderFlow.js';
 import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { Category } from '../models/Category.js';
@@ -10,7 +10,7 @@ import { nextOrderId } from '../models/Counter.js';
 import { Checkout } from '../models/Checkout.js';
 import { newId } from '../models/plugins.js';
 import { gateway } from '../lib/razorpay.js';
-import { notifyOrderStatus } from '../lib/push.js';
+import { notifyOrderStatus, pushToUser } from '../lib/push.js';
 import { hiddenVendorIds } from '../lib/vendors.js';
 import { deliveryRangeCheck } from '../lib/geo.js';
 import { deliveryFee, distanceFromShop, extraCharges, minimumOrder, riderPayout, storeClock, time12 } from '../lib/charges.js';
@@ -42,6 +42,11 @@ export const changeStatus = async (orderId, to, user, note) => {
   const set = { status: to };
   if (to === 'Rejected' || to === 'Cancelled') set.deliveryPersonId = null;
   if (to === 'Delivered' && order.paymentMethod === 'COD') set.paymentStatus = 'paid'; // cash collected
+  if (order.cancelRequest?.status === 'pending') {
+    // Answered by what happens to the order.
+    if (to === 'Cancelled') set['cancelRequest.status'] = 'approved';
+    if (to === 'Picked Up') Object.assign(set, { 'cancelRequest.status': 'declined', 'cancelRequest.note': 'The order had already left the store.' });
+  }
 
   const updated = await Order.findOneAndUpdate(
     { _id: orderId, status: from },
@@ -54,6 +59,42 @@ export const changeStatus = async (orderId, to, user, note) => {
   // Tell the customer's phone (in the background: the response doesn't wait for Firebase).
   notifyOrderStatus(updated, user.role === 'delivery' ? user.name : null);
   return updated;
+};
+
+// The customer asks to cancel an order the store is already working on. Once per order.
+export const requestCancel = async (order, reason) => {
+  if (!CANCEL_ON_REQUEST.includes(order.status)) throw conflict(`This order is ${order.status} and can't be cancelled now. Please call the store.`, { status: order.status });
+  const updated = await Order.findOneAndUpdate(
+    { _id: order._id, status: { $in: CANCEL_ON_REQUEST }, cancelRequest: null },
+    { $set: { cancelRequest: { status: 'pending', reason, at: new Date() } } },
+    { returnDocument: 'after' },
+  );
+  if (!updated) throw conflict('You have already asked to cancel this order.');
+  return updated;
+};
+
+// The store says no to a cancel request; the order goes on.
+export const declineCancel = async (orderId, note) => {
+  const order = await Order.findOneAndUpdate(
+    { _id: orderId, 'cancelRequest.status': 'pending' },
+    { $set: { 'cancelRequest.status': 'declined', 'cancelRequest.note': note } },
+    { returnDocument: 'after' },
+  );
+  if (!order) throw (await Order.exists({ _id: orderId })) ? conflict('There is no open cancel request for this order') : notFound('Order');
+  pushToUser(order.customerId, { title: 'Order not cancelled', body: `Your order #${order._id} could not be cancelled: ${note}`, data: { type: 'order', orderId: order._id } });
+  return order;
+};
+
+// The admin has sent the money back (from the Razorpay dashboard) for an online order that was not delivered.
+export const markRefunded = async (orderId) => {
+  const order = await Order.findOneAndUpdate(
+    { _id: orderId, paymentMethod: 'Online', paymentStatus: 'paid', status: { $in: ['Cancelled', 'Rejected'] } },
+    { $set: { paymentStatus: 'refunded' } },
+    { returnDocument: 'after' },
+  );
+  if (!order) throw (await Order.exists({ _id: orderId })) ? conflict('Only a cancelled or rejected order that was paid online can be marked as refunded') : notFound('Order');
+  pushToUser(order.customerId, { title: 'Refund sent', body: `₹${order.total} for your order #${order._id} has been refunded. Banks can take 5 to 7 working days.`, data: { type: 'order', orderId: order._id } });
+  return order;
 };
 
 // Assigns (or changes, or clears with null) the delivery person of an open order.

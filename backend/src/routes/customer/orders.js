@@ -4,13 +4,13 @@ import { ApiError, badRequest, conflict, notFound } from '../../lib/errors.js';
 import { checkPaymentSignature, onlinePaymentsEnabled } from '../../lib/razorpay.js';
 import { env } from '../../config/env.js';
 import { Checkout } from '../../models/Checkout.js';
-import { ACTIVE_STATUSES } from '../../lib/orderFlow.js';
+import { ACTIVE_STATUSES, CANCEL_ON_REQUEST } from '../../lib/orderFlow.js';
 import { addressInput, escapeRegex, idParam, validate } from '../../middleware/validate.js';
 import { giveBack } from '../../services/stock.js';
 import { withoutCommission } from '../../lib/commission.js';
 import { Order } from '../../models/Order.js';
 import { User } from '../../models/User.js';
-import { buildOrder, markCheckoutFailed, placePaidCheckout, startOnlineCheckout } from '../../services/orders.js';
+import { buildOrder, markCheckoutFailed, placePaidCheckout, requestCancel, startOnlineCheckout } from '../../services/orders.js';
 
 // The signed-in customer's orders. A customer only ever sees their own (others are a 404).
 const router = Router();
@@ -27,10 +27,13 @@ const forCustomer = (order) => {
   return o;
 };
 
+// canCancel: cancels at once · canRequestCancel: asks the store
+const cancelFlags = (o) => ({ canCancel: o.status === 'Placed', canRequestCancel: CANCEL_ON_REQUEST.includes(o.status) && !o.cancelRequest });
+
 // Order JSON for the app, with the delivery partner's name and phone once one is assigned.
 const withRider = async (order) => {
   const o = forCustomer(order);
-  o.canCancel = o.status === 'Placed';
+  Object.assign(o, cancelFlags(o));
   o.deliveryPerson = null;
   if (o.deliveryPersonId) {
     const d = await User.findById(o.deliveryPersonId, { name: 1, phone: 1 });
@@ -194,7 +197,7 @@ router.get(
       Order.countDocuments(filter),
     ]);
     // The list has no rider lookup; open the order for that.
-    res.json({ orders: orders.map((o) => ({ ...forCustomer(o), canCancel: o.status === 'Placed' })), total, page, limit });
+    res.json({ orders: orders.map((o) => ({ ...forCustomer(o), ...cancelFlags(o) })), total, page, limit });
   },
 );
 
@@ -222,6 +225,15 @@ router.post(
     if (!updated) throw conflict('The store has just accepted this order. Please call the store to cancel.');
     await giveBack(updated.stockTaken);
     res.json(await withRider(updated));
+  },
+);
+
+// POST /api/customer/orders/:id/cancel-request { reason? }: the store has accepted it already, so an admin decides.
+router.post(
+  '/:id/cancel-request',
+  validate({ params: idParam, body: z.object({ reason: z.string().trim().max(200).default('') }).default({ reason: '' }) }),
+  async (req, res) => {
+    res.json(await withRider(await requestCancel(await findMine(req), req.body.reason)));
   },
 );
 

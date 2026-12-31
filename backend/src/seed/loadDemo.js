@@ -8,6 +8,8 @@ import { Settings } from '../models/Settings.js';
 import { Banner } from '../models/Banner.js';
 import { ComboOffer } from '../models/ComboOffer.js';
 import { Coupon } from '../models/Coupon.js';
+import { Notification } from '../models/Notification.js';
+import { Review } from '../models/Review.js';
 import { SupportMessage } from '../models/SupportMessage.js';
 import { Counter, setOrderCounter } from '../models/Counter.js';
 
@@ -16,7 +18,7 @@ const withId = ({ id, ...rest }) => ({ _id: id, ...rest });
 // Wipes the Click Mart 24 collections and loads the same demo data the admin panel uses.
 // adminEmail: the email your admin will sign in with on Firebase (linked on first sign-in).
 export const loadDemoData = async ({ adminEmail = process.env.SEED_ADMIN_EMAIL || demo.DEMO_ADMIN.email } = {}) => {
-  await Promise.all([User, Category, Product, Order, Enquiry, Settings, Counter, Banner, ComboOffer, Coupon, SupportMessage].map((m) => m.deleteMany({})));
+  await Promise.all([User, Category, Product, Order, Enquiry, Settings, Counter, Banner, ComboOffer, Coupon, SupportMessage, Review, Notification].map((m) => m.deleteMany({})));
 
   await User.create({
     _id: 'adm-1',

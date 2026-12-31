@@ -12,6 +12,12 @@ import {
   Package,
   Users,
   Bell,
+  BellRing,
+  ChartLine,
+  CircleX,
+  Star,
+  Volume2,
+  VolumeX,
   CalendarDays,
   ChevronDown,
   ClipboardList,
@@ -28,25 +34,60 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
+import { useOrderAlerts } from '../../lib/useOrderAlerts';
 import { timeAgo } from '../../lib/format';
 
 // Design: Admin_Ui/ClickMark24 Chai Admin Dashboard.png (sidebar + top bar)
 
 const NAV = [
-  { to: '/admin', label: 'Dashboard', icon: Home, end: true },
-  { to: '/admin/orders', label: 'Orders', icon: ClipboardList, countKey: 'newOrders' },
-  { to: '/admin/categories', label: 'Categories', icon: Layers },
-  { to: '/admin/products', label: 'Products', icon: Package },
-  { to: '/admin/inventory', label: 'Inventory', icon: Boxes },
-  { to: '/admin/banners', label: 'Banners', icon: Images },
-  { to: '/admin/offers', label: 'Offers', icon: Gift },
-  { to: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
-  { to: '/admin/support', label: 'Support Chat', icon: MessageCircle, countKey: 'unreadChats' },
-  { to: '/admin/customers', label: 'Customers', icon: User },
-  { to: '/admin/delivery-staff', label: 'Delivery Staff', icon: UserCog },
-  { to: '/admin/vendors', label: 'Vendors', icon: Store },
-  { to: '/admin/enquiries', label: 'Franchise Enquiries', icon: SquareArrowOutUpRight, countKey: 'newEnquiries' },
-  { to: '/admin/settings', label: 'Settings', icon: Settings },
+  {
+    title: 'Overview',
+    links: [
+      { to: '/admin', label: 'Dashboard', icon: Home, end: true },
+      { to: '/admin/analytics', label: 'Analytics', icon: ChartLine },
+    ],
+  },
+  {
+    title: 'Orders',
+    links: [
+      { to: '/admin/orders', label: 'Orders', icon: ClipboardList, countKey: 'newOrders' },
+      { to: '/admin/cancelled', label: 'Cancelled', icon: CircleX, countKey: 'cancelRequests' },
+    ],
+  },
+  {
+    title: 'Catalogue',
+    links: [
+      { to: '/admin/categories', label: 'Categories', icon: Layers },
+      { to: '/admin/products', label: 'Products', icon: Package },
+      { to: '/admin/inventory', label: 'Inventory', icon: Boxes },
+    ],
+  },
+  {
+    title: 'Customers',
+    links: [
+      { to: '/admin/customers', label: 'Customers', icon: User },
+      { to: '/admin/support', label: 'Support Chat', icon: MessageCircle, countKey: 'unreadChats' },
+      { to: '/admin/reviews', label: 'Reviews', icon: Star },
+    ],
+  },
+  {
+    title: 'Marketing',
+    links: [
+      { to: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
+      { to: '/admin/offers', label: 'Offers', icon: Gift },
+      { to: '/admin/banners', label: 'Banners', icon: Images },
+      { to: '/admin/notifications', label: 'Notifications', icon: BellRing },
+    ],
+  },
+  {
+    title: 'Partners',
+    links: [
+      { to: '/admin/delivery-staff', label: 'Delivery Staff', icon: UserCog },
+      { to: '/admin/vendors', label: 'Vendors', icon: Store },
+      { to: '/admin/enquiries', label: 'Franchise Enquiries', icon: SquareArrowOutUpRight, countKey: 'newEnquiries' },
+    ],
+  },
+  { title: 'System', links: [{ to: '/admin/settings', label: 'Settings', icon: Settings }] },
 ];
 
 // Title + subtitle shown in the top bar for each page.
@@ -63,6 +104,10 @@ const PAGES = [
   { path: '/admin/offers', title: 'Combo Offers', subtitle: 'Let customers pick a few products for one price.', icon: Gift, iconClass: 'text-[#d9662a]' },
   { path: '/admin/coupons', title: 'Coupons', subtitle: 'Discount codes. Each customer can use a code once.', icon: TicketPercent, iconClass: 'text-[#d9662a]' },
   { path: '/admin/support', title: 'Support Chat', subtitle: 'Answer customers who write from the app.', icon: MessageCircle, iconClass: 'text-[#d9662a]' },
+  { path: '/admin/analytics', title: 'Analytics', subtitle: 'What sells, how much and how it is rated.', icon: ChartLine, iconClass: 'text-[#d9662a]' },
+  { path: '/admin/cancelled', title: 'Cancelled Orders', subtitle: 'Answer cancel requests and keep track of refunds.', icon: CircleX, iconClass: 'text-[#d9662a]' },
+  { path: '/admin/reviews', title: 'Reviews', subtitle: 'What customers say about the products they received.', icon: Star, iconClass: 'text-[#d9662a]' },
+  { path: '/admin/notifications', title: 'Notifications', subtitle: 'Send news and offers to every customer.', icon: BellRing, iconClass: 'text-[#d9662a]' },
   { path: '/admin/customers', title: 'Customer Management', subtitle: 'View, manage and track your customers and their orders.', icon: Users, iconClass: 'text-[#d9662a]' },
   { path: '/admin/customers/:id', title: 'Customer Details', subtitle: 'View complete information, addresses and order history of the customer.', back: '/admin/customers', icon: Users, iconClass: 'text-[#d9662a]' },
   { path: '/admin/delivery-staff', title: 'Delivery Staff Management', subtitle: 'Manage your delivery team, track performance and assign orders.', icon: Bike, iconClass: 'text-[#d9662a]' },
@@ -101,7 +146,7 @@ function Dropdown({ button, children, align = 'right' }) {
 function Sidebar({ counts, onNavigate }) {
   return (
     <div className="relative flex h-full flex-col overflow-hidden" style={{ background: 'linear-gradient(180deg,#3c1908 0%,#3d2115 55%,#3d1e0f 100%)' }}>
-      <img src="/admin-sidebar.jpg" alt="" className="pointer-events-none absolute bottom-0 left-0 w-full opacity-95" />
+      <img src="/admin-sidebar.jpg" alt="" className="pointer-events-none absolute bottom-0 left-0 w-full opacity-25" />
       <div className="pointer-events-none absolute inset-x-0 bottom-[38%] h-24 bg-gradient-to-b from-[#3d2115] to-transparent" />
 
       <Link to="/admin" onClick={onNavigate} className="relative flex items-center gap-3 px-6 pb-6 pt-5">
@@ -115,26 +160,31 @@ function Sidebar({ counts, onNavigate }) {
       </Link>
 
       <nav className="relative min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-6">
-        {NAV.map(({ to, label, icon: Icon, end, countKey }) => {
-          const count = countKey ? counts[countKey] : 0;
-          return (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              onClick={onNavigate}
-              className={({ isActive }) =>
-                `flex items-center gap-3.5 rounded-xl px-4 py-2.5 text-base transition ${
-                  isActive ? 'bg-gradient-to-r from-[#cc640f] to-[#ba560b] font-semibold text-white shadow-lg shadow-black/20' : 'text-white/90 hover:bg-white/10'
-                }`
-              }
-            >
-              <Icon className="h-[22px] w-[22px] shrink-0" strokeWidth={1.8} />
-              <span className="min-w-0 flex-1 truncate">{label}</span>
-              {count > 0 && <span className="rounded-full bg-[#fe2b32] px-2 py-0.5 text-xs font-bold text-white">{count}</span>}
-            </NavLink>
-          );
-        })}
+        {NAV.map((group) => (
+          <div key={group.title} className="pb-2">
+            <p className="px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-white/60">{group.title}</p>
+            {group.links.map(({ to, label, icon: Icon, end, countKey }) => {
+              const count = countKey ? counts[countKey] : 0;
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  onClick={onNavigate}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3.5 rounded-xl px-4 py-2.5 text-base transition ${
+                      isActive ? 'bg-gradient-to-r from-[#cc640f] to-[#ba560b] font-semibold text-white shadow-lg shadow-black/20' : 'text-white/90 hover:bg-white/10'
+                    }`
+                  }
+                >
+                  <Icon className="h-[22px] w-[22px] shrink-0" strokeWidth={1.8} />
+                  <span className="min-w-0 flex-1 truncate">{label}</span>
+                  {count > 0 && <span className="rounded-full bg-[#fe2b32] px-2 py-0.5 text-xs font-bold text-white">{count}</span>}
+                </NavLink>
+              );
+            })}
+          </div>
+        ))}
       </nav>
     </div>
   );
@@ -149,7 +199,9 @@ export default function AdminLayout() {
   const { pathname } = useLocation();
 
   const newOrders = orders.filter((o) => o.status === 'Placed');
-  const counts = { newOrders: newOrders.length, newEnquiries: enquiries.filter((e) => e.status === 'New').length, unreadChats };
+  const cancelRequests = orders.filter((o) => o.cancelRequest?.status === 'pending');
+  const [voice, setVoice] = useOrderAlerts(orders, status === 'ready');
+  const counts = { newOrders: newOrders.length, cancelRequests: cancelRequests.length, newEnquiries: enquiries.filter((e) => e.status === 'New').length, unreadChats };
 
   const page = [...PAGES].reverse().find((p) => matchPath({ path: p.path, end: true }, pathname)) || PAGES[0];
   const firstName = (adminProfile?.name || 'Admin').split(' ')[0];
@@ -205,7 +257,7 @@ export default function AdminLayout() {
           button={(open, toggle) => (
             <button onClick={toggle} className="relative shrink-0 rounded-xl bg-white p-2.5 shadow-sm ring-1 ring-black/5 hover:bg-slate-50" aria-label="Notifications">
               <Bell className="h-6 w-6 text-slate-800" />
-              {newOrders.length > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-[#fe2b32] ring-2 ring-white" />}
+              {newOrders.length + cancelRequests.length > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-[#fe2b32] ring-2 ring-white" />}
             </button>
           )}
         >
@@ -220,6 +272,14 @@ export default function AdminLayout() {
               </Link>
             ))
           )}
+          {cancelRequests.length > 0 && (
+            <Link to="/admin/cancelled" className="block border-t border-slate-100 px-4 py-3 text-sm font-semibold text-rose-700 hover:bg-rose-50">
+              {cancelRequests.length} cancel {cancelRequests.length === 1 ? 'request' : 'requests'} waiting
+            </Link>
+          )}
+          <button type="button" onClick={() => setVoice(!voice)} className="flex w-full items-center gap-2 border-t border-slate-100 px-4 py-3 text-left text-sm text-slate-700 hover:bg-slate-50">
+            {voice ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />} Voice alert for new orders: {voice ? 'on' : 'off'}
+          </button>
         </Dropdown>
 
         <div className="hidden h-10 w-px shrink-0 bg-black/10 lg:block" />

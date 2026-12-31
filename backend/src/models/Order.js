@@ -49,6 +49,17 @@ const historySchema = new mongoose.Schema(
   { _id: false },
 );
 
+// The customer asked to cancel after the store had accepted; the admin approves or declines.
+const cancelRequestSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: ['pending', 'approved', 'declined'], default: 'pending' },
+    reason: { type: String, default: '' },
+    note: { type: String, default: '' }, // the store's answer when declined
+    at: { type: Date, default: Date.now },
+  },
+  { _id: false },
+);
+
 // `_id` is the human order number, e.g. "CM24048" (see lib/orderNumber.js).
 const orderSchema = new mongoose.Schema(
   {
@@ -78,6 +89,7 @@ const orderSchema = new mongoose.Schema(
     razorpayPaymentId: { type: String, default: null, index: { unique: true, partialFilterExpression: { razorpayPaymentId: { $type: 'string' } } } },
     paidAt: { type: Date, default: null },
     status: { type: String, enum: ORDER_STATUSES, default: 'Placed', index: true },
+    cancelRequest: { type: cancelRequestSchema, default: null },
     deliveryPersonId: { type: String, ref: 'User', default: null, index: true },
     // Vendors whose products are in this order (from items[].vendorId); the vendor panel lists orders by it.
     vendorIds: { type: [String], default: [], index: true },

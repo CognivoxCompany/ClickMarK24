@@ -21,6 +21,10 @@ import Support from './pages/admin/Support';
 import Banners from './pages/admin/Banners';
 import Offers from './pages/admin/Offers';
 import Coupons from './pages/admin/Coupons';
+import Analytics from './pages/admin/Analytics';
+import Cancelled from './pages/admin/Cancelled';
+import Reviews from './pages/admin/Reviews';
+import Notifications from './pages/admin/Notifications';
 import Settings from './pages/admin/Settings';
 
 // Delivery boy
@@ -55,6 +59,10 @@ export default function App() {
                 }
               >
                 <Route index element={<Dashboard />} />
+                <Route path="analytics" element={<Analytics />} />
+                <Route path="cancelled" element={<Cancelled />} />
+                <Route path="reviews" element={<Reviews />} />
+                <Route path="notifications" element={<Notifications />} />
                 <Route path="orders" element={<Orders />} />
                 <Route path="orders/:id" element={<OrderDetails />} />
                 <Route path="categories" element={<Categories />} />

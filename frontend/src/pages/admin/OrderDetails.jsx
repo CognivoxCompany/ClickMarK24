@@ -16,6 +16,7 @@ import {
   NotebookPen,
   PackageCheck,
   Phone,
+  Printer,
   ShoppingBag,
   ShoppingCart,
   Truck,
@@ -28,6 +29,8 @@ import { useData } from '../../context/DataContext';
 import { Button, EmptyState, Field, Modal, Textarea } from '../../components/ui';
 import { NEXT_STATUS, PAYMENT_STATUS_STYLES, STATUS_STYLES, needsRefund, paymentMethodLabel, paymentStatusLabel, paymentStatusOf, statusLabel } from '../../lib/constants';
 import { formatCurrency } from '../../lib/format';
+import { printOrder } from '../../lib/printOrder';
+import { CancelRequestActions, RefundAction } from '../../components/admin/CancelRequest';
 import { ResponsiveTable } from '../../components/admin/kit';
 
 // Design: Admin_Ui/ClickMark24 Order Details Dashboard.png
@@ -102,7 +105,7 @@ function SelectRow({ icon, value, onChange, children, disabled, badge }) {
 
 export default function OrderDetails() {
   const { id } = useParams();
-  const { orders, customers, products, categories, deliveryStaff, updateOrderStatus, assignDelivery } = useData();
+  const { orders, customers, products, categories, deliveryStaff, settings, updateOrderStatus, assignDelivery } = useData();
   const [closeAs, setCloseAs] = useState(null); // 'Rejected' | 'Cancelled'
   const [reason, setReason] = useState('');
 
@@ -158,6 +161,23 @@ export default function OrderDetails() {
 
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="secondary" onClick={() => printOrder(order, settings, 'slip')}>
+          <Printer className="h-4 w-4" /> Packing slip
+        </Button>
+        <Button variant="secondary" onClick={() => printOrder(order, settings)}>
+          <Printer className="h-4 w-4" /> Print bill
+        </Button>
+      </div>
+      {order.cancelRequest?.status === 'pending' && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
+          <div>
+            <p className="font-bold text-slate-900">The customer wants to cancel this order</p>
+            <p className="text-slate-700">{order.cancelRequest.reason || 'No reason given'}</p>
+          </div>
+          <CancelRequestActions order={order} />
+        </div>
+      )}
       {/* Summary strip */}
       <div className="grid gap-4 rounded-2xl bg-white/90 p-5 shadow-sm ring-1 ring-black/5 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-slate-200">
         <div className="flex items-center gap-4">
@@ -345,9 +365,10 @@ export default function OrderDetails() {
                 )}
               </dl>
               {needsRefund(order) && (
-                <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 ring-1 ring-rose-200">
-                  This order was paid online and is {order.status.toLowerCase()}. Refund it from the Razorpay dashboard.
-                </p>
+                <div className="mt-3 space-y-2 rounded-lg bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 ring-1 ring-rose-200">
+                  <p>This order was paid online and is {order.status.toLowerCase()}. Refund it from the Razorpay dashboard.</p>
+                  <RefundAction order={order} />
+                </div>
               )}
             </section>
           </div>

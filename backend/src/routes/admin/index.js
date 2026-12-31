@@ -15,6 +15,8 @@ import banners from './banners.js';
 import combos from './combos.js';
 import coupons from './coupons.js';
 import support from './support.js';
+import reviews from './reviews.js';
+import notifications from './notifications.js';
 import settings from './settings.js';
 
 const router = Router();
@@ -34,6 +36,8 @@ router.use('/banners', banners);
 router.use('/combos', combos);
 router.use('/coupons', coupons);
 router.use('/support', support);
+router.use('/reviews', reviews);
+router.use('/notifications', notifications);
 router.use('/settings', settings);
 
 // GET /api/admin/profile — the signed-in admin (Settings → Admin Profile)

@@ -18,7 +18,7 @@ const EMPTY = {
   adminProfile: null,
   unreadChats: 0, // support chats waiting for an answer
 };
-const POLL_MS = 30_000; // new orders and enquiries
+const POLL_MS = 15_000; // new orders and enquiries
 
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 const CATEGORY_FIELDS = ['name', 'emoji', 'image', 'description', 'active', 'sortOrder'];
@@ -123,7 +123,7 @@ export function DataProvider({ children }) {
     if (status !== 'ready') return undefined;
     refreshUnreadChats();
     const t = setInterval(async () => {
-      if (document.hidden) return;
+      // Also while another tab is in front, so the voice alert for a new order is heard.
       refreshUnreadChats();
       try {
         const [o, e] = await Promise.all([callRef.current('/api/admin/orders?limit=100'), callRef.current('/api/admin/enquiries?limit=100')]);
@@ -234,6 +234,15 @@ export function DataProvider({ children }) {
 
       updateOrderStatus: (id, next, note) => order(`/api/admin/orders/${id}/status`, 'PATCH', { status: next, ...(note ? { note } : {}) }),
       assignDelivery: (id, deliveryPersonId) => order(`/api/admin/orders/${id}/assign`, 'PATCH', { deliveryPersonId }),
+      // Answers a customer who asked to cancel; `note` tells them why it was declined.
+      answerCancelRequest: (id, approve, note) => order(`/api/admin/orders/${id}/cancel-request`, 'POST', { approve, ...(note ? { note } : {}) }),
+      // Notes that the refund was sent in the Razorpay dashboard. Moves no money.
+      markRefunded: (id) => order(`/api/admin/orders/${id}/refunded`, 'POST', {}),
+      setStoreOpen: (isOpen) =>
+        attempt(async () => {
+          const saved = await send('/api/admin/settings', 'PUT', { isOpen });
+          update('settings', (s) => ({ ...s, isOpen: saved.isOpen }));
+        }),
       // Phone / walk-in order. Prices and the delivery charge come from the server.
       createOrder: (body) => order('/api/admin/orders', 'POST', body),
       deleteOrders: (ids) =>

@@ -15,6 +15,9 @@ import { hiddenVendorIds } from '../lib/vendors.js';
 import { deliveryRangeCheck } from '../lib/geo.js';
 import { deliveryFee, distanceFromShop, extraCharges, minimumOrder, riderPayout, storeClock, time12 } from '../lib/charges.js';
 import { commissionOn, rateFor } from '../lib/commission.js';
+import { liveCombos, splitPrice } from './combos.js';
+import { applyCoupon, rewardReferrer } from './coupons.js';
+import { giveBack, stockProblems, takeStock } from './stock.js';
 
 const byLabel = (user) =>
   user.role === 'admin' ? 'Admin' : user.role === 'delivery' ? user.name || 'Delivery' : 'Customer';
@@ -46,6 +49,8 @@ export const changeStatus = async (orderId, to, user, note) => {
     { returnDocument: 'after' },
   );
   if (!updated) throw conflict('The order was changed by someone else. Reload and try again.');
+  if (to === 'Rejected' || to === 'Cancelled') await giveBack(updated.stockTaken);
+  if (to === 'Delivered') await rewardReferrer(updated).catch((err) => console.error('Referral reward failed:', err));
   // Tell the customer's phone (in the background: the response doesn't wait for Firebase).
   notifyOrderStatus(updated, user.role === 'delivery' ? user.name : null);
   return updated;
@@ -70,11 +75,12 @@ export const assignDelivery = async (orderId, deliveryPersonId) => {
 };
 
 // Prices a cart from the database (never trust prices sent by the app).
-// items: [{ productId, qty, size? }] · enforceStoreRules: store open + payment method on + minimum order +
+// items: [{ productId, qty, size? }] · combos: [{ comboId, qty, picks: [{ productId, size? }] }] (combo offers) ·
+// couponCode + user: a coupon and the customer using it · enforceStoreRules: store open + payment method on + minimum order +
 // last order time + delivery radius (off for admin phone orders) · address: the delivery address; its distance
 // from the shop decides the delivery charge, minimum order and rider payout · paymentMethod: COD | Online.
-// Returns { lines, subtotal, deliveryCharge, surcharges, distanceKm, riderPayout, total } in rupees.
-export const priceCart = async (items, { enforceStoreRules = true, address = null, paymentMethod = 'COD' } = {}) => {
+// Returns { lines, subtotal, deliveryCharge, surcharges, couponCode, discount, referrerId, distanceKm, riderPayout, total } in rupees.
+export const priceCart = async (items, { enforceStoreRules = true, address = null, paymentMethod = 'COD', combos = [], couponCode = '', user = null } = {}) => {
   const settings = await getSettings();
   if (enforceStoreRules && !settings.isOpen) throw conflict('The store is closed right now. Please order later.');
   if (enforceStoreRules) {
@@ -90,7 +96,8 @@ export const priceCart = async (items, { enforceStoreRules = true, address = nul
     }
   }
 
-  const ids = [...new Set(items.map((i) => i.productId))];
+  const offers = combos.length ? await liveCombos() : [];
+  const ids = [...new Set([...items, ...combos.flatMap((c) => c.picks)].map((i) => i.productId))];
   const products = await Product.find({ _id: { $in: ids } });
   const categories = await Category.find({ _id: { $in: products.map((p) => p.categoryId).filter(Boolean) } });
   const activeCats = new Set(categories.filter((c) => c.active).map((c) => c._id));
@@ -110,32 +117,43 @@ export const priceCart = async (items, { enforceStoreRules = true, address = nul
   const lines = [];
   const problems = [];
   let allDeliveryIncluded = true;
-  for (const { productId, size, qty } of wanted.values()) {
+  // The order line of a product in a size, or null after noting why it can't be ordered.
+  const lineFor = (productId, size, qty) => {
+    const problem = (message) => (problems.push({ productId, message }), null);
     const p = products.find((x) => x._id === productId);
-    if (!p || !p.active || (p.categoryId && !activeCats.has(p.categoryId)) || (p.vendorId && hiddenVendors.has(p.vendorId))) problems.push({ productId, message: 'Not sold any more' });
-    else if (!p.available) problems.push({ productId, message: `${p.name} is out of stock` });
-    else {
-      const option = p.sizes.find((s) => s.name === size);
-      if (p.sizes.length && !size) problems.push({ productId, message: `Choose a size for ${p.name}. If you can't see sizes, update the app.` });
-      else if (size && !option) problems.push({ productId, message: `${p.name} is not sold in size ${size} any more` });
-      else if (option && !option.available) problems.push({ productId, message: `${p.name} (${size}) is out of stock` });
-      else {
-        const price = option?.price ?? p.price;
-        const commissionPercent = p.vendorId ? rateFor(vendors.find((v) => v._id === p.vendorId), settings) : 0;
-        lines.push({
-          productId,
-          name: size ? `${p.name} (${size})` : p.name,
-          size,
-          price,
-          qty,
-          vendorId: p.vendorId || null,
-          commissionPercent,
-          commission: commissionOn(price * qty, commissionPercent),
-        });
-        if (!p.deliveryIncluded) allDeliveryIncluded = false;
-      }
-    }
+    if (!p || !p.active || (p.categoryId && !activeCats.has(p.categoryId)) || (p.vendorId && hiddenVendors.has(p.vendorId))) return problem('Not sold any more');
+    if (!p.available) return problem(`${p.name} is out of stock`);
+    const option = p.sizes.find((s) => s.name === size);
+    if (p.sizes.length && !size) return problem(`Choose a size for ${p.name}. If you can't see sizes, update the app.`);
+    if (size && !option) return problem(`${p.name} is not sold in size ${size} any more`);
+    if (option && !option.available) return problem(`${p.name} (${size}) is out of stock`);
+    if (!p.deliveryIncluded) allDeliveryIncluded = false;
+    return { productId, name: size ? `${p.name} (${size})` : p.name, size, price: option?.price ?? p.price, qty, vendorId: p.vendorId || null };
+  };
+  for (const { productId, size, qty } of wanted.values()) {
+    const line = lineFor(productId, size, qty);
+    if (line) lines.push(line);
   }
+  for (const { comboId, qty, picks } of combos) {
+    const offer = offers.find((o) => o._id === comboId);
+    if (!offer) {
+      problems.push({ comboId, message: 'This combo offer has ended' });
+      continue;
+    }
+    if (picks.length !== offer.pickCount || new Set(picks.map((x) => x.productId)).size !== picks.length || picks.some((x) => !offer.productIds.includes(x.productId))) {
+      problems.push({ comboId, message: `Pick ${offer.pickCount} different items for ${offer.title}` });
+      continue;
+    }
+    const picked = picks.map((x) => lineFor(x.productId, (x.size || '').trim(), qty));
+    if (picked.includes(null)) continue;
+    const shares = splitPrice(offer.price, picked.map((l) => l.price));
+    picked.forEach((l, i) => lines.push({ ...l, price: shares[i], comboName: offer.title }));
+  }
+  for (const l of lines) {
+    l.commissionPercent = l.vendorId ? rateFor(vendors.find((v) => v._id === l.vendorId), settings) : 0;
+    l.commission = commissionOn(l.price * l.qty, l.commissionPercent);
+  }
+  problems.push(...stockProblems(lines, products));
   if (problems.length) {
     // One problem: say exactly what it is, since the apps show only the message.
     throw conflict(problems.length === 1 ? problems[0].message : 'Some items in the cart are not available', problems);
@@ -154,25 +172,30 @@ export const priceCart = async (items, { enforceStoreRules = true, address = nul
   const free = included || (settings.freeDeliveryAbove > 0 && subtotal >= settings.freeDeliveryAbove);
   const deliveryCharge = free ? 0 : deliveryFee(settings, km, paymentMethod);
   const surcharges = extraCharges(settings, paymentMethod);
+  const coupon = couponCode && user ? await applyCoupon(couponCode, user, subtotal) : null;
+  const discount = coupon?.discount || 0;
   return {
     lines,
     subtotal,
     deliveryCharge,
     surcharges,
+    couponCode: coupon?.code || '',
+    discount,
+    referrerId: coupon?.referrerId || null,
     distanceKm: km === null ? null : Math.round(km * 100) / 100,
     riderPayout: riderPayout(settings, km),
-    total: subtotal + deliveryCharge + surcharges.reduce((s, x) => s + x.amount, 0),
+    total: subtotal - discount + deliveryCharge + surcharges.reduce((s, x) => s + x.amount, 0),
   };
 };
 
 // Builds a Cash on Delivery order.
 // customer: { id?, name, phone } · address: Order address fields (line or house) · createdBy: { label: 'Customer', userId }
-export const buildOrder = async ({ items, customer, address, notes, createdBy, enforceStoreRules = true }) => {
-  const { lines, ...amounts } = await priceCart(items, { enforceStoreRules, address });
+export const buildOrder = async ({ items, combos, couponCode, user, customer, address, notes, createdBy, enforceStoreRules = true }) => {
+  const { lines, ...amounts } = await priceCart(items, { enforceStoreRules, address, combos, couponCode, user });
   const now = new Date();
+  const stockTaken = await takeStock(lines);
 
-  return Order.create({
-    _id: await nextOrderId(),
+  const doc = {
     customerId: customer.id || null,
     customerName: customer.name,
     phone: customer.phone,
@@ -180,20 +203,28 @@ export const buildOrder = async ({ items, customer, address, notes, createdBy, e
     notes: notes || '',
     items: lines,
     ...amounts,
+    stockTaken,
     paymentMethod: 'COD',
     paymentStatus: 'pending',
     status: 'Placed',
     deliveryPersonId: null,
     createdAt: now,
     history: [{ status: 'Placed', at: now, by: createdBy.label, byUserId: createdBy.userId || null }],
-  });
+  };
+  try {
+    return await Order.create({ _id: await nextOrderId(), ...doc });
+  } catch (err) {
+    await giveBack(stockTaken);
+    throw err;
+  }
 };
 
 // Online payment, step 1: price the cart, open a Razorpay order for that amount and remember the cart.
 // Returns the Checkout; the app opens Razorpay with checkout.razorpayOrderId and checkout.amount.
-export const startOnlineCheckout = async ({ items, customer, address, notes }) => {
-  const { lines, ...amounts } = await priceCart(items, { address, paymentMethod: 'Online' });
+export const startOnlineCheckout = async ({ items, combos, couponCode, user, customer, address, notes }) => {
+  const { lines, ...amounts } = await priceCart(items, { address, paymentMethod: 'Online', combos, couponCode, user });
   const amount = Math.round(amounts.total * 100);
+  if (amount < 100) throw badRequest('There is nothing to pay online for this order. Please choose Cash on Delivery.');
   const _id = newId('co');
   const rzpOrder = await gateway.createOrder({ amount, receipt: _id, notes: { checkoutId: _id, customerId: customer.id } });
   if (rzpOrder.amount !== amount) throw conflict('Payment amount mismatch. Please try again.');
@@ -227,7 +258,7 @@ export const placePaidCheckout = async (checkout, paymentId, by = 'Customer') =>
   const existing = await Order.findById(c.orderId);
   if (existing) return existing;
   try {
-    return await Order.create({
+    const order = await Order.create({
       _id: c.orderId,
       customerId: c.customerId,
       customerName: c.customerName,
@@ -238,6 +269,9 @@ export const placePaidCheckout = async (checkout, paymentId, by = 'Customer') =>
       subtotal: c.subtotal,
       deliveryCharge: c.deliveryCharge,
       surcharges: c.surcharges,
+      couponCode: c.couponCode,
+      discount: c.discount,
+      referrerId: c.referrerId,
       distanceKm: c.distanceKm,
       riderPayout: c.riderPayout,
       total: c.total,
@@ -251,6 +285,10 @@ export const placePaidCheckout = async (checkout, paymentId, by = 'Customer') =>
       createdAt: now,
       history: [{ status: 'Placed', at: now, by, byUserId: by === 'Customer' ? c.customerId : null, note: `Paid online (${c.razorpayPaymentId})` }],
     });
+    // Only the call that created the order gets here, so the stock is taken once.
+    order.stockTaken = await takeStock(c.items, { force: true });
+    if (order.stockTaken.length) await Order.updateOne({ _id: order._id }, { $set: { stockTaken: order.stockTaken } });
+    return order;
   } catch (err) {
     if (err?.code === 11000) {
       const again = await Order.findById(c.orderId);

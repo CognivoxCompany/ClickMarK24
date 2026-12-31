@@ -20,6 +20,7 @@ const productSchema = new mongoose.Schema(
     sponsored: { type: Boolean, default: false }, // set by an admin: shown first with a "Sponsored" badge
     deliveryIncluded: { type: Boolean, default: false }, // price already includes delivery
     available: { type: Boolean, default: true }, // In Stock / Out of Stock
+    stock: { type: Number, default: null, min: 0 }, // pieces left; null = not counted (services/stock.js)
     active: { type: Boolean, default: true }, // enabled / disabled (hidden from customers)
     // Vendor (User with role "vendor") selling this product; null = Click Mart 24's own product.
     vendorId: { type: String, ref: 'User', default: null, index: true },

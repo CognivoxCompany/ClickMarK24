@@ -5,7 +5,7 @@ import { API_URL, ApiError, apiFetch } from './api';
 
 // Calls the backend as the signed-in admin: the Firebase token when signed in with Firebase; in
 // `npm run dev` without it, the backend's dev bypass header.
-// `upload(path, field, file)` sends one file as multipart form data.
+// `upload(path, field, file, fields)` sends one file, and any text fields, as multipart form data.
 export const useAdminApi = () => {
   const { getAdminToken } = useAuth();
   const auth = useCallback(async () => {
@@ -18,9 +18,10 @@ export const useAdminApi = () => {
   const call = useCallback(async (path, options = {}) => apiFetch(path, { ...options, ...(await auth()) }), [auth]);
 
   const upload = useCallback(
-    async (path, field, file) => {
+    async (path, field, file, fields = {}) => {
       const { token, headers } = await auth();
       const body = new FormData();
+      Object.entries(fields).forEach(([k, v]) => body.append(k, v));
       body.append(field, file);
       let res;
       try {

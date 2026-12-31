@@ -18,6 +18,9 @@ const checkoutSchema = new mongoose.Schema(
     surcharges: { type: [mongoose.Schema.Types.Mixed], default: [] }, // [{ name, amount }]
     distanceKm: { type: Number, default: null },
     riderPayout: { type: Number, default: 0 },
+    couponCode: { type: String, default: '' },
+    discount: { type: Number, default: 0 },
+    referrerId: { type: String, default: null },
     total: { type: Number, required: true }, // rupees
     amount: { type: Number, required: true }, // paise, as sent to Razorpay
     razorpayOrderId: { type: String, required: true, unique: true },

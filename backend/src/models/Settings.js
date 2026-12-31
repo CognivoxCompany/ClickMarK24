@@ -26,7 +26,8 @@ const settingsSchema = new mongoose.Schema(
     // Added to every order: rain, festival, platform...
     surcharges: { type: [new mongoose.Schema({ name: String, amount: Number, ...forPayment }, { _id: false })], default: [] },
     enabledPaymentMethods: { ...forPayment },
-    // Saved for later: the apps have no referral or birthday coupons yet.
+    // Refer a friend and the birthday coupon (services/coupons.js).
+    isReferralEnabled: { type: Boolean, default: false },
     referralRewardFriend: { type: Number, default: 50, min: 0 },
     referralRewardReferrer: { type: Number, default: 20, min: 0 },
     isBirthdayOfferEnabled: { type: Boolean, default: false },

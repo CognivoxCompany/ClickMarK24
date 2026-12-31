@@ -3,6 +3,11 @@ import { Link, NavLink, Outlet, matchPath, useLocation, useNavigate } from 'reac
 import {
   ArrowLeft,
   Bike,
+  Boxes,
+  Gift,
+  Images,
+  MessageCircle,
+  TicketPercent,
   Store,
   Package,
   Users,
@@ -32,6 +37,11 @@ const NAV = [
   { to: '/admin/orders', label: 'Orders', icon: ClipboardList, countKey: 'newOrders' },
   { to: '/admin/categories', label: 'Categories', icon: Layers },
   { to: '/admin/products', label: 'Products', icon: Package },
+  { to: '/admin/inventory', label: 'Inventory', icon: Boxes },
+  { to: '/admin/banners', label: 'Banners', icon: Images },
+  { to: '/admin/offers', label: 'Offers', icon: Gift },
+  { to: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
+  { to: '/admin/support', label: 'Support Chat', icon: MessageCircle, countKey: 'unreadChats' },
   { to: '/admin/customers', label: 'Customers', icon: User },
   { to: '/admin/delivery-staff', label: 'Delivery Staff', icon: UserCog },
   { to: '/admin/vendors', label: 'Vendors', icon: Store },
@@ -48,6 +58,11 @@ const PAGES = [
   { path: '/admin/products', title: 'Product Management', subtitle: 'Add, edit and manage all your food and beverage products.', icon: Package, iconClass: 'text-[#d9662a]' },
   { path: '/admin/products/new', title: 'Add New Product', subtitle: 'Add a new product to your store with details, price and availability.', icon: Package, iconClass: 'text-[#e07b2c]', back: '/admin/products' },
   { path: '/admin/products/:id/edit', title: 'Edit Product', subtitle: 'Update product details, price and availability.', icon: Package, iconClass: 'text-[#e07b2c]', back: '/admin/products' },
+  { path: '/admin/inventory', title: 'Inventory', subtitle: 'Stock of every product. Changes save at once and show in the app.', icon: Boxes, iconClass: 'text-[#d9662a]' },
+  { path: '/admin/banners', title: 'Banners', subtitle: "Pictures in the slider on the app's home screen.", icon: Images, iconClass: 'text-[#d9662a]' },
+  { path: '/admin/offers', title: 'Combo Offers', subtitle: 'Let customers pick a few products for one price.', icon: Gift, iconClass: 'text-[#d9662a]' },
+  { path: '/admin/coupons', title: 'Coupons', subtitle: 'Discount codes. Each customer can use a code once.', icon: TicketPercent, iconClass: 'text-[#d9662a]' },
+  { path: '/admin/support', title: 'Support Chat', subtitle: 'Answer customers who write from the app.', icon: MessageCircle, iconClass: 'text-[#d9662a]' },
   { path: '/admin/customers', title: 'Customer Management', subtitle: 'View, manage and track your customers and their orders.', icon: Users, iconClass: 'text-[#d9662a]' },
   { path: '/admin/customers/:id', title: 'Customer Details', subtitle: 'View complete information, addresses and order history of the customer.', back: '/admin/customers', icon: Users, iconClass: 'text-[#d9662a]' },
   { path: '/admin/delivery-staff', title: 'Delivery Staff Management', subtitle: 'Manage your delivery team, track performance and assign orders.', icon: Bike, iconClass: 'text-[#d9662a]' },
@@ -129,12 +144,12 @@ export default function AdminLayout() {
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const { admin: user, logout } = useAuth();
-  const { orders, enquiries, adminProfile, status, loadError, reload } = useData();
+  const { orders, enquiries, adminProfile, unreadChats, status, loadError, reload } = useData();
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
   const newOrders = orders.filter((o) => o.status === 'Placed');
-  const counts = { newOrders: newOrders.length, newEnquiries: enquiries.filter((e) => e.status === 'New').length };
+  const counts = { newOrders: newOrders.length, newEnquiries: enquiries.filter((e) => e.status === 'New').length, unreadChats };
 
   const page = [...PAGES].reverse().find((p) => matchPath({ path: p.path, end: true }, pathname)) || PAGES[0];
   const firstName = (adminProfile?.name || 'Admin').split(' ')[0];

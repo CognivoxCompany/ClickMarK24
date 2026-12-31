@@ -125,6 +125,11 @@ const myProduct = async (req) => {
   return p;
 };
 
+// The vendor app has no stock count: a vendor marking a product with 0 pieces "In Stock" stops the counting.
+const uncountIfRestocked = (p) => {
+  if (p.isModified('available') && p.available && p.stock === 0) p.stock = null;
+};
+
 const ADMIN_OFF = 'Click Mart 24 switched this product off. Contact Click Mart 24 to switch it back on.';
 
 // GET /api/vendor/products?q=&active=&available=
@@ -154,6 +159,7 @@ router.put('/products/:id', validate({ params: idParam, body: patchOf(productBod
   if (req.body.categoryId !== undefined && req.body.categoryId !== p.categoryId) await checkCategory(req.body.categoryId);
   if (req.body.active === true && p.disabledByAdmin) throw conflict(ADMIN_OFF);
   Object.assign(p, syncImages(req.body, p));
+  uncountIfRestocked(p);
   await p.save();
   res.json(p);
 });
@@ -171,6 +177,7 @@ router.patch('/products/:id/status', validate({ params: idParam, body: z.object(
 router.patch('/products/:id/availability', validate({ params: idParam, body: z.object({ available: z.boolean() }) }), async (req, res) => {
   const p = await myProduct(req);
   p.available = req.body.available;
+  uncountIfRestocked(p);
   await p.save();
   res.json(p);
 });
@@ -193,7 +200,7 @@ router.post('/products/:id/image', validate({ params: idParam }), imageUpload, a
 // What a vendor sees of an order: its status and their own items only (no other vendors' items,
 // no customer phone or address: Click Mart 24 handles delivery).
 const forVendor = (order, vendorId) => {
-  const items = order.items.filter((i) => i.vendorId === vendorId).map((i) => ({ productId: i.productId, name: i.name, size: i.size, price: i.price, qty: i.qty, commission: i.commission || 0 }));
+  const items = order.items.filter((i) => i.vendorId === vendorId).map((i) => ({ productId: i.productId, name: i.name, size: i.size, comboName: i.comboName || '', price: i.price, qty: i.qty, commission: i.commission || 0 }));
   const amount = round2(items.reduce((s, i) => s + i.price * i.qty, 0));
   const commission = round2(items.reduce((s, i) => s + i.commission, 0));
   return {

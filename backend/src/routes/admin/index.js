@@ -11,6 +11,10 @@ import customers from './customers.js';
 import deliveryStaff from './deliveryStaff.js';
 import vendors from './vendors.js';
 import enquiries from './enquiries.js';
+import banners from './banners.js';
+import combos from './combos.js';
+import coupons from './coupons.js';
+import support from './support.js';
 import settings from './settings.js';
 
 const router = Router();
@@ -26,6 +30,10 @@ router.use('/customers', customers);
 router.use('/delivery-staff', deliveryStaff);
 router.use('/vendors', vendors);
 router.use('/enquiries', enquiries);
+router.use('/banners', banners);
+router.use('/combos', combos);
+router.use('/coupons', coupons);
+router.use('/support', support);
 router.use('/settings', settings);
 
 // GET /api/admin/profile — the signed-in admin (Settings → Admin Profile)

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { boolish, escapeRegex, idParam, pagination, validate, patchOf } from '../../middleware/validate.js';
-import { badRequest, notFound } from '../../lib/errors.js';
+import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { imageUpload, saveImage } from '../../lib/upload.js';
 import { Category } from '../../models/Category.js';
 import { Product } from '../../models/Product.js';
@@ -51,6 +51,9 @@ const withVendor = async (products) => {
   const out = list.map((p) => ({ ...p.toJSON(), vendor: p.vendorId ? byId.get(p.vendorId) || null : null }));
   return Array.isArray(products) ? out : out[0];
 };
+
+// "In Stock" with a count of 0 would sell nothing: the count has to be changed first.
+const NO_PIECES = 'This product has 0 pieces in stock. Add stock on the Inventory page first.';
 
 const SORTS = { newest: { createdAt: -1 }, oldest: { createdAt: 1 }, price_asc: { price: 1 }, price_desc: { price: -1 }, name: { name: 1 } };
 
@@ -103,8 +106,9 @@ router.post('/', validate({ body: productBody }), async (req, res) => {
 router.put('/:id', validate({ params: idParam, body: patchOf(productBody) }), async (req, res) => {
   if (req.body.categoryId !== undefined) await checkCategory(req.body.categoryId);
   if (req.body.vendorId !== undefined) await checkVendor(req.body.vendorId);
-  const current = await Product.findById(req.params.id, { active: 1, image: 1, images: 1 });
+  const current = await Product.findById(req.params.id, { active: 1, image: 1, images: 1, stock: 1, available: 1 });
   if (!current) throw notFound('Product');
+  if (req.body.available && !current.available && current.stock === 0) throw conflict(NO_PIECES);
   const p = await Product.findByIdAndUpdate(req.params.id, { $set: { ...syncImages(req.body, current), ...adminActiveFields(req.body, current) } }, { returnDocument: 'after', runValidators: true });
   if (!p) throw notFound('Product');
   res.json(await withVendor(p));
@@ -112,7 +116,19 @@ router.put('/:id', validate({ params: idParam, body: patchOf(productBody) }), as
 
 // PATCH /api/admin/products/:id/availability  { available }   (In Stock / Out of Stock)
 router.patch('/:id/availability', validate({ params: idParam, body: z.object({ available: z.boolean() }) }), async (req, res) => {
-  const p = await Product.findByIdAndUpdate(req.params.id, { $set: { available: req.body.available } }, { returnDocument: 'after' });
+  const p = await Product.findById(req.params.id);
+  if (!p) throw notFound('Product');
+  if (req.body.available && p.stock === 0) throw conflict(NO_PIECES);
+  p.available = req.body.available;
+  await p.save();
+  res.json(p);
+});
+
+// PATCH /api/admin/products/:id/stock  { stock: 12 | null }   (Inventory page)
+// 0 makes the product Out of Stock, more makes it In Stock, null stops counting.
+router.patch('/:id/stock', validate({ params: idParam, body: z.object({ stock: z.number().int().min(0).max(9999).nullable() }) }), async (req, res) => {
+  const { stock } = req.body;
+  const p = await Product.findByIdAndUpdate(req.params.id, { $set: stock === null ? { stock } : { stock, available: stock > 0 } }, { returnDocument: 'after' });
   if (!p) throw notFound('Product');
   res.json(p);
 });

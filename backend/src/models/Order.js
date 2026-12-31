@@ -12,6 +12,7 @@ const itemSchema = new mongoose.Schema(
     price: { type: Number, required: true }, // copied at order time
     qty: { type: Number, required: true, min: 1 },
     size: { type: String, default: '' }, // chosen size; `name` already includes it: "T-Shirt (XL)"
+    comboName: { type: String, default: '' }, // set when picked in a combo offer; `price` is its share of the combo price
     vendorId: { type: String, default: null }, // product's vendor at order time (null = Click Mart 24's own)
     commissionPercent: { type: Number, default: 0 }, // rate at order time, vendor items only
     commission: { type: Number, default: 0 }, // rupees for this line; never sent to customers (see lib/commission.js)
@@ -64,7 +65,11 @@ const orderSchema = new mongoose.Schema(
     surcharges: { type: [new mongoose.Schema({ name: String, amount: Number }, { _id: false })], default: [] },
     distanceKm: { type: Number, default: null }, // shop to address; null when unknown
     riderPayout: { type: Number, default: 0 }, // the rider's earning for this delivery; never sent to customers
+    couponCode: { type: String, default: '' },
+    discount: { type: Number, default: 0 }, // from the coupon, already taken off `total`
+    referrerId: { type: String, default: null }, // owner of the referral code used; never sent to customers
     total: { type: Number, required: true },
+    stockTaken: { type: [new mongoose.Schema({ productId: String, qty: Number }, { _id: false })], default: [] }, // given back on cancel
     // COD: paymentStatus stays "pending" until the order is Delivered (cash collected), then "paid".
     // Online (Razorpay): the order is created only after the payment is confirmed, so it starts "paid".
     paymentMethod: { type: String, enum: PAYMENT_METHODS, default: 'COD' },

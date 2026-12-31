@@ -220,6 +220,12 @@ export default function DeliveryOrderDetails() {
                   <span className="font-semibold text-slate-900">{formatCurrency(order.deliveryCharge)}</span>
                 </li>
               )}
+              {order.discount > 0 && (
+                <li className="flex justify-between py-2 text-sm text-green-700">
+                  <span>Coupon ({order.couponCode})</span>
+                  <span className="font-semibold">−{formatCurrency(order.discount)}</span>
+                </li>
+              )}
               {order.surcharges?.map((s) => (
                 <li key={s.name} className="flex justify-between py-2 text-sm text-slate-600">
                   <span>{s.name}</span>

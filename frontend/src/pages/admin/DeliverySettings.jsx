@@ -48,6 +48,7 @@ const toForm = (s) => ({
   minOrderValue: s.minOrderValue ?? 0,
   surcharges: rowsOf(s.surcharges, 'surcharges'),
   enabledPaymentMethods: s.enabledPaymentMethods || { cod: true, online: true },
+  isReferralEnabled: Boolean(s.isReferralEnabled),
   referralRewardFriend: s.referralRewardFriend ?? 50,
   referralRewardReferrer: s.referralRewardReferrer ?? 20,
   isBirthdayOfferEnabled: Boolean(s.isBirthdayOfferEnabled),
@@ -94,6 +95,7 @@ const toBody = (f) => {
       minOrderValue: Number(f.minOrderValue) || 0,
       surcharges: f.surcharges.filter((s) => !blank(s.name)).map((s) => ({ ...s, name: s.name.trim(), amount: Number(s.amount) })),
       enabledPaymentMethods: f.enabledPaymentMethods,
+      isReferralEnabled: f.isReferralEnabled,
       referralRewardFriend: Number(f.referralRewardFriend) || 0,
       referralRewardReferrer: Number(f.referralRewardReferrer) || 0,
       isBirthdayOfferEnabled: f.isBirthdayOfferEnabled,
@@ -358,13 +360,13 @@ export default function DeliverySettings({ settings, onSave }) {
       </SettingsCard>
 
       <SettingsCard id="rewards" icon={Gift} title="Rewards" description="Referral discounts and the birthday coupon.">
-        <p className="mb-4 rounded-xl bg-amber-50 px-3 py-2.5 text-sm font-medium text-amber-800">Not active yet: these values are saved, but the customer app has no referral or birthday coupons.</p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <ToggleRow label="Refer a friend" hint="Customers share their code. It works on a friend's first order; when that order is delivered, the person who shared it gets a coupon." checked={form.isReferralEnabled} onChange={(v) => set({ isReferralEnabled: v })} />
+        <div className={`mt-3 grid gap-3 sm:grid-cols-2 ${form.isReferralEnabled ? '' : 'pointer-events-none opacity-50'}`}>
           {rupeeInput('referralRewardFriend', "New user's discount (referred friend)")}
           {rupeeInput('referralRewardReferrer', 'Reward for the person who referred')}
         </div>
         <div className="mt-5 border-t border-slate-200 pt-5">
-          <ToggleRow label="Birthday coupon" hint='On their birthday, customers get a "BIRTHDAY" coupon valid until 11:59 PM.' checked={form.isBirthdayOfferEnabled} onChange={(v) => set({ isBirthdayOfferEnabled: v })} />
+          <ToggleRow label="Birthday coupon" hint='On their birthday, customers can use the "BIRTHDAY" coupon once, until 11:59 PM.' checked={form.isBirthdayOfferEnabled} onChange={(v) => set({ isBirthdayOfferEnabled: v })} />
           <div className={`mt-3 ${form.isBirthdayOfferEnabled ? '' : 'pointer-events-none opacity-50'}`}>{rupeeInput('birthdayCouponAmount', 'Birthday coupon value')}</div>
         </div>
       </SettingsCard>

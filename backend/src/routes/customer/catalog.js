@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { notFound } from '../../lib/errors.js';
 import { escapeRegex, idParam, validate } from '../../middleware/validate.js';
+import { Banner } from '../../models/Banner.js';
+import { liveCombos } from '../../services/combos.js';
 import { Category } from '../../models/Category.js';
 import { Product } from '../../models/Product.js';
 import { getSettings } from '../../models/Settings.js';
@@ -85,6 +87,28 @@ router.get('/products/:id', validate({ params: idParam }), async (req, res) => {
     .sort({ available: -1 })
     .limit(6);
   res.json({ ...p.toJSON(), related });
+});
+
+// GET /api/customer/banners: pictures for the home screen, in order.
+router.get('/banners', async (_req, res) => {
+  const cats = await activeCategoryIds();
+  const banners = await Banner.find({ active: true }).sort({ displayOrder: 1, createdAt: -1 });
+  res.json(banners.map((b) => ({ id: b._id, image: b.image, categoryId: cats.includes(b.categoryId) ? b.categoryId : null })));
+});
+
+// GET /api/customer/combos: running combo offers that still have enough products to pick from.
+router.get('/combos', async (_req, res) => {
+  const offers = await liveCombos();
+  const sellable = await Product.find(
+    { _id: { $in: offers.flatMap((o) => o.productIds) }, active: true, available: true, categoryId: { $in: [null, ...(await activeCategoryIds())] }, ...(await visibleVendorFilter()) },
+    { _id: 1 },
+  );
+  const ok = new Set(sellable.map((p) => p._id));
+  res.json(
+    offers
+      .map(({ _id, title, price, pickCount, image, productIds, endDate }) => ({ id: _id, title, price, pickCount, image, endDate, productIds: productIds.filter((x) => ok.has(x)) }))
+      .filter((o) => o.productIds.length >= o.pickCount),
+  );
 });
 
 export default router;

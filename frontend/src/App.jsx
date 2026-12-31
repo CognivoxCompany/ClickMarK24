@@ -16,6 +16,11 @@ import CustomerDetails from './pages/admin/CustomerDetails';
 import DeliveryStaff from './pages/admin/DeliveryStaff';
 import Vendors from './pages/admin/Vendors';
 import Enquiries from './pages/admin/Enquiries';
+import Inventory from './pages/admin/Inventory';
+import Support from './pages/admin/Support';
+import Banners from './pages/admin/Banners';
+import Offers from './pages/admin/Offers';
+import Coupons from './pages/admin/Coupons';
 import Settings from './pages/admin/Settings';
 
 // Delivery boy
@@ -56,6 +61,11 @@ export default function App() {
                 <Route path="products" element={<Products />} />
                 <Route path="products/new" element={<ProductForm />} />
                 <Route path="products/:id/edit" element={<ProductForm />} />
+                <Route path="inventory" element={<Inventory />} />
+                <Route path="banners" element={<Banners />} />
+                <Route path="offers" element={<Offers />} />
+                <Route path="coupons" element={<Coupons />} />
+                <Route path="support" element={<Support />} />
                 <Route path="customers" element={<Customers />} />
                 <Route path="customers/:id" element={<CustomerDetails />} />
                 <Route path="delivery-staff" element={<DeliveryStaff />} />

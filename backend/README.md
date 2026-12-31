@@ -164,6 +164,7 @@ Base URL: `http://localhost:5000`. 🔓 = public, 🛡 = admin, 🛵 = delivery,
 | POST | `/api/admin/products` | 🛡 | `{ name, categoryId, price, mrp?, description?, images?, sizes?, sponsored?, deliveryIncluded?, available?, active? }`, see below |
 | PUT | `/api/admin/products/:id` | 🛡 | Any of the fields above |
 | PATCH | `/api/admin/products/:id/availability` | 🛡 | `{ available }` (In Stock or Out of Stock) |
+| PATCH | `/api/admin/products/:id/stock` | 🛡 | `{ stock }` pieces left (Inventory page). `0` makes the product Out of Stock, more makes it In Stock, `null` stops counting. Marking a product with 0 pieces In Stock elsewhere is `409` |
 | PATCH | `/api/admin/products/:id/status` | 🛡 | `{ active }` (enable or disable) |
 | POST | `/api/admin/products/:id/duplicate` | 🛡 | Copies the product as "Name (copy)" |
 | POST | `/api/admin/products/:id/image` | 🛡 | `multipart/form-data` with field `image` (JPG, PNG or WebP, ≤ 5 MB). Sets `image` |
@@ -209,12 +210,32 @@ Base URL: `http://localhost:5000`. 🔓 = public, 🛡 = admin, 🛵 = delivery,
 | PATCH | `/api/admin/enquiries/:id` | 🛡 | `{ status?, notes? }` |
 | DELETE | `/api/admin/enquiries/:id` | 🛡 | |
 
+### Admin: banners, combo offers, coupons, support chat
+
+| Method | Path | Auth | Body / query |
+|---|---|---|---|
+| GET, POST | `/api/admin/banners` | 🛡 | `{ image, displayOrder?, active?, categoryId? }`: home-screen pictures, lowest `displayOrder` first |
+| PUT, DELETE | `/api/admin/banners/:id` | 🛡 | Any of those fields |
+| GET, POST | `/api/admin/combos` | 🛡 | `{ title, price, pickCount, productIds, startDate, endDate, active?, image? }`: pick `pickCount` different products for `price`. Dates are `YYYY-MM-DD`, both included |
+| PUT, DELETE | `/api/admin/combos/:id` | 🛡 | Any of those fields |
+| GET, POST | `/api/admin/coupons` | 🛡 | `{ title, code, discountType: "percentage"\|"flat", discountValue, minimumOrder?, expiryDate, active?, notify? }`. `notify: true` sends a push to every customer. The list adds `usedCount` |
+| PATCH, DELETE | `/api/admin/coupons/:id` | 🛡 | `{ active }` (pause / resume) |
+| GET | `/api/admin/support` | 🛡 | Conversations, newest first: `[{ customer, last, unread }]`. `:id` below is the customer's id |
+| GET | `/api/admin/support/unread` | 🛡 | `{ chats }` with unread messages |
+| GET, POST | `/api/admin/support/:id` | 🛡 | The messages / send `{ text }`, or `multipart/form-data` with `text` and / or `image`. The customer gets a push |
+| POST | `/api/admin/support/:id/read` | 🛡 | Marks the customer's messages as seen |
+
+- **Stock** (`services/stock.js`): `stock: null` (the default) is not counted. Orders take from a counted product and put it back when they are cancelled or rejected. An order already paid online is placed even if the stock ran out meanwhile.
+- **Coupons** (`services/coupons.js`): once per customer; a cancelled or rejected order gives the use back. `BIRTHDAY` and referral codes work while they are switched on in the settings.
+- **Combos** (`services/combos.js`): each pick becomes a normal order item with `comboName`; the combo price is split over the picks in whole rupees, so stock and vendor commission work as usual.
+- The admin panel asks for new chat messages every few seconds; there is no websocket.
+
 ### Admin: settings and profile (A12)
 
 | Method | Path | Auth | Body |
 |---|---|---|---|
-| GET | `/api/admin/settings` | 🛡 | `{ storeName, logo, phone, email, address, storeLat, storeLng, deliveryRadiusKm, minOrderValue, minOrderSlabs[{ upToKm, minOrder, cutoffTime }], isDeliveryChargeEnabled, deliveryCharge, deliveryChargeSlabs[{ upToKm, amount, cod, online }], riderPayoutSlabs[{ upToKm, amount }], surcharges[{ name, amount, cod, online }], enabledPaymentMethods{ cod, online }, referralRewardFriend, referralRewardReferrer, isBirthdayOfferEnabled, birthdayCouponAmount, deliveryChargeMode, commissionPercent, freeDeliveryAbove, openingTime, closingTime, isOpen, onlinePaymentsReady }` |
-| PUT | `/api/admin/settings` | 🛡 | Any of those fields (`HH:mm` times, 10-digit phone). `deliveryChargeMode`: `excluded` (added at checkout) or `included` (in the prices, never added). `commissionPercent`: default vendor commission, 0 to 100. Distance rules are in `src/lib/charges.js`; `minOrderValue` / `deliveryCharge` apply while there are no rows. The referral and birthday values are only stored: there are no coupons yet |
+| GET | `/api/admin/settings` | 🛡 | `{ storeName, logo, phone, email, address, storeLat, storeLng, deliveryRadiusKm, minOrderValue, minOrderSlabs[{ upToKm, minOrder, cutoffTime }], isDeliveryChargeEnabled, deliveryCharge, deliveryChargeSlabs[{ upToKm, amount, cod, online }], riderPayoutSlabs[{ upToKm, amount }], surcharges[{ name, amount, cod, online }], enabledPaymentMethods{ cod, online }, isReferralEnabled, referralRewardFriend, referralRewardReferrer, isBirthdayOfferEnabled, birthdayCouponAmount, deliveryChargeMode, commissionPercent, freeDeliveryAbove, openingTime, closingTime, isOpen, onlinePaymentsReady }` |
+| PUT | `/api/admin/settings` | 🛡 | Any of those fields (`HH:mm` times, 10-digit phone). `deliveryChargeMode`: `excluded` (added at checkout) or `included` (in the prices, never added). `commissionPercent`: default vendor commission, 0 to 100. Distance rules are in `src/lib/charges.js`; `minOrderValue` / `deliveryCharge` apply while there are no rows. Referral and birthday coupons: `src/services/coupons.js` |
 | POST | `/api/admin/settings/logo` | 🛡 | `multipart/form-data` with field `image`. Sets `logo` |
 | GET | `/api/admin/profile` | 🛡 | The signed-in admin |
 | PUT | `/api/admin/profile` | 🛡 | `{ name?, phone? }` (email and password are changed in Firebase) |
@@ -287,11 +308,12 @@ Mounted at `/api/customer`. See **Customer API** at the end of this file.
 |---|---|---|
 | `users` | `u-…` customer, `d-…` delivery, `v-…` vendor, `adm-…` admin | `role`, `firebaseUid`, `name`, `phone`, `email`, `active`, `addresses[{ id, label, name, phone, house, area, line, city, state, pincode, isDefault }]` (customer), `area`, `loginCreated`, `online` (delivery), `shopName`, `approval`, `note` (vendor), `title` (admin), `joinedAt` |
 | `categories` | `cat-…` | `name`, `emoji`, `image`, `description`, `active`, `sortOrder` |
-| `products` | `p-…` | `name`, `categoryId`, `price`, `description`, `image`, `available`, `active`, `createdAt`, `vendorId` (null = ClickMark24's own), `disabledByAdmin` |
-| `orders` | `CM24049`… | `customerId`, `customerName`, `phone`, `address` (same fields as a saved address; `line` is always set, built from `house, area` when missing), `notes`, `items[{ productId, name, size, price, qty, vendorId, commissionPercent, commission }]`, `vendorIds`, `subtotal`, `deliveryCharge`, `surcharges[{ name, amount }]`, `distanceKm`, `riderPayout` (hidden from customers), `total`, `paymentMethod: COD\|Online`, `paymentStatus: pending\|paid\|failed\|refunded`, `razorpayOrderId`, `razorpayPaymentId`, `paidAt`, `status`, `deliveryPersonId`, `history[{ status, at, by, byUserId, note }]`, `createdAt` |
+| `products` | `p-…` | `name`, `categoryId`, `price`, `description`, `image`, `available`, `stock` (`null` = not counted), `active`, `createdAt`, `vendorId` (null = ClickMark24's own), `disabledByAdmin` |
+| `orders` | `CM24049`… | `customerId`, `customerName`, `phone`, `address` (same fields as a saved address; `line` is always set, built from `house, area` when missing), `notes`, `items[{ productId, name, size, comboName, price, qty, vendorId, commissionPercent, commission }]`, `vendorIds`, `subtotal`, `deliveryCharge`, `surcharges[{ name, amount }]`, `distanceKm`, `riderPayout` (hidden from customers), `couponCode`, `discount`, `referrerId`, `stockTaken`, `total`, `paymentMethod: COD\|Online`, `paymentStatus: pending\|paid\|failed\|refunded`, `razorpayOrderId`, `razorpayPaymentId`, `paidAt`, `status`, `deliveryPersonId`, `history[{ status, at, by, byUserId, note }]`, `createdAt` |
 | `enquiries` | `e-…` | `name`, `phone`, `city`, `state`, `message`, `status`, `notes`, `createdAt` |
 | `settings` | `store` (single document) | See *settings* above |
 | `checkouts` | `co-…` | Online payments in progress: the priced cart, `amount` (paise), `razorpayOrderId`, `razorpayPaymentId`, `status: created\|paid\|failed`, `orderId` once placed |
+| `banners`, `combooffers`, `coupons`, `supportmessages` | `b-…`, `cb-…`, `cp-…`, `m-…` | See *banners, combo offers, coupons, support chat* above |
 | `counters` | `order` | Next order number |
 
 Order items keep the product name and price from when the order was placed, so later price changes don't alter old orders. The admin panel shows the one-line `line` of an address.
@@ -334,14 +356,16 @@ Used by the Flutter customer app (`customer_app/`). Code: `src/routes/customer.j
 | GET | `/store` | Store name, phone, open/closed, timings, `minOrderValue`, `minOrderSlabs`, `deliveryCharge`, `deliveryChargeSlabs`, `surcharges`, `storeLat`, `storeLng`, `deliveryChargeMode`, `freeDeliveryAbove`, `paymentMethods: ["COD"]` |
 | GET | `/categories` | Active categories by sort order, each with `productCount` |
 | GET | `/products?categoryId=&q=&inStock=true&sort=popular\|price_asc\|price_desc\|name` | Enabled products in active categories. Out-of-stock items are included (`available: false`) unless `inStock=true` |
+| GET | `/banners` | Active banners in order: `[{ id, image, categoryId }]` |
+| GET | `/combos` | Running combo offers with enough products in stock: `[{ id, title, price, pickCount, image, endDate, productIds }]` |
 | GET | `/products/:id` | One product plus `related` (up to 6 from the same category). Disabled → `404` |
 
 ### Signed in as a customer
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| GET | `/me` | `{ id, name, phone, email, joinedAt, profileComplete, addresses }` |
-| PUT | `/me` | `{ name, email? }`. The phone comes from the OTP login and can't be changed |
+| GET | `/me` | `{ id, name, phone, email, birthDate, joinedAt, profileComplete, addresses }` |
+| PUT | `/me` | `{ name, email?, birthDate? }`. The phone comes from the OTP login and can't be changed; `birthDate` can be set once |
 | GET | `/addresses` | Saved addresses; exactly one has `isDefault: true` |
 | POST | `/addresses` | `{ label, name, phone, house, area, city, state, pincode, isDefault? }` → `201` with the address. The first one becomes the default |
 | PUT | `/addresses/:addressId` | Replace an address |
@@ -355,9 +379,15 @@ Used by the Flutter customer app (`customer_app/`). Code: `src/routes/customer.j
 | GET | `/orders/:id` | Details and tracking: `history[]` and `deliveryPerson: { id, name, phone }` once assigned. Someone else's order → `404` |
 | POST | `/orders/:id/cancel` | `{ reason? }`. Only while the order is `Placed`; afterwards `409` ("call the store") |
 | POST | `/enquiries` | Franchise enquiry `{ name, phone, email?, city, state?, address?, investment?, message? }` → `201 { id, referenceId, status }` |
+| GET | `/coupons` | Coupons I can still use |
+| POST | `/coupons/check` | `{ code, subtotal }` → `{ code, title, discount, ... }`, or `400` with the reason |
+| GET | `/coupons/referral` | `{ enabled, code, friendGets, youGet }` |
+| GET, POST | `/support` | My support chat / send `{ text }` or multipart `text` + `image` |
+| GET | `/support/unread` | `{ unread }` replies |
+| POST | `/support/read` | Marks the replies as seen |
 | GET | `/enquiries` | The customer's own enquiries and their status |
 
-**Placing an order.** Body: `{ items: [{ productId, qty, size? }], addressId, notes? }`, or `address: {...}` instead of `addressId` for an unsaved address. The server:
+**Placing an order.** Body: `{ items: [{ productId, qty, size? }], combos?: [{ comboId, qty, picks: [{ productId, size? }] }], couponCode?, addressId, notes? }`, or `address: {...}` instead of `addressId` for an unsaved address. The server:
 - takes prices from the database (prices sent by the app are ignored);
 - needs `size` for products with sizes, and uses that size's price;
 - refuses disabled or out-of-stock items with `409` and a list of the items;

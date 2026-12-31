@@ -16,6 +16,7 @@ const EMPTY = {
   enquiries: [],
   settings: {},
   adminProfile: null,
+  unreadChats: 0, // support chats waiting for an answer
 };
 const POLL_MS = 30_000; // new orders and enquiries
 
@@ -77,7 +78,7 @@ export function DataProvider({ children }) {
         api('/api/admin/settings'),
         api('/api/admin/profile'),
       ]);
-      setData({ categories, products, customers: customers.map(toCustomer), deliveryStaff, orders, enquiries, settings, adminProfile: toProfile(profile) });
+      setData((d) => ({ ...d, categories, products, customers: customers.map(toCustomer), deliveryStaff, orders, enquiries, settings, adminProfile: toProfile(profile) }));
       setLoadError('');
       setStatus('ready');
     } catch (e) {
@@ -95,11 +96,35 @@ export function DataProvider({ children }) {
     load();
   }, [signedIn, load]);
 
-  // New orders and enquiries show up without reloading the page.
+  const refreshUnreadChats = useCallback(async () => {
+    try {
+      const { chats } = await callRef.current('/api/admin/support/unread');
+      setData((d) => (d.unreadChats === chats ? d : { ...d, unreadChats: chats }));
+    } catch {
+      /* the badge stays as it is until the next try */
+    }
+  }, []);
+  const refreshProducts = useCallback(async () => {
+    try {
+      const items = [];
+      for (let page = 1; ; page += 1) {
+        const r = await callRef.current(`/api/admin/products?limit=1000&page=${page}`);
+        items.push(...r.items);
+        if (!r.items.length || items.length >= r.total) break;
+      }
+      setData((d) => ({ ...d, products: items }));
+    } catch {
+      /* keep what is shown */
+    }
+  }, []);
+
+  // New orders, enquiries and support messages show up without reloading the page.
   useEffect(() => {
     if (status !== 'ready') return undefined;
+    refreshUnreadChats();
     const t = setInterval(async () => {
       if (document.hidden) return;
+      refreshUnreadChats();
       try {
         const [o, e] = await Promise.all([callRef.current('/api/admin/orders?limit=100'), callRef.current('/api/admin/enquiries?limit=100')]);
         setData((d) => ({ ...d, orders: mergeNewest(d.orders, o.items), enquiries: mergeNewest(d.enquiries, e.items) }));
@@ -108,7 +133,7 @@ export function DataProvider({ children }) {
       }
     }, POLL_MS);
     return () => clearInterval(t);
-  }, [status]);
+  }, [status, refreshUnreadChats]);
 
   const actions = useMemo(() => {
     const update = (key, fn) => setData((d) => ({ ...d, [key]: fn(d[key]) }));
@@ -161,6 +186,13 @@ export function DataProvider({ children }) {
         }),
 
       saveProduct: save('products', '/api/admin/products', PRODUCT_FIELDS),
+      // Pieces in stock; null = not counted.
+      setStock: (id, stock) =>
+        attempt(async () => {
+          const saved = await send(`/api/admin/products/${id}/stock`, 'PATCH', { stock });
+          update('products', (list) => replace(list, saved));
+          return saved;
+        }),
       deleteProduct: remove('products', '/api/admin/products'),
 
       saveCustomer: ({ id, active, addresses, ...rest }) =>
@@ -213,7 +245,7 @@ export function DataProvider({ children }) {
   }, [call, upload]);
 
   return (
-    <DataContext.Provider value={{ ...data, ...actions, status, loadError, reload: load }}>
+    <DataContext.Provider value={{ ...data, ...actions, refreshProducts, refreshUnreadChats, status, loadError, reload: load }}>
       {children}
       {notice && (
         <div role="alert" className="fixed inset-x-3 bottom-4 z-[60] mx-auto flex max-w-xl items-start gap-3 rounded-xl bg-rose-700 px-4 py-3 text-white shadow-xl">

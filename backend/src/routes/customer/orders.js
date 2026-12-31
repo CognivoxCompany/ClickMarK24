@@ -6,6 +6,7 @@ import { env } from '../../config/env.js';
 import { Checkout } from '../../models/Checkout.js';
 import { ACTIVE_STATUSES } from '../../lib/orderFlow.js';
 import { addressInput, escapeRegex, idParam, validate } from '../../middleware/validate.js';
+import { giveBack } from '../../services/stock.js';
 import { withoutCommission } from '../../lib/commission.js';
 import { Order } from '../../models/Order.js';
 import { User } from '../../models/User.js';
@@ -20,9 +21,9 @@ const SCOPES = {
   cancelled: ['Cancelled', 'Rejected'],
 };
 
-// Order JSON without what the store keeps to itself: commissions and the rider's pay.
+// Order JSON without what the store keeps to itself: commissions, the rider's pay, whose referral code it was.
 const forCustomer = (order) => {
-  const { riderPayout: _r, ...o } = withoutCommission(order.toJSON());
+  const { riderPayout: _r, referrerId: _f, stockTaken: _s, ...o } = withoutCommission(order.toJSON());
   return o;
 };
 
@@ -49,12 +50,24 @@ const checkoutBody = z
   .object({
     items: z
       .array(z.object({ productId: z.string().min(1).max(64), qty: z.coerce.number().int().min(1).max(50), size: z.string().trim().max(20).default('') }))
-      .min(1, 'Your cart is empty')
-      .max(50),
+      .max(50)
+      .default([]),
+    combos: z
+      .array(
+        z.object({
+          comboId: z.string().min(1).max(64),
+          qty: z.coerce.number().int().min(1).max(20),
+          picks: z.array(z.object({ productId: z.string().min(1).max(64), size: z.string().trim().max(20).default('') })).min(1).max(20),
+        }),
+      )
+      .max(20)
+      .default([]),
+    couponCode: z.string().trim().max(40).default(''),
     addressId: z.string().max(64).optional(),
     address: addressInput.optional(),
     notes: z.string().trim().max(300).default(''),
   })
+  .refine((b) => b.items.length || b.combos.length, { message: 'Your cart is empty', path: ['items'] })
   .refine((b) => b.addressId || b.address, { message: 'Choose a delivery address', path: ['addressId'] });
 
 // The delivery address and contact of a checkout body: a saved address (addressId) or a new one.
@@ -79,11 +92,15 @@ const resolveContact = (req) => {
 
 // POST /api/customer/orders: Cash on Delivery. Prices, stock, delivery charge and the store rules are all checked
 // on the server; prices sent by the app are ignored.
-// Body: { items: [{ productId, qty, size? }], addressId } or { items, address: {...} }, notes?
+// Body: { items: [{ productId, qty, size? }], combos?: [{ comboId, qty, picks: [{ productId, size? }] }], couponCode?,
+// addressId or address: {...}, notes? }
 router.post('/', validate({ body: checkoutBody }), async (req, res) => {
   const { address, customer } = resolveContact(req);
   const order = await buildOrder({
     items: req.body.items,
+    combos: req.body.combos,
+    couponCode: req.body.couponCode,
+    user: req.user,
     customer,
     address,
     notes: req.body.notes,
@@ -98,7 +115,7 @@ router.post('/', validate({ body: checkoutBody }), async (req, res) => {
 router.post('/online', validate({ body: checkoutBody }), async (req, res) => {
   if (!onlinePaymentsEnabled()) throw new ApiError(503, 'Online payment is not available right now. Please choose Cash on Delivery.');
   const { address, customer } = resolveContact(req);
-  const c = await startOnlineCheckout({ items: req.body.items, customer, address, notes: req.body.notes });
+  const c = await startOnlineCheckout({ ...req.body, user: req.user, customer, address });
   res.status(201).json({
     checkoutId: c._id,
     keyId: env.razorpay.keyId,
@@ -203,6 +220,7 @@ router.post(
       { returnDocument: 'after' },
     );
     if (!updated) throw conflict('The store has just accepted this order. Please call the store to cancel.');
+    await giveBack(updated.stockTaken);
     res.json(await withRider(updated));
   },
 );

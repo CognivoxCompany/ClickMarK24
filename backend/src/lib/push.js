@@ -22,23 +22,35 @@ const defaultSender = async (message) => {
   return getMessaging(getApps()[0]).sendEachForMulticast(message);
 };
 
+const sendToTokens = async (tokens, { title, body, data = {} }) => {
+  if (!tokens.length) return;
+  const res = await (sender || defaultSender)({
+    tokens,
+    notification: { title, body },
+    data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)])),
+    android: { priority: 'high', notification: { channelId: 'orders', sound: 'default' } },
+  });
+  if (!res?.responses) return;
+  const dead = tokens.filter((_, i) => !res.responses[i].success && DEAD_TOKEN.has(res.responses[i].error?.code));
+  if (dead.length) await User.updateMany({ fcmTokens: { $in: dead } }, { $pull: { fcmTokens: { $in: dead } } });
+};
+
 // Sends { title, body, data } to every phone of a user. Never throws: a failed push must not fail the request.
 export const pushToUser = async (userId, { title, body, data = {} }) => {
   try {
     if (!userId) return;
     const user = await User.findById(userId, { fcmTokens: 1 });
-    const tokens = user?.fcmTokens || [];
-    if (!tokens.length) return;
-    const message = {
-      tokens,
-      notification: { title, body },
-      data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)])),
-      android: { priority: 'high', notification: { channelId: 'orders', sound: 'default' } },
-    };
-    const res = await (sender || defaultSender)(message);
-    if (!res?.responses) return;
-    const dead = tokens.filter((_, i) => !res.responses[i].success && DEAD_TOKEN.has(res.responses[i].error?.code));
-    if (dead.length) await User.updateOne({ _id: userId }, { $pull: { fcmTokens: { $in: dead } } });
+    await sendToTokens(user?.fcmTokens || [], { title, body, data });
+  } catch (err) {
+    if (!env.isTest) console.error('Push notification failed:', err?.message || err);
+  }
+};
+
+// Sends to every customer with the app (a new coupon). Never throws.
+export const pushToAllCustomers = async (msg) => {
+  try {
+    const tokens = [...new Set(await User.distinct('fcmTokens', { role: 'customer', active: true }))].filter(Boolean);
+    for (let i = 0; i < tokens.length; i += 500) await sendToTokens(tokens.slice(i, i + 500), msg); // 500 = Firebase's limit
   } catch (err) {
     if (!env.isTest) console.error('Push notification failed:', err?.message || err);
   }

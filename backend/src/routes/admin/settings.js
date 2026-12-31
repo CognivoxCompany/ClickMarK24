@@ -33,6 +33,7 @@ const settingsBody = z.object({
   riderPayoutSlabs: rows({ amount: rupees }),
   surcharges: z.array(z.object({ name: z.string().trim().min(1).max(60), amount: rupees, ...forPayment })).max(20),
   enabledPaymentMethods: z.object({ cod: z.boolean(), online: z.boolean() }),
+  isReferralEnabled: z.boolean(),
   referralRewardFriend: rupees,
   referralRewardReferrer: rupees,
   isBirthdayOfferEnabled: z.boolean(),

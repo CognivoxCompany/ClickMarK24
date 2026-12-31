@@ -272,6 +272,7 @@ export default function OrderDetails() {
                       <td className="px-1 py-2">
                         <span className="flex items-center gap-3 font-semibold text-slate-900">
                           {thumb(i.productId)} {i.name}
+                          {i.comboName && <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800">{i.comboName}</span>}
                         </span>
                       </td>
                       <td className="px-2 py-2 text-center">{i.qty}</td>
@@ -294,6 +295,12 @@ export default function OrderDetails() {
                   <dt>Delivery Charge</dt>
                   <dd>{order.deliveryCharge ? formatCurrency(order.deliveryCharge) : 'Free'}</dd>
                 </div>
+                {order.discount > 0 && (
+                  <div className="flex justify-between text-green-700">
+                    <dt>Coupon ({order.couponCode})</dt>
+                    <dd>−{formatCurrency(order.discount)}</dd>
+                  </div>
+                )}
                 {order.surcharges?.map((s) => (
                   <div key={s.name} className="flex justify-between text-slate-800">
                     <dt>{s.name}</dt>

@@ -4,10 +4,11 @@ App for vendors: shops and partners that sell their own products through ClickMa
 
 - **Sign in** with email + password. The login is created by a ClickMark24 admin (web admin → *Vendors* → *Create Login*), who sends the vendor a link to set the password. *Forgot password?* sends a reset email.
 - **Become a vendor**: an application form (no login needed). It shows up in the admin's *Vendors* page as *Pending*; the admin approves it and creates the login.
-- **Home**: open / total orders, products shown, out of stock, and the latest open orders.
-- **Products**: add, edit, show / hide and in stock / out of stock. Each product has a picture (camera or gallery, uploaded to the backend → Cloudinary), name, category, price, MRP, description. A product ClickMark24 switched off can't be switched back on by the vendor.
-- **Orders**: orders that include the vendor's products (open / all), with only the vendor's own items, the amount and the status timeline. ClickMark24 still runs and delivers the order.
-- **Profile**: shop name, owner name, mobile, area; sign out.
+- **Home**: open / total orders, products shown, out of stock, and the latest open orders. The bell lists new and cancelled orders, low stock, reviews and news from ClickMark24.
+- **Products**: add, edit, show / hide and in stock / out of stock. Each product has a picture (camera or gallery, uploaded to the backend → Cloudinary), name, category, price, MRP, description, and optionally the number of pieces in stock (the same count as the admin's *Inventory* page). A product ClickMark24 switched off can't be switched back on by the vendor.
+- **Orders**: orders that include the vendor's products (open / all), with only the vendor's own items, the amount, the delivery partner (with a Call button) and the status timeline. A banner warns when the customer asked to cancel. ClickMark24 still runs and delivers the order.
+- **Profile**: shop name, owner name, mobile, area; support chat with ClickMark24, reviews of the vendor's products; sign out.
+- **Push notifications** need the Firebase settings below and the service account on the server. Without them the app still checks for news every 30 seconds while it is open.
 
 API: `/api/vendor/*` on the backend (see `backend/README.md`, *Vendor app*).
 

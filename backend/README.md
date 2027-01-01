@@ -220,9 +220,9 @@ Base URL: `http://localhost:5000`. 🔓 = public, 🛡 = admin, 🛵 = delivery,
 | PUT, DELETE | `/api/admin/combos/:id` | 🛡 | Any of those fields |
 | GET, POST | `/api/admin/coupons` | 🛡 | `{ title, code, discountType: "percentage"\|"flat", discountValue, minimumOrder?, expiryDate, active?, notify? }`. `notify: true` sends a push to every customer. The list adds `usedCount` |
 | PATCH, DELETE | `/api/admin/coupons/:id` | 🛡 | `{ active }` (pause / resume) |
-| GET | `/api/admin/support` | 🛡 | Conversations, newest first: `[{ customer, last, unread }]`. `:id` below is the customer's id |
+| GET | `/api/admin/support` | 🛡 | Conversations, newest first: `[{ customer, last, unread }]`. Customers, delivery staff and vendors write here: `customer.role` says who. `:id` below is that person's id |
 | GET | `/api/admin/support/unread` | 🛡 | `{ chats }` with unread messages |
-| GET, POST | `/api/admin/support/:id` | 🛡 | The messages / send `{ text }`, or `multipart/form-data` with `text` and / or `image`. The customer gets a push |
+| GET, POST | `/api/admin/support/:id` | 🛡 | The messages / send `{ text }`, or `multipart/form-data` with `text` and / or `image`. Customers and vendors get a push |
 | POST | `/api/admin/support/:id/read` | 🛡 | Marks the customer's messages as seen |
 
 ### Admin: reviews, notifications, cancel requests
@@ -231,7 +231,7 @@ Base URL: `http://localhost:5000`. 🔓 = public, 🛡 = admin, 🛵 = delivery,
 |---|---|---|---|
 | GET | `/api/admin/reviews` | 🛡 | Query: `q`, `rating` (1 to 5), `page`, `limit`. Returns `{ items, total, counts, average }` |
 | PATCH, DELETE | `/api/admin/reviews/:id` | 🛡 | `{ hidden }`: hidden reviews don't show in the app and don't count in the product's rating |
-| GET, POST | `/api/admin/notifications` | 🛡 | `{ title, message, type: "info"\|"offer"\|"alert", expiresAt? }`. Sending pushes to every customer |
+| GET, POST | `/api/admin/notifications` | 🛡 | `{ title, message, type: "info"\|"offer"\|"alert", audience: "customers"\|"delivery"\|"vendors"\|"everyone", expiresAt? }` (`audience` defaults to customers). Sending pushes to the apps of that audience; delivery staff see it under the bell on their page |
 | PUT, DELETE | `/api/admin/notifications/:id` | 🛡 | Changes the list in the app; phones are not notified again |
 | POST | `/api/admin/orders/:id/cancel-request` | 🛡 | `{ approve, note? }`: answers a customer's cancel request. Approving cancels the order |
 | POST | `/api/admin/orders/:id/refunded` | 🛡 | Marks a cancelled, paid order as refunded. The money itself is sent back in the Razorpay dashboard |
@@ -285,16 +285,29 @@ Everything below needs an **approved** vendor (`403` otherwise).
 | GET | `/api/vendor/categories` | 🏪 | Enabled categories to choose from |
 | GET | `/api/vendor/products?q=&active=&available=` | 🏪 | My products, newest first |
 | GET | `/api/vendor/products/:id` | 🏪 | `404` if not mine |
-| POST | `/api/vendor/products` | 🏪 | `{ name, categoryId, price, mrp?, description?, images?, sizes?, available?, active? }`. Gets `vendorId` = me |
+| POST | `/api/vendor/products` | 🏪 | `{ name, categoryId, price, mrp?, description?, images?, sizes?, available?, stock?, active? }`. Gets `vendorId` = me |
 | PUT | `/api/vendor/products/:id` | 🏪 | Any of those fields. `active: true` is `409` while `disabledByAdmin` |
 | PATCH | `/api/vendor/products/:id/status` | 🏪 | `{ active }` show / hide (same `409` rule) |
 | PATCH | `/api/vendor/products/:id/availability` | 🏪 | `{ available }` in stock / out of stock |
+| PATCH | `/api/vendor/products/:id/stock` | 🏪 | `{ stock: 12 \| 0 \| null }`: pieces left, the same count as Admin → Inventory. `0` = out of stock, `null` = not counted |
+| GET | `/api/vendor/reviews?page=&limit=` | 🏪 | Visible reviews of my products: `{ items: [{ id, productId, productName, name, rating, text, createdAt }], total, average, page, limit }` |
 | POST | `/api/vendor/uploads` | 🏪 | `multipart/form-data` field `image` → `{ url }` (Cloudinary or local, `lib/upload.js`) |
 | POST | `/api/vendor/products/:id/image` | 🏪 | `multipart/form-data` field `image`. Sets `image` |
-| GET | `/api/vendor/orders?scope=active\|all&status=&page=&limit=` | 🏪 | Orders that include my products, newest first: `{ items, total, page, limit }`. Each item has only **my** items: `{ id, status, createdAt, customerName, paymentMethod, notes, items, itemCount, amount, commission, payable, history[{ status, at }] }` (no customer phone or address) |
+| GET | `/api/vendor/orders?scope=active\|all&status=&page=&limit=` | 🏪 | Orders that include my products, newest first: `{ items, total, page, limit }`. Each item has only **my** items: `{ id, status, createdAt, customerName, paymentMethod, notes, items, itemCount, amount, commission, payable, cancelRequest { status, reason } \| null, rider { name, phone } \| null, history[{ status, at }] }` (no customer phone or address; `rider` only while the order is open) |
 | GET | `/api/vendor/orders/:id` | 🏪 | Same shape. `404` if it has none of my products |
 
 Orders remember each item's vendor (`items[].vendorId`, copied at order time) and the list of vendors in `vendorIds`. Each vendor item also keeps `commissionPercent` and `commission` from order time, so later rate changes don't affect old orders; customers and delivery staff never see them. Vendors can't change order status; ClickMark24 runs the order as usual.
+
+### Notices, support chat and push for delivery staff and vendors
+
+The same routes as the customer app's, under `/api/delivery` and `/api/vendor` (vendors: also while waiting for approval): `GET`, `POST /support`, `GET /support/unread`, `POST /support/read`, `GET /notifications`, `GET /notifications/unread` (`{ unread, latest }`), `POST /notifications/read`. Vendors also have `PUT`, `DELETE /push-token`.
+
+Besides announcements, `/notifications` lists notices the server writes for one person (`src/services/notices.js`, kept 60 days):
+
+| For | When |
+|---|---|
+| Delivery person | An order is assigned to them, given to someone else, or cancelled; the customer asks to cancel, and the admin declines |
+| Vendor | A new, cancelled or delivered order with their products; the customer asks to cancel, and the admin declines; a counted product reaches 3 or 0 pieces; a new review; the admin switches a product off or on, or approves the shop |
 
 ### Delivery person (D1–D4)
 
@@ -305,7 +318,7 @@ Orders remember each item's vendor (`items[].vendorId`, copied at order time) an
 | GET | `/api/delivery/summary` | 🛵 | Dashboard and history numbers: `{ date, online, active: { total, assigned, pickedUp, outForDelivery }, today: { delivered, codCollected, earnings }, totalDelivered, totalEarnings }`. `assigned` = not picked up yet. "Today" counts by delivery time (store timezone) |
 | GET | `/api/delivery/orders?scope=active` | 🛵 | Open orders assigned to me, oldest first. Optional `status=Picked Up\|Out for Delivery` for the tabs, `q` to search |
 | GET | `/api/delivery/orders?scope=history&days=30` | 🛵 | My delivered orders, newest delivery first, each with `deliveredAt`. `date=YYYY-MM-DD` (store-local day) instead of `days`; `q` matches order ID, customer name or phone. Filters on the delivery time, not the order time |
-| GET | `/api/delivery/orders/:id` | 🛵 | `{ order, items, customer, pickup: { storeName, phone, address }, codAmount, deliveredAt }`. `items` adds each product's `image` and `category { id, name, emoji }`. `404` if not mine |
+| GET | `/api/delivery/orders/:id` | 🛵 | `{ order, items, customer, pickup: { storeName, phone, address }, vendors[{ id, shopName, phone, area }], codAmount, deliveredAt }`. `items` adds each product's `image`, `category { id, name, emoji }` and `vendor` (the shop it comes from, or `null`). `404` if not mine |
 | PATCH | `/api/delivery/orders/:id/status` | 🛵 | `{ status: "Picked Up" \| "Out for Delivery" \| "Delivered", note? }`. Only Preparing → Picked Up → Out for Delivery → Delivered; anything else `409` |
 
 ### Customer app

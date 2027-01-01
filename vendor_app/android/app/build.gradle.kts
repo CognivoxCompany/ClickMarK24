@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.util.Properties
 
 plugins {
@@ -13,7 +14,13 @@ val keystoreProperties = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// The Firebase values passed to the app (see README.md), also as Android resources: with them Firebase starts
+// by itself, so notifications arrive while the app is closed.
+val firebaseFile = rootProject.file("../firebase.env.json")
+val firebase = if (firebaseFile.exists()) JsonSlurper().parse(firebaseFile) as Map<*, *> else emptyMap<Any, Any>()
+
 android {
+    buildFeatures { resValues = true }
     namespace = "com.clickmark24.clickmark24_vendor"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -35,6 +42,16 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        for ((name, key) in mapOf(
+            "google_app_id" to "FIREBASE_APP_ID",
+            "google_api_key" to "FIREBASE_API_KEY",
+            "project_id" to "FIREBASE_PROJECT_ID",
+            "gcm_defaultSenderId" to "FIREBASE_SENDER_ID",
+            "google_storage_bucket" to "FIREBASE_STORAGE_BUCKET",
+        )) {
+            val value = firebase[key] as? String
+            if (!value.isNullOrEmpty()) resValue("string", name, value)
+        }
     }
 
     signingConfigs {

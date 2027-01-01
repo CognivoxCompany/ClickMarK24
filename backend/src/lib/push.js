@@ -4,12 +4,12 @@ import { env } from '../config/env.js';
 import { User } from '../models/User.js';
 import { firebaseAuth, hasServiceAccount } from './firebase.js';
 
-// Push notifications to the customer app with Firebase Cloud Messaging (free).
+// Push notifications to the customer and vendor apps with Firebase Cloud Messaging (free).
 // Needs the Firebase service-account key on the server (FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY,
 // or FIREBASE_SERVICE_ACCOUNT_PATH). Without it nothing is sent and nothing fails.
-// The app registers its token with PUT /api/customer/push-token (routes/customer/profile.js).
+// The app registers its token with PUT /api/customer/push-token or PUT /api/vendor/push-token (routes/shared/pushToken.js).
 
-export const MAX_TOKENS_PER_USER = 10; // one per phone the customer is signed in on
+export const MAX_TOKENS_PER_USER = 10; // one per phone the person is signed in on
 
 // Errors that mean the token is dead (app uninstalled, data cleared): remove it from the user.
 const DEAD_TOKEN = new Set(['messaging/registration-token-not-registered', 'messaging/invalid-registration-token', 'messaging/invalid-argument']);
@@ -46,15 +46,18 @@ export const pushToUser = async (userId, { title, body, data = {} }) => {
   }
 };
 
-// Sends to every customer with the app (a new coupon). Never throws.
-export const pushToAllCustomers = async (msg) => {
+// Sends to everyone with an app in these roles. Never throws.
+export const pushToRoles = async (roles, msg) => {
   try {
-    const tokens = [...new Set(await User.distinct('fcmTokens', { role: 'customer', active: true }))].filter(Boolean);
+    const tokens = [...new Set(await User.distinct('fcmTokens', { role: { $in: roles }, active: true }))].filter(Boolean);
     for (let i = 0; i < tokens.length; i += 500) await sendToTokens(tokens.slice(i, i + 500), msg); // 500 = Firebase's limit
   } catch (err) {
     if (!env.isTest) console.error('Push notification failed:', err?.message || err);
   }
 };
+
+// A new coupon.
+export const pushToAllCustomers = (msg) => pushToRoles(['customer'], msg);
 
 // What the customer is told when their order moves. Statuses not listed send nothing.
 export const orderStatusMessage = (order, riderName) => {

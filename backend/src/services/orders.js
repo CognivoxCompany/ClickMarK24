@@ -18,6 +18,7 @@ import { commissionOn, rateFor } from '../lib/commission.js';
 import { liveCombos, splitPrice } from './combos.js';
 import { applyCoupon, rewardReferrer } from './coupons.js';
 import { giveBack, stockProblems, takeStock } from './stock.js';
+import { cancelAsked, orderAssigned, orderMoved, orderPlaced } from './notices.js';
 
 const byLabel = (user) =>
   user.role === 'admin' ? 'Admin' : user.role === 'delivery' ? user.name || 'Delivery' : 'Customer';
@@ -58,6 +59,7 @@ export const changeStatus = async (orderId, to, user, note) => {
   if (to === 'Delivered') await rewardReferrer(updated).catch((err) => console.error('Referral reward failed:', err));
   // Tell the customer's phone (in the background: the response doesn't wait for Firebase).
   notifyOrderStatus(updated, user.role === 'delivery' ? user.name : null);
+  await orderMoved(updated, order.deliveryPersonId);
   return updated;
 };
 
@@ -70,6 +72,7 @@ export const requestCancel = async (order, reason) => {
     { returnDocument: 'after' },
   );
   if (!updated) throw conflict('You have already asked to cancel this order.');
+  await cancelAsked(updated);
   return updated;
 };
 
@@ -82,6 +85,7 @@ export const declineCancel = async (orderId, note) => {
   );
   if (!order) throw (await Order.exists({ _id: orderId })) ? conflict('There is no open cancel request for this order') : notFound('Order');
   pushToUser(order.customerId, { title: 'Order not cancelled', body: `Your order #${order._id} could not be cancelled: ${note}`, data: { type: 'order', orderId: order._id } });
+  await cancelAsked(order, 'declined');
   return order;
 };
 
@@ -110,8 +114,10 @@ export const assignDelivery = async (orderId, deliveryPersonId) => {
     if (!person) throw notFound('Delivery person');
     if (!person.active) throw conflict(`${person.name} is inactive`);
   }
+  const before = order.deliveryPersonId;
   order.deliveryPersonId = deliveryPersonId;
   await order.save();
+  await orderAssigned(order, before);
   return order;
 };
 
@@ -253,7 +259,9 @@ export const buildOrder = async ({ items, combos, couponCode, user, customer, ad
     history: [{ status: 'Placed', at: now, by: createdBy.label, byUserId: createdBy.userId || null }],
   };
   try {
-    return await Order.create({ _id: await nextOrderId(), ...doc });
+    const order = await Order.create({ _id: await nextOrderId(), ...doc });
+    await orderPlaced(order);
+    return order;
   } catch (err) {
     await giveBack(stockTaken);
     throw err;
@@ -329,6 +337,7 @@ export const placePaidCheckout = async (checkout, paymentId, by = 'Customer') =>
     // Only the call that created the order gets here, so the stock is taken once.
     order.stockTaken = await takeStock(c.items, { force: true });
     if (order.stockTaken.length) await Order.updateOne({ _id: order._id }, { $set: { stockTaken: order.stockTaken } });
+    await orderPlaced(order);
     return order;
   } catch (err) {
     if (err?.code === 11000) {

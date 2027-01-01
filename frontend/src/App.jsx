@@ -34,6 +34,8 @@ import AssignedOrders from './pages/delivery/AssignedOrders';
 import DeliveryOrderDetails from './pages/delivery/OrderDetails';
 import DeliveryHistory from './pages/delivery/History';
 import DeliveryProfile from './pages/delivery/Profile';
+import DeliverySupport from './pages/delivery/Support';
+import DeliveryNotifications from './pages/delivery/Notifications';
 
 
 function RequireRole({ role, loginPath, children }) {
@@ -96,6 +98,8 @@ export default function App() {
                 <Route path="orders/:id" element={<DeliveryOrderDetails />} />
                 <Route path="history" element={<DeliveryHistory />} />
                 <Route path="profile" element={<DeliveryProfile />} />
+                <Route path="support" element={<DeliverySupport />} />
+                <Route path="notifications" element={<DeliveryNotifications />} />
               </Route>
 
               <Route path="*" element={<Navigate to="/admin" replace />} />

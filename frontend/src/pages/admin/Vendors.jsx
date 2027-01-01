@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CircleCheck, Clock, Flame, Mail, MapPin, Package, Pencil, Phone, Plus, Store, Trash2, UserCog, XCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CircleCheck, Clock, Flame, Mail, MapPin, MessageCircle, Package, Pencil, Phone, Plus, Store, Trash2, UserCog, XCircle } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { Button, ConfirmDialog, EmptyState, Field, Input, Modal, Toggle } from '../../components/ui';
 import { Avatar, BigStat, SearchBox, SelectBox, SetupLinkModal, tableCard, theadRow, ResponsiveTable } from '../../components/admin/kit';
@@ -376,11 +377,14 @@ export default function Vendors() {
                     )}
                   </td>
                   <td className="px-2 py-2.5">
-                    <span className="flex justify-center gap-2">
-                      <button onClick={() => setEditing(v)} className="rounded-xl bg-white p-2.5 text-[#c2410c] shadow-sm ring-1 ring-[#f3d9bf] hover:bg-[#fdf6ef]" aria-label={`Edit ${v.shopName}`}>
+                    <span className="flex justify-center gap-1">
+                      <Link to="/admin/support" state={{ chatWith: { id: v.id, role: 'vendor', name: v.name, shopName: v.shopName, phone: v.phone, email: v.email } }} className="rounded-xl bg-white p-2 text-green-700 shadow-sm ring-1 ring-[#f3d9bf] hover:bg-green-50" aria-label={`Chat with ${v.shopName}`}>
+                        <MessageCircle className="h-5 w-5" />
+                      </Link>
+                      <button onClick={() => setEditing(v)} className="rounded-xl bg-white p-2 text-[#c2410c] shadow-sm ring-1 ring-[#f3d9bf] hover:bg-[#fdf6ef]" aria-label={`Edit ${v.shopName}`}>
                         <Pencil className="h-5 w-5" />
                       </button>
-                      <button onClick={() => setToDelete(v)} className="rounded-xl bg-rose-50 p-2.5 text-rose-600 ring-1 ring-rose-100 hover:bg-rose-100" aria-label={`Delete ${v.shopName}`}>
+                      <button onClick={() => setToDelete(v)} className="rounded-xl bg-rose-50 p-2 text-rose-600 ring-1 ring-rose-100 hover:bg-rose-100" aria-label={`Delete ${v.shopName}`}>
                         <Trash2 className="h-5 w-5" />
                       </button>
                     </span>

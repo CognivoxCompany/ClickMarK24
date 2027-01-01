@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../widgets/common.dart';
 import 'home_screen.dart';
 import 'login_screen.dart';
+import 'support_screen.dart';
 
 /// Signed in, but the account is not approved (yet).
 class PendingScreen extends StatefulWidget {
@@ -45,7 +46,14 @@ class _PendingScreenState extends State<PendingScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.vendor.shopName.isEmpty ? 'Click Mart 24 Vendor' : widget.vendor.shopName),
-        actions: [IconButton(onPressed: _signOut, icon: const Icon(Icons.logout), tooltip: 'Sign out')],
+        actions: [
+          IconButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SupportScreen())),
+            icon: const Icon(Icons.forum_outlined),
+            tooltip: 'Support chat',
+          ),
+          IconButton(onPressed: _signOut, icon: const Icon(Icons.logout), tooltip: 'Sign out'),
+        ],
       ),
       body: MessageView(
         icon: rejected ? Icons.block : Icons.hourglass_top,

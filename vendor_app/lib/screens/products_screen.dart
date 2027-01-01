@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
@@ -52,6 +53,32 @@ class _ProductsTabState extends State<ProductsTab> {
     }
   }
 
+  /// Asks for the number of pieces. Empty stops counting.
+  Future<void> _editStock(Product p) async {
+    final text = TextEditingController(text: p.stock?.toString() ?? '');
+    final typed = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Stock of ${p.name}'),
+        content: TextField(
+          controller: text,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          maxLength: 4,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: const InputDecoration(labelText: 'Pieces left', helperText: "0 = out of stock. Empty = don't count.", counterText: ''),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, text.text), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (typed == null || !mounted) return;
+    await _toggle(p, () => Api.instance.setProductStock(p.id, int.tryParse(typed.trim())));
+  }
+
   @override
   Widget build(BuildContext context) {
     final q = _query.trim().toLowerCase();
@@ -59,6 +86,7 @@ class _ProductsTabState extends State<ProductsTab> {
     return Scaffold(
       appBar: AppBar(title: const Text('My products')),
       floatingActionButton: FloatingActionButton(
+        heroTag: null,
         onPressed: () => _open(),
         backgroundColor: Brand.orangeDark,
         foregroundColor: Colors.white,
@@ -142,6 +170,7 @@ class _ProductsTabState extends State<ProductsTab> {
                             else if (!p.active)
                               _tag('Hidden', Brand.creamDeep, Brand.muted),
                             if (!p.available) _tag('Out of stock', Brand.redLight, Brand.red),
+                            if (p.ratingCount > 0) _tag('★ ${p.rating} (${p.ratingCount})', Brand.peach, Brand.brownMid),
                           ],
                         ),
                       ],
@@ -151,6 +180,14 @@ class _ProductsTabState extends State<ProductsTab> {
                 ],
               ),
               const Divider(height: 18),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: busy ? null : () => _editStock(p),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: Text(p.stock == null ? 'Stock not counted' : '${p.stock} left'),
+                ),
+              ),
               Row(
                 children: [
                   Expanded(

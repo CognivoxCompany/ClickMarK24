@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 const KEY = 'cm24-order-voice';
-const say = (text) => {
+export const say = (text) => {
   if (!('speechSynthesis' in window)) return;
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'en-IN';

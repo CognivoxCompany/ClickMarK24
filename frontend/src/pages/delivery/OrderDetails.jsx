@@ -41,7 +41,7 @@ const TIMELINE = [
 export default function DeliveryOrderDetails() {
   const { id } = useParams();
   const request = useDeliveryRequest();
-  const details = useApiData(`/api/delivery/orders/${encodeURIComponent(id)}`);
+  const details = useApiData(`/api/delivery/orders/${encodeURIComponent(id)}`, { pollMs: 20000 });
   const [confirmDeliver, setConfirmDeliver] = useState(false);
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(null); // status being saved
@@ -74,7 +74,9 @@ export default function DeliveryOrderDetails() {
     );
   }
 
-  const { items, pickup } = details.data;
+  const { items, pickup, vendors = [] } = details.data;
+  const asked = order.cancelRequest?.status === 'pending';
+  const ownItems = items.some((i) => !i.vendor);
 
   const setStatus = async (next) => {
     setSaving(next);
@@ -115,6 +117,11 @@ export default function DeliveryOrderDetails() {
       {header}
       <Sheet className="grid items-start gap-3 lg:grid-cols-2 lg:gap-5">
         <div className="min-w-0 space-y-3">
+          {asked && (
+            <p className="rounded-2xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 ring-1 ring-rose-200" role="alert">
+              The customer asked to cancel this order{order.cancelRequest.reason ? ` (“${order.cancelRequest.reason}”)` : ''}. Wait for the store to decide before you pick it up.
+            </p>
+          )}
           {/* Order ID + status */}
           <section className="flex items-center gap-3 rounded-2xl bg-brand-50 p-3 ring-1 ring-brand-100">
             <span className="rounded-xl bg-accent-400/20 p-2.5">
@@ -205,7 +212,7 @@ export default function DeliveryOrderDetails() {
                     <ProductThumb product={i.image ? { image: i.image, name: i.name } : null} emoji={category?.emoji} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold text-slate-900">{i.name}</p>
-                      <p className="text-xs text-slate-500">{category?.name || 'Item'}</p>
+                      <p className="text-xs text-slate-500">{[i.vendor?.shopName || category?.name || 'Item', i.comboName].filter(Boolean).join(' · ')}</p>
                     </div>
                     <p className="whitespace-nowrap text-sm text-slate-600">
                       Qty: <span className="font-bold text-slate-900">{i.qty}</span>
@@ -265,7 +272,7 @@ export default function DeliveryOrderDetails() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="font-bold text-slate-900">Pickup Details</p>
-              <p className="text-sm text-slate-700">{pickup.storeName} – Main Store</p>
+              <p className="text-sm text-slate-700">{pickup.storeName} – Main Store{!ownItems && vendors.length > 0 && ' (items from the shop below)'}</p>
             </div>
             <a
               href={`tel:${pickup.phone}`}
@@ -274,6 +281,30 @@ export default function DeliveryOrderDetails() {
               <Phone className="h-4 w-4" /> {phoneFmt(pickup.phone)}
             </a>
           </section>
+
+          {/* Shops whose items are in this order */}
+          {vendors.map((v) => (
+            <section key={v.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-100">
+              <span className="rounded-xl bg-white p-2">
+                <Store className="h-6 w-6 text-amber-700" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-bold text-slate-900">{v.shopName}</p>
+                <p className="text-sm text-slate-700">
+                  {items.filter((i) => i.vendor?.id === v.id).map((i) => `${i.qty} × ${i.name}`).join(', ')}
+                  {v.area && ` · ${v.area}`}
+                </p>
+              </div>
+              {v.phone && (
+                <a
+                  href={`tel:${v.phone}`}
+                  className="flex basis-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-500 bg-white px-3 py-2 text-sm font-semibold text-amber-800 sm:basis-auto"
+                >
+                  <Phone className="h-4 w-4" /> {phoneFmt(v.phone)}
+                </a>
+              )}
+            </section>
+          ))}
 
           {/* Status buttons */}
           {stopped ? (
@@ -359,7 +390,11 @@ export default function DeliveryOrderDetails() {
         open={confirmDeliver}
         onClose={() => setConfirmDeliver(false)}
         title="Mark as delivered?"
-        message={`Confirm you have collected ${formatCurrency(order.total)} in cash from ${order.customerName} and handed over the order.`}
+        message={
+          order.paymentMethod === 'Online'
+            ? `Confirm you have handed over the order to ${order.customerName}. It is paid online: collect no cash.`
+            : `Confirm you have collected ${formatCurrency(order.total)} in cash from ${order.customerName} and handed over the order.`
+        }
         confirmLabel="Yes, delivered"
         danger={false}
         onConfirm={() => setStatus('Delivered')}

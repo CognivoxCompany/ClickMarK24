@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Headset, LogOut, Mail, MapPin, Phone, CalendarDays } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { CalendarDays, Headset, IndianRupee, LogOut, Mail, MapPin, Phone, Volume2 } from 'lucide-react';
+import { Toggle } from '../../components/ui';
+import { setVoice, voiceOn } from '../../components/delivery/inbox';
 import { useAuth } from '../../context/AuthContext';
 import { apiFetch } from '../../lib/api';
 import { useApiData } from '../../components/delivery/useDeliveryApi';
 import { BackButton, Sheet, TopBar } from '../../components/delivery/kit';
-import { formatDate, initials, phoneFmt } from '../../lib/format';
+import { formatCurrency, formatDate, initials, phoneFmt } from '../../lib/format';
 
 // Small profile screen (not in the mockups) so the bottom "Profile" tab and logout have a home.
 export default function DeliveryProfile() {
@@ -13,6 +15,7 @@ export default function DeliveryProfile() {
   const navigate = useNavigate();
   const meReq = useApiData('/api/delivery/me');
   const summary = useApiData('/api/delivery/summary');
+  const [voice, setVoiceState] = useState(voiceOn);
   const [helpPhone, setHelpPhone] = useState('');
   useEffect(() => {
     apiFetch('/api/customer/store')
@@ -27,6 +30,7 @@ export default function DeliveryProfile() {
     me.phone && { icon: Phone, label: 'Mobile', value: phoneFmt(me.phone) },
     me.area && { icon: MapPin, label: 'Area', value: me.area },
     me.joinedAt && { icon: CalendarDays, label: 'Joined', value: formatDate(me.joinedAt) },
+    summary.data && { icon: IndianRupee, label: 'Earned', value: `${formatCurrency(summary.data.totalEarnings)} in total` },
   ].filter(Boolean);
 
   return (
@@ -50,11 +54,26 @@ export default function DeliveryProfile() {
             </li>
           ))}
         </ul>
+        <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200">
+          <Volume2 className="h-5 w-5 text-brand-600" />
+          <span className="flex-1 font-medium text-slate-900">Read new orders aloud</span>
+          <Toggle
+            checked={voice}
+            label="Read new orders aloud"
+            onChange={(on) => {
+              setVoice(on);
+              setVoiceState(on);
+            }}
+          />
+        </div>
+        <Link to="/delivery/support" className="flex items-center gap-3 rounded-2xl border border-accent-500/60 bg-brand-50 px-4 py-3 font-semibold text-brand-900">
+          <Headset className="h-5 w-5 text-accent-600" /> Need Help? Chat with the store
+        </Link>
         <a
           href={helpPhone ? `tel:${helpPhone}` : undefined}
           className="flex items-center gap-3 rounded-2xl border border-accent-500/60 bg-brand-50 px-4 py-3 font-semibold text-brand-900"
         >
-          <Headset className="h-5 w-5 text-accent-600" /> Need Help? Contact Admin
+          <Phone className="h-5 w-5 text-accent-600" /> Call the store
         </a>
         <button
           onClick={() => {

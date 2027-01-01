@@ -13,6 +13,10 @@ import { getSettings } from '../models/Settings.js';
 import { productExtras, syncImages } from '../lib/products.js';
 import { NO_EARNINGS, rateFor, round2, vendorEarnings } from '../lib/commission.js';
 import { newId } from '../models/plugins.js';
+import { Review } from '../models/Review.js';
+import support from './shared/support.js';
+import notifications from './shared/notifications.js';
+import pushToken from './shared/pushToken.js';
 
 // Vendor API: shops / partners selling through Click Mart 24 (the Click Mart 24 Vendor app).
 // A vendor manages only their own products and sees only the orders that include them.
@@ -48,6 +52,11 @@ router.use(authenticate, requireRole('vendor'));
 
 // GET /api/vendor/me: works for pending / rejected vendors too, so the app can show their status.
 router.get('/me', async (req, res) => res.json({ ...req.user.toJSON(), commissionPercent: rateFor(req.user, await getSettings()) }));
+
+// Also for vendors waiting for approval: chat with the admin, notifications, this phone's push token.
+router.use('/support', support);
+router.use('/notifications', notifications);
+router.use('/push-token', pushToken);
 
 // Everything below needs an approved vendor.
 router.use((req, _res, next) => {
@@ -112,6 +121,7 @@ const productBody = z.object({
   description: z.string().trim().max(1000).default(''),
   ...productExtras,
   available: z.boolean().default(true),
+  stock: z.number().int().min(0).max(9999).nullable().default(null), // pieces left; null = not counted
   active: z.boolean().default(true), // false = hidden from customers
 });
 
@@ -125,10 +135,14 @@ const myProduct = async (req) => {
   return p;
 };
 
-// The vendor app has no stock count: a vendor marking a product with 0 pieces "In Stock" stops the counting.
+// Marking a product with 0 pieces "In Stock" without giving a number stops the counting
+// (app versions before 1.1 have no stock count).
 const uncountIfRestocked = (p) => {
   if (p.isModified('available') && p.available && p.stock === 0) p.stock = null;
 };
+
+// A stock count decides In Stock / Out of Stock by itself, as on the admin's Inventory page.
+const withStock = (body) => (typeof body.stock === 'number' ? { ...body, available: body.stock > 0 && body.available !== false } : body);
 
 const ADMIN_OFF = 'Click Mart 24 switched this product off. Contact Click Mart 24 to switch it back on.';
 
@@ -150,7 +164,7 @@ router.get('/products/:id', validate({ params: idParam }), async (req, res) => r
 
 router.post('/products', validate({ body: productBody }), async (req, res) => {
   await checkCategory(req.body.categoryId);
-  res.status(201).json(await Product.create({ ...syncImages(req.body), vendorId: req.user._id, disabledByAdmin: false }));
+  res.status(201).json(await Product.create({ ...withStock(syncImages(req.body)), vendorId: req.user._id, disabledByAdmin: false }));
 });
 
 // PUT /api/vendor/products/:id: partial update allowed
@@ -158,7 +172,7 @@ router.put('/products/:id', validate({ params: idParam, body: patchOf(productBod
   const p = await myProduct(req);
   if (req.body.categoryId !== undefined && req.body.categoryId !== p.categoryId) await checkCategory(req.body.categoryId);
   if (req.body.active === true && p.disabledByAdmin) throw conflict(ADMIN_OFF);
-  Object.assign(p, syncImages(req.body, p));
+  Object.assign(p, withStock(syncImages(req.body, p)));
   uncountIfRestocked(p);
   await p.save();
   res.json(p);
@@ -182,6 +196,40 @@ router.patch('/products/:id/availability', validate({ params: idParam, body: z.o
   res.json(p);
 });
 
+// PATCH /api/vendor/products/:id/stock  { stock: 12 | null }
+// 0 makes the product Out of Stock, more makes it In Stock, null stops counting.
+router.patch('/products/:id/stock', validate({ params: idParam, body: z.object({ stock: productBody.shape.stock.unwrap() }) }), async (req, res) => {
+  const p = await myProduct(req);
+  const { stock } = req.body;
+  p.stock = stock;
+  if (stock !== null) p.available = stock > 0;
+  await p.save();
+  res.json(p);
+});
+
+// GET /api/vendor/reviews?page=&limit=   what customers say about my products, newest first
+// → { items: [{ id, productId, productName, name, rating, text, createdAt }], total, average, page, limit }
+router.get(
+  '/reviews',
+  validate({ query: z.object({ page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(100).default(30) }) }),
+  async (req, res) => {
+    const { page, limit } = req.valid.query;
+    const filter = { productId: { $in: await Product.distinct('_id', { vendorId: req.user._id }) }, hidden: false };
+    const [items, [sum]] = await Promise.all([
+      Review.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit),
+      Review.aggregate([{ $match: filter }, { $group: { _id: null, n: { $sum: 1 }, avg: { $avg: '$rating' } } }]),
+    ]);
+    res.json({
+      // First names only, and no order number, as in the customer app.
+      items: items.map((r) => ({ id: r._id, productId: r.productId, productName: r.productName, name: r.customerName.split(' ')[0] || 'Customer', rating: r.rating, text: r.text, createdAt: r.createdAt })),
+      total: sum?.n || 0,
+      average: sum ? Math.round(sum.avg * 10) / 10 : 0,
+      page,
+      limit,
+    });
+  },
+);
+
 // POST /api/vendor/uploads  multipart field "image" → { url }   (picture for a product not saved yet)
 router.post('/uploads', imageUpload, async (req, res) => {
   res.status(201).json({ url: await saveImage(req.file, 'products', req) });
@@ -198,8 +246,8 @@ router.post('/products/:id/image', validate({ params: idParam }), imageUpload, a
 // ---------- orders ----------
 
 // What a vendor sees of an order: its status and their own items only (no other vendors' items,
-// no customer phone or address: Click Mart 24 handles delivery).
-const forVendor = (order, vendorId) => {
+// no customer phone or address: Click Mart 24 handles delivery). `riders`: names and phones by id, for open orders.
+const forVendor = (order, vendorId, riders = new Map()) => {
   const items = order.items.filter((i) => i.vendorId === vendorId).map((i) => ({ productId: i.productId, name: i.name, size: i.size, comboName: i.comboName || '', price: i.price, qty: i.qty, commission: i.commission || 0 }));
   const amount = round2(items.reduce((s, i) => s + i.price * i.qty, 0));
   const commission = round2(items.reduce((s, i) => s + i.commission, 0));
@@ -211,6 +259,9 @@ const forVendor = (order, vendorId) => {
     customerName: order.customerName,
     paymentMethod: order.paymentMethod,
     notes: order.notes,
+    // The customer asked to cancel: wait for the admin's answer. → { status: pending | approved | declined, reason } | null
+    cancelRequest: order.cancelRequest ? { status: order.cancelRequest.status, reason: order.cancelRequest.reason } : null,
+    rider: ACTIVE_STATUSES.includes(order.status) ? riders.get(order.deliveryPersonId) || null : null, // who picks it up
     items,
     itemCount: items.reduce((s, i) => s + i.qty, 0),
     amount, // value of this vendor's items
@@ -219,6 +270,9 @@ const forVendor = (order, vendorId) => {
     history: order.history.map((h) => ({ status: h.status, at: h.at })),
   };
 };
+
+const ridersOf = async (orders) =>
+  new Map((await User.find({ _id: { $in: orders.map((o) => o.deliveryPersonId).filter(Boolean) } }, { name: 1, phone: 1 })).map((u) => [u._id, { name: u.name, phone: u.phone }]));
 
 // GET /api/vendor/orders?scope=active|all&status=&page=&limit=   newest first
 router.get(
@@ -240,14 +294,15 @@ router.get(
       Order.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit),
       Order.countDocuments(filter),
     ]);
-    res.json({ items: orders.map((o) => forVendor(o, req.user._id)), total, page, limit });
+    const riders = await ridersOf(orders);
+    res.json({ items: orders.map((o) => forVendor(o, req.user._id, riders)), total, page, limit });
   },
 );
 
 router.get('/orders/:id', validate({ params: idParam }), async (req, res) => {
   const order = await Order.findOne({ _id: req.params.id, vendorIds: req.user._id });
   if (!order) throw notFound('Order');
-  res.json(forVendor(order, req.user._id));
+  res.json(forVendor(order, req.user._id, await ridersOf([order])));
 });
 
 export default router;

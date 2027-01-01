@@ -2,6 +2,7 @@ import { badRequest, notFound } from '../lib/errors.js';
 import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { Review } from '../models/Review.js';
+import { noticeTo } from './notices.js';
 
 // Average (one decimal) and number of the visible reviews, stored on the product so lists don't have to count.
 export const refreshRating = async (productId) => {
@@ -16,11 +17,13 @@ export const saveReview = async (user, { orderId, productId, rating, text }) => 
   if (order.status !== 'Delivered') throw badRequest('You can rate the items once the order is delivered');
   const item = order.items.find((i) => i.productId === productId);
   if (!item) throw badRequest('This product is not in that order');
+  const isNew = !(await Review.exists({ orderId, productId }));
   const review = await Review.findOneAndUpdate(
     { orderId, productId },
     { $set: { rating, text }, $setOnInsert: { customerId: user._id, customerName: user.name || 'Customer', productName: item.name } },
     { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
   );
   await refreshRating(productId);
+  if (isNew) await noticeTo(item.vendorId, { type: 'review', title: `${rating}★ for ${item.name}`, message: text || 'A customer rated your product.', productId });
   return review;
 };

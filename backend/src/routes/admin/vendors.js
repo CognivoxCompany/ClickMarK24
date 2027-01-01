@@ -6,6 +6,9 @@ import { ACTIVE_STATUSES } from '../../lib/orderFlow.js';
 import { firebaseAdminAuth, hasServiceAccount } from '../../lib/firebase.js';
 import { User, VENDOR_APPROVAL } from '../../models/User.js';
 import { Order } from '../../models/Order.js';
+import { Notification } from '../../models/Notification.js';
+import { SupportMessage } from '../../models/SupportMessage.js';
+import { noticeTo } from '../../services/notices.js';
 import { Product } from '../../models/Product.js';
 import { getSettings } from '../../models/Settings.js';
 import { NO_EARNINGS, rateFor, vendorEarnings } from '../../lib/commission.js';
@@ -137,8 +140,10 @@ router.patch('/:id/status', validate({ params: idParam, body: z.object({ active:
 // PATCH /api/admin/vendors/:id/approval  { approval: "approved" | "rejected" | "pending" }
 router.patch('/:id/approval', validate({ params: idParam, body: z.object({ approval: z.enum(VENDOR_APPROVAL) }) }), async (req, res) => {
   const v = await findVendor(req.params.id);
+  const before = v.approval;
   v.approval = req.body.approval;
   await v.save();
+  if (before !== 'approved' && v.approval === 'approved') await noticeTo(v._id, { type: 'account', title: 'Your shop is approved', message: 'Add your products: customers can order them now.' });
   res.json((await withCounts([v]))[0]);
 });
 
@@ -179,6 +184,7 @@ router.delete('/:id', validate({ params: idParam }), async (req, res) => {
     throw conflict(`${v.shopName || v.name} has ${products} product(s) and ${orders} order(s). Switch the vendor off instead.`, { products, orders });
   }
   if (v.firebaseUid && hasServiceAccount()) await firebaseAdminAuth().deleteUser(v.firebaseUid).catch(() => {});
+  await Promise.all([SupportMessage.deleteMany({ customerId: v._id }), Notification.deleteMany({ userId: v._id })]);
   await v.deleteOne();
   res.status(204).end();
 });

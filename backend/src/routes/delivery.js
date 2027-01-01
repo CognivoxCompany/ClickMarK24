@@ -13,11 +13,15 @@ import { Product } from '../models/Product.js';
 import { Category } from '../models/Category.js';
 import { getSettings } from '../models/Settings.js';
 import { changeStatus } from '../services/orders.js';
+import support from './shared/support.js';
+import notifications from './shared/notifications.js';
 
 // Delivery partner API (screens D1–D4, DeliveryBoy_Ui mockups).
 // Every route only sees orders assigned to the signed-in delivery person.
 const router = Router();
 router.use(authenticate, requireRole('delivery'));
+router.use('/support', support); // chat with the admin
+router.use('/notifications', notifications); // new orders, cancellations, announcements
 
 // Open orders the rider hasn't picked up yet: shown as "Assigned" / "New" on the dashboard.
 const ASSIGNED_STATUSES = ['Placed', 'Accepted', 'Preparing'];
@@ -125,18 +129,24 @@ router.get(
 );
 
 // GET /api/delivery/orders/:id
-// The order plus the customer's phone, the store's pickup details and each item's picture and category.
+// The order plus the customer's phone, the store's pickup details, and each item's picture, category and vendor
+// (the shop it comes from; null = Click Mart 24's own).
 router.get('/orders/:id', validate({ params: idParam }), async (req, res) => {
   const order = await Order.findOne({ _id: req.params.id, deliveryPersonId: req.user._id });
   if (!order) throw notFound('Order');
 
   const products = await Product.find({ _id: { $in: order.items.map((i) => i.productId) } }, { image: 1, categoryId: 1 });
   const categoryIds = [...new Set(products.map((p) => p.categoryId).filter(Boolean))];
-  const [categories, settings, customer] = await Promise.all([
+  const [categories, settings, customer, vendors] = await Promise.all([
     Category.find({ _id: { $in: categoryIds } }, { name: 1, emoji: 1 }),
     getSettings(),
     order.customerId ? User.findById(order.customerId, { name: 1, phone: 1 }) : null,
+    User.find({ _id: { $in: order.vendorIds }, role: 'vendor' }, { name: 1, shopName: 1, phone: 1, area: 1 }),
   ]);
+  const shop = (id) => {
+    const v = vendors.find((x) => x._id === id);
+    return v ? { id: v._id, shopName: v.shopName || v.name, phone: v.phone, area: v.area } : null;
+  };
 
   const items = order.items.map((i) => {
     const product = products.find((p) => p._id === i.productId);
@@ -145,6 +155,7 @@ router.get('/orders/:id', validate({ params: idParam }), async (req, res) => {
       ...withoutCommission({ items: [i.toObject()] }).items[0],
       image: product?.image || '',
       category: category ? { id: category._id, name: category.name, emoji: category.emoji } : null,
+      vendor: i.vendorId ? shop(i.vendorId) : null,
     };
   });
 
@@ -153,6 +164,7 @@ router.get('/orders/:id', validate({ params: idParam }), async (req, res) => {
     items,
     customer,
     pickup: { storeName: settings.storeName, phone: settings.phone, address: settings.address },
+    vendors: order.vendorIds.map(shop).filter(Boolean),
     codAmount: order.paymentMethod === 'Online' ? 0 : order.total, // nothing to collect for prepaid orders
     deliveredAt: order.status === 'Delivered' ? deliveredAt(order) : null,
   });

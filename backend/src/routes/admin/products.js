@@ -7,6 +7,7 @@ import { Category } from '../../models/Category.js';
 import { Product } from '../../models/Product.js';
 import { productExtras, syncImages } from '../../lib/products.js';
 import { User } from '../../models/User.js';
+import { noticeTo } from '../../services/notices.js';
 
 const router = Router();
 
@@ -40,6 +41,13 @@ const adminActiveFields = (body, current) => {
   if (body.active === undefined) return {};
   if (body.active) return { disabledByAdmin: false };
   return current?.active === false ? {} : { disabledByAdmin: true };
+};
+
+// Tells the vendor when an admin switched their product off, or back on.
+const tellVendor = (p, before) => {
+  if (Boolean(p.disabledByAdmin) === Boolean(before.disabledByAdmin)) return null;
+  const off = p.disabledByAdmin;
+  return noticeTo(p.vendorId, { type: 'product', productId: p._id, title: `${p.name} is switched ${off ? 'off' : 'on'}`, message: off ? 'Click Mart 24 hid this product from customers. Write to us in Support to know more.' : 'Customers can see and order it again.' });
 };
 
 // Adds `vendor: { id, name, shopName, active, approval }` (or null) to each product.
@@ -106,11 +114,12 @@ router.post('/', validate({ body: productBody }), async (req, res) => {
 router.put('/:id', validate({ params: idParam, body: patchOf(productBody) }), async (req, res) => {
   if (req.body.categoryId !== undefined) await checkCategory(req.body.categoryId);
   if (req.body.vendorId !== undefined) await checkVendor(req.body.vendorId);
-  const current = await Product.findById(req.params.id, { active: 1, image: 1, images: 1, stock: 1, available: 1 });
+  const current = await Product.findById(req.params.id, { active: 1, image: 1, images: 1, stock: 1, available: 1, disabledByAdmin: 1 });
   if (!current) throw notFound('Product');
   if (req.body.available && !current.available && current.stock === 0) throw conflict(NO_PIECES);
   const p = await Product.findByIdAndUpdate(req.params.id, { $set: { ...syncImages(req.body, current), ...adminActiveFields(req.body, current) } }, { returnDocument: 'after', runValidators: true });
   if (!p) throw notFound('Product');
+  await tellVendor(p, current);
   res.json(await withVendor(p));
 });
 
@@ -135,10 +144,11 @@ router.patch('/:id/stock', validate({ params: idParam, body: z.object({ stock: z
 
 // PATCH /api/admin/products/:id/status  { active }   (enable / disable)
 router.patch('/:id/status', validate({ params: idParam, body: z.object({ active: z.boolean() }) }), async (req, res) => {
-  const current = await Product.findById(req.params.id, { active: 1 });
+  const current = await Product.findById(req.params.id, { active: 1, disabledByAdmin: 1 });
   if (!current) throw notFound('Product');
   const p = await Product.findByIdAndUpdate(req.params.id, { $set: { active: req.body.active, ...adminActiveFields(req.body, current) } }, { returnDocument: 'after' });
   if (!p) throw notFound('Product');
+  await tellVendor(p, current);
   res.json(p);
 });
 

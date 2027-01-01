@@ -51,7 +51,6 @@ export default function AssignedOrders() {
     out: active.filter((o) => o.status === 'Out for Delivery'),
     done: todayReq.data || [],
   };
-  const newCount = active.filter((o) => riderStatus(o.status) === 'Assigned').length;
   const shown = lists[tab];
   const listReq = tab === 'done' ? todayReq : activeReq;
   const online = onlineSaving ?? Boolean(summary.data?.online);
@@ -84,7 +83,7 @@ export default function AssignedOrders() {
             }}
           />
         }
-        right={<BellButton count={newCount} onClick={() => selectTab('assigned')} />}
+        right={<BellButton />}
       >
         <div className="relative z-10 mt-4 flex items-center gap-3">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-accent-400 to-accent-600 text-xl font-extrabold text-white ring-4 ring-accent-400/60">
@@ -213,6 +212,7 @@ function OrderCard({ order: o }) {
           </p>
         </div>
       </div>
+      {o.cancelRequest?.status === 'pending' && <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">Customer asked to cancel. Wait for the store.</p>}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
         <span className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-accent-400/15 px-3 py-2 text-sm font-semibold text-brand-900">
           <WalletMinimal className="h-5 w-5 shrink-0 text-brand-600" />

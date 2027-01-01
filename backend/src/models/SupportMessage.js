@@ -1,7 +1,8 @@
 import mongoose from 'mongoose';
 import { stringId, toJSON } from './plugins.js';
 
-// One message of the support chat. A conversation is all messages of one customer.
+// One message of the support chat. A conversation is all messages of one person:
+// a customer, or a delivery person or vendor (then `customerId` is their user id and from: 'customer' means them).
 const supportMessageSchema = new mongoose.Schema(
   {
     _id: stringId('m'),

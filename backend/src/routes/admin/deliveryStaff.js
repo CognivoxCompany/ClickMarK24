@@ -6,6 +6,8 @@ import { ACTIVE_STATUSES } from '../../lib/orderFlow.js';
 import { firebaseAdminAuth, hasServiceAccount } from '../../lib/firebase.js';
 import { User } from '../../models/User.js';
 import { Order } from '../../models/Order.js';
+import { Notification } from '../../models/Notification.js';
+import { SupportMessage } from '../../models/SupportMessage.js';
 import { newId } from '../../models/plugins.js';
 
 const router = Router();
@@ -26,11 +28,12 @@ const withCounts = async (staff) => {
         _id: '$deliveryPersonId',
         assigned: { $sum: { $cond: [{ $in: ['$status', ACTIVE_STATUSES] }, 1, 0] } },
         completed: { $sum: { $cond: [{ $eq: ['$status', 'Delivered'] }, 1, 0] } },
+        earnings: { $sum: { $cond: [{ $eq: ['$status', 'Delivered'] }, { $ifNull: ['$riderPayout', 0] }, 0] } },
       },
     },
   ]);
   const c = Object.fromEntries(rows.map((r) => [r._id, r]));
-  return staff.map((s) => ({ ...s.toJSON(), assignedOrders: c[s._id]?.assigned || 0, completedDeliveries: c[s._id]?.completed || 0 }));
+  return staff.map((s) => ({ ...s.toJSON(), assignedOrders: c[s._id]?.assigned || 0, completedDeliveries: c[s._id]?.completed || 0, earnings: c[s._id]?.earnings || 0 }));
 };
 
 const emailTaken = (email, exceptId) => User.exists({ email, role: { $in: ['admin', 'delivery', 'vendor'] }, _id: { $ne: exceptId } });
@@ -108,6 +111,7 @@ router.delete('/:id', validate({ params: idParam }), async (req, res) => {
   const open = await Order.countDocuments({ deliveryPersonId: s._id, status: { $in: ACTIVE_STATUSES } });
   if (open) throw conflict(`${s.name} has ${open} open order(s). Reassign them first.`, { openOrders: open });
   if (s.firebaseUid && hasServiceAccount()) await firebaseAdminAuth().deleteUser(s.firebaseUid).catch(() => {});
+  await Promise.all([SupportMessage.deleteMany({ customerId: s._id }), Notification.deleteMany({ userId: s._id })]);
   await s.deleteOne();
   res.status(204).end();
 });

@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Bell } from 'lucide-react';
+import { useInbox } from './inbox';
 
 // Shared pieces for the delivery partner screens (DeliveryBoy_Ui mockups).
 
@@ -56,16 +57,18 @@ export function BackButton({ fallback = '/delivery' }) {
   );
 }
 
-export function BellButton({ count = 0, onClick }) {
+// Unread notifications; opens the list.
+export function BellButton() {
+  const { notices: count } = useInbox();
   return (
-    <button aria-label="Notifications" onClick={onClick} className="relative rounded-full p-2 hover:bg-white/10">
+    <Link to="/delivery/notifications" aria-label={count ? `Notifications, ${count} new` : 'Notifications'} className="relative block rounded-full p-2 hover:bg-white/10">
       <Bell className="h-6 w-6" />
       {count > 0 && (
         <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold">
           {count}
         </span>
       )}
-    </button>
+    </Link>
   );
 }
 

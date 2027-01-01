@@ -1,95 +1,38 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, CheckCheck, ImagePlus, Mail, MessageCircle, Phone, Search, Send, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { ArrowLeft, Mail, MessageCircle, Phone, Search } from 'lucide-react';
+import ChatThread from '../../components/ChatThread';
 import { Avatar } from '../../components/admin/kit';
-import { FilterPills, FormError, inputCls, panel, primaryBtn } from '../../components/admin/promo';
+import { FilterPills, FormError, Pill, inputCls, panel, primaryBtn } from '../../components/admin/promo';
 import { useData } from '../../context/DataContext';
 import { reasonOf } from '../../lib/useAdminList';
 import { useAdminApi } from '../../lib/useAdminApi';
 import { phoneFmt } from '../../lib/format';
+import { chatDay as day, chatTime as time, useChatPolling as usePolling } from '../../lib/chat';
 
-const POLL_MS = 4000; // new messages and "seen" ticks
-const QUICK = ['Hi! How can we help you?', "We're checking this for you.", 'Your order is on the way.', 'Sorry for the delay.', 'Your refund has been started.', 'Thanks for reaching out!'];
+const QUICK = {
+  customer: ['Hi! How can we help you?', "We're checking this for you.", 'Your order is on the way.', 'Sorry for the delay.', 'Your refund has been started.', 'Thanks for reaching out!'],
+  delivery: ['Please call the customer once.', 'Wait, we are checking with the shop.', 'OK, go ahead.', 'Bring the order back to the store.', 'Sending someone to help you.'],
+  vendor: ["We're checking this for you.", 'Please keep the order ready.', 'The delivery partner is on the way.', 'Your payout has been sent.', 'Please update your stock.'],
+};
+// Who writes: customers from the app, delivery staff from their page, vendors from the vendor app.
+const ROLES = { delivery: ['sky', 'Delivery'], vendor: ['amber', 'Vendor'] };
+const RoleTag = ({ role }) => ROLES[role] && <Pill tone={ROLES[role][0]}>{ROLES[role][1]}</Pill>;
 const TABS = [
   ['chat', 'App chat', MessageCircle],
   ['email', 'Email', Mail],
   ['call', 'Call', Phone],
 ];
 
-const time = (iso) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-const day = (iso) => {
-  const d = new Date(iso);
-  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86_400_000);
-  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-};
-const nameOf = (c) => c.name || (c.phone ? phoneFmt(c.phone) : 'Customer');
-const matches = (c, q) => [c.name, c.phone, c.email].some((x) => x?.toLowerCase().includes(q));
-
-// Runs now and every POLL_MS while the page is visible.
-const usePolling = (fn) => {
-  const ref = useRef(fn);
-  useEffect(() => {
-    ref.current = fn;
-  }, [fn]);
-  useEffect(() => {
-    const t = setInterval(() => !document.hidden && ref.current(), POLL_MS);
-    return () => clearInterval(t);
-  }, []);
-};
+const nameOf = (c) => (c.role === 'vendor' && c.shopName) || c.name || (c.phone ? phoneFmt(c.phone) : 'Customer');
+const matches = (c, q) => [c.name, c.shopName, c.phone, c.email].some((x) => x?.toLowerCase().includes(q));
 
 function Conversation({ customer, onBack, onActivity }) {
   const { call, upload } = useAdminApi();
-  const [messages, setMessages] = useState(null);
-  const [text, setText] = useState('');
-  const [picture, setPicture] = useState(null); // { file, url }
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const file = useRef(null);
-  const box = useRef(null);
-  const count = messages?.length;
-
-  const load = useCallback(async () => {
-    try {
-      const list = await call(`/api/admin/support/${customer.id}`);
-      setMessages(list);
-      if (list.some((m) => m.from === 'customer' && !m.read)) {
-        await call(`/api/admin/support/${customer.id}/read`, { method: 'POST' });
-        onActivity();
-      }
-    } catch (e) {
-      setMessages((m) => {
-        if (!m) setError(reasonOf(e));
-        return m;
-      });
-    }
-  }, [call, customer.id, onActivity]);
-  usePolling(load);
-  useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => {
-    box.current?.scrollTo({ top: box.current.scrollHeight });
-  }, [count]);
-  useEffect(() => () => picture && URL.revokeObjectURL(picture.url), [picture]);
-
-  const send = async (e) => {
-    e?.preventDefault();
-    const body = text.trim();
-    if (busy || (!body && !picture)) return;
-    setBusy(true);
-    setError('');
-    try {
-      const path = `/api/admin/support/${customer.id}`;
-      const m = picture ? await upload(path, 'image', picture.file, body ? { text: body } : {}) : await call(path, { method: 'POST', body: { text: body } });
-      setMessages((list) => [...(list || []).filter((x) => x.id !== m.id), m]);
-      setText('');
-      setPicture(null);
-      onActivity();
-    } catch (err) {
-      setError(reasonOf(err));
-    }
-    setBusy(false);
-  };
+  const path = `/api/admin/support/${customer.id}`;
+  const load = useCallback(() => call(path), [call, path]);
+  const markRead = useCallback(() => call(`${path}/read`, { method: 'POST' }), [call, path]);
+  const send = ({ text, file }) => (file ? upload(path, 'image', file, text ? { text } : {}) : call(path, { method: 'POST', body: { text } }));
 
   return (
     <>
@@ -99,98 +42,26 @@ function Conversation({ customer, onBack, onActivity }) {
         </button>
         <Avatar name={nameOf(customer)} seed={customer.id} className="h-10 w-10" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-bold text-slate-900">{nameOf(customer)}</p>
-          <p className="truncate text-sm text-slate-500">{[customer.phone && phoneFmt(customer.phone), customer.email].filter(Boolean).join(' · ')}</p>
+          <p className="flex items-center gap-2 font-bold text-slate-900">
+            <span className="truncate">{nameOf(customer)}</span> <RoleTag role={customer.role} />
+          </p>
+          <p className="truncate text-sm text-slate-500">{[customer.role === 'vendor' && customer.name, customer.phone && phoneFmt(customer.phone), customer.email].filter(Boolean).join(' · ')}</p>
         </div>
       </header>
-      <div ref={box} className="min-h-0 flex-1 overflow-y-auto bg-[#faf5f0] p-4" aria-live="polite">
-        {messages?.length === 0 && <p className="flex h-full items-center justify-center text-center text-slate-500">No messages yet. Send one to start a conversation with {nameOf(customer)}.</p>}
-        {!messages && !error && <p className="text-center text-slate-500">Loading…</p>}
-        {messages?.map((m, i) => {
-          const mine = m.from === 'admin';
-          const newDay = !i || day(messages[i - 1].createdAt) !== day(m.createdAt);
-          return (
-            <div key={m.id}>
-              {newDay && <p className="mx-auto my-3 w-fit rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-500 shadow-sm">{day(m.createdAt)}</p>}
-              <div className={`mt-1.5 flex ${mine ? 'justify-end' : ''}`}>
-                <div className={`max-w-[85%] rounded-2xl px-3.5 py-2 shadow-sm sm:max-w-[70%] ${mine ? 'rounded-br-md bg-brand-600 text-white' : 'rounded-bl-md bg-white text-slate-900'}`}>
-                  {m.image && (
-                    <a href={m.image} target="_blank" rel="noreferrer">
-                      <img src={m.image} alt="Attachment" className="my-1 max-h-64 rounded-xl object-contain" />
-                    </a>
-                  )}
-                  {m.text && <p className="whitespace-pre-wrap break-words">{m.text}</p>}
-                  <p className={`mt-0.5 flex items-center justify-end gap-1 text-xs ${mine ? 'text-white/75' : 'text-slate-500'}`}>
-                    {time(m.createdAt)}
-                    {mine && (m.read ? <CheckCheck className="h-4 w-4 text-sky-300" aria-label="Seen" /> : <Check className="h-4 w-4" aria-label="Sent" />)}
-                  </p>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <form onSubmit={send} className="border-t border-slate-200 p-3">
-        <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
-          {QUICK.map((q) => (
-            <button key={q} type="button" onClick={() => setText(q)} className="shrink-0 rounded-full bg-[#fdf0e1] px-3 py-1.5 text-sm font-medium text-[#7a2e14] hover:bg-[#fbe5cc]">
-              {q}
-            </button>
-          ))}
-        </div>
-        <FormError>{error}</FormError>
-        {picture && (
-          <div className="relative my-2 w-fit">
-            <img src={picture.url} alt="To send" className="h-20 rounded-xl object-cover" />
-            <button type="button" onClick={() => setPicture(null)} aria-label="Remove picture" className="absolute -right-2 -top-2 rounded-full bg-slate-900 p-1 text-white">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
-        <div className="flex items-end gap-2">
-          <button type="button" onClick={() => file.current.click()} aria-label="Attach a picture" className="rounded-xl p-3 text-slate-600 hover:bg-slate-100">
-            <ImagePlus className="h-5 w-5" />
-          </button>
-          <input
-            ref={file}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files[0];
-              if (f) setPicture({ file: f, url: URL.createObjectURL(f) });
-              e.target.value = '';
-            }}
-          />
-          <textarea
-            rows={1}
-            value={text}
-            maxLength={2000}
-            placeholder="Type a message"
-            aria-label="Message"
-            className={`${inputCls} max-h-32 min-h-11 resize-none`}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
-            }}
-          />
-          <button disabled={busy || (!text.trim() && !picture)} aria-label="Send" className="rounded-xl bg-brand-600 p-3 text-white hover:bg-brand-700 disabled:opacity-50">
-            <Send className="h-5 w-5" />
-          </button>
-        </div>
-      </form>
+      <ChatThread me="admin" load={load} markRead={markRead} send={send} onActivity={onActivity} quick={QUICK[customer.role] || QUICK.customer} empty={`No messages yet. Send one to start a conversation with ${nameOf(customer)}.`} />
     </>
   );
 }
 
 function ChatTab() {
-  const { customers, refreshUnreadChats } = useData();
+  const { customers, deliveryStaff, refreshUnreadChats } = useData();
   const { call } = useAdminApi();
   const [chats, setChats] = useState(null);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(useLocation().state?.chatWith || null); // opened from Delivery Staff or Vendors
+  const [vendors, setVendors] = useState([]);
 
   const load = useCallback(async () => {
     try {
@@ -205,6 +76,15 @@ function ChatTab() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    call('/api/admin/vendors')
+      .then((r) => setVendors(r.items))
+      .catch(() => {}); // only needed to start a new chat with a vendor
+  }, [call]);
+  const people = useMemo(
+    () => [...deliveryStaff.map((d) => ({ ...d, role: 'delivery' })), ...vendors.map((v) => ({ ...v, role: 'vendor' })), ...customers.map((c) => ({ ...c, role: 'customer' }))],
+    [deliveryStaff, vendors, customers],
+  );
   const activity = useCallback(() => {
     load();
     refreshUnreadChats();
@@ -212,12 +92,12 @@ function ChatTab() {
 
   const list = chats || [];
   const q = query.trim().toLowerCase();
-  const shown = list.filter((c) => (filter === 'all' || c.unread) && (!q || matches(c.customer, q)));
+  const shown = list.filter((c) => (filter === 'all' || (filter === 'unread' ? c.unread : c.customer.role === filter)) && (!q || matches(c.customer, q)));
   const fresh = useMemo(() => {
     if (!q) return [];
     const known = new Set((chats || []).map((c) => c.customer.id));
-    return customers.filter((c) => c.active && !known.has(c.id) && matches(c, q)).slice(0, 20);
-  }, [q, chats, customers]);
+    return people.filter((c) => c.active && !known.has(c.id) && matches(c, q)).slice(0, 20);
+  }, [q, chats, people]);
   const open = (c) => {
     setSelected(c);
     setQuery('');
@@ -230,7 +110,7 @@ function ChatTab() {
         <div className="space-y-3 p-3">
           <label className="relative block">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search chats or start a new one" aria-label="Search chats or customers" className={`${inputCls} !pl-9`} />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search chats or start a new one" aria-label="Search chats or people" className={`${inputCls} !pl-9`} />
           </label>
           <FilterPills
             value={filter}
@@ -238,6 +118,9 @@ function ChatTab() {
             options={[
               { id: 'all', label: 'All', count: list.length },
               { id: 'unread', label: 'Unread', count: list.filter((c) => c.unread).length },
+              { id: 'customer', label: 'Customers', count: list.filter((c) => c.customer.role === 'customer').length },
+              { id: 'delivery', label: 'Delivery', count: list.filter((c) => c.customer.role === 'delivery').length },
+              { id: 'vendor', label: 'Vendors', count: list.filter((c) => c.customer.role === 'vendor').length },
             ]}
           />
           {!chats && <FormError>{error}</FormError>}
@@ -249,7 +132,9 @@ function ChatTab() {
               <Avatar name={nameOf(c)} seed={c.id} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
-                  <span className={`truncate text-slate-900 ${unread ? 'font-bold' : 'font-semibold'}`}>{nameOf(c)}</span>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className={`truncate text-slate-900 ${unread ? 'font-bold' : 'font-semibold'}`}>{nameOf(c)}</span> <RoleTag role={c.role} />
+                  </span>
                   <span className={`shrink-0 text-xs ${unread ? 'font-bold text-green-700' : 'text-slate-500'}`}>{day(last.createdAt) === 'Today' ? time(last.createdAt) : day(last.createdAt)}</span>
                 </span>
                 <span className="flex items-center justify-between gap-2">
@@ -267,12 +152,14 @@ function ChatTab() {
             <button key={c.id} onClick={() => open(c)} className={row(c)}>
               <Avatar name={nameOf(c)} seed={c.id} />
               <span className="min-w-0">
-                <span className="block truncate font-semibold text-slate-900">{nameOf(c)}</span>
+                <span className="flex items-center gap-1.5 font-semibold text-slate-900">
+                  <span className="truncate">{nameOf(c)}</span> <RoleTag role={c.role} />
+                </span>
                 <span className="block truncate text-sm text-slate-500">{c.phone && phoneFmt(c.phone)}</span>
               </span>
             </button>
           ))}
-          {chats && !shown.length && !fresh.length && <p className="px-6 py-10 text-center text-slate-500">{q ? 'No chats or customers found.' : filter === 'unread' ? 'All caught up: no unread chats.' : 'No chats yet. Search for a customer to start one.'}</p>}
+          {chats && !shown.length && !fresh.length && <p className="px-6 py-10 text-center text-slate-500">{q ? 'No chats or people found.' : filter === 'unread' ? 'All caught up: no unread chats.' : 'No chats here yet. Search for a customer, delivery partner or vendor to start one.'}</p>}
         </div>
       </section>
       <section className={`min-h-0 min-w-0 flex-col ${selected ? 'flex' : 'hidden lg:flex'}`}>
@@ -281,7 +168,7 @@ function ChatTab() {
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 bg-[#faf5f0] text-slate-500">
             <MessageCircle className="h-10 w-10" />
-            <p>Select a customer to view the conversation.</p>
+            <p>Select a chat to read it.</p>
           </div>
         )}
       </section>

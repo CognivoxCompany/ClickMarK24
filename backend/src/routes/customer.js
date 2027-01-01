@@ -4,9 +4,10 @@ import catalog from './customer/catalog.js';
 import profile from './customer/profile.js';
 import orders from './customer/orders.js';
 import coupons from './customer/coupons.js';
-import support from './customer/support.js';
+import support from './shared/support.js';
 import reviews from './customer/reviews.js';
-import notifications from './customer/notifications.js';
+import notifications from './shared/notifications.js';
+import pushToken from './shared/pushToken.js';
 import enquiries from './customer/enquiries.js';
 
 // Customer app API (/api/customer).
@@ -24,5 +25,6 @@ router.use('/coupons', coupons);
 router.use('/support', support);
 router.use('/reviews', reviews);
 router.use('/notifications', notifications);
+router.use('/push-token', pushToken);
 
 export default router;

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { CircleCheck, Flame, Mail, MapPin, Package, Pencil, Phone, Plus, Trash2, UserCog, Users, XCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CircleCheck, Flame, Mail, MapPin, MessageCircle, Package, Pencil, Phone, Plus, Trash2, UserCog, Users, XCircle } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { Button, ConfirmDialog, EmptyState, Field, Input, Modal, Toggle } from '../../components/ui';
 import { Avatar, BigStat, Pagination, SearchBox, SelectBox, SetupLinkModal, tableCard, theadRow, ResponsiveTable } from '../../components/admin/kit';
-import { phoneFmt } from '../../lib/format';
+import { formatCurrency, phoneFmt } from '../../lib/format';
 import { ACTIVE_STATUSES } from '../../lib/constants';
 
 // Design: Admin_Ui/ClickMark24 Delivery Staff Dashboard.png
@@ -204,6 +205,11 @@ export default function DeliveryStaff() {
                       <span className="inline-flex items-center gap-1.5 font-bold text-slate-900">
                         <CircleCheck className="h-4 w-4 text-green-700" /> {d.completed}
                       </span>
+                      {d.earnings > 0 && (
+                        <span className="block whitespace-nowrap text-xs text-slate-600" title="Rider payout for delivered orders">
+                          Earned {formatCurrency(d.earnings)}
+                        </span>
+                      )}
                     </td>
                     <td className="px-3 py-2.5 text-center">
                       <button
@@ -228,6 +234,9 @@ export default function DeliveryStaff() {
                     </td>
                     <td className="px-3 py-2.5">
                       <span className="flex justify-center gap-2">
+                        <Link to="/admin/support" state={{ chatWith: { id: d.id, role: 'delivery', name: d.name, phone: d.phone, email: d.email } }} className="rounded-xl bg-white p-2.5 text-green-700 shadow-sm ring-1 ring-[#f3d9bf] hover:bg-green-50" aria-label={`Chat with ${d.name}`}>
+                        <MessageCircle className="h-5 w-5" />
+                      </Link>
                         <button onClick={() => setEditing(d)} className="rounded-xl bg-white p-2.5 text-[#c2410c] shadow-sm ring-1 ring-[#f3d9bf] hover:bg-[#fdf6ef]" aria-label={`Edit ${d.name}`}>
                           <Pencil className="h-5 w-5" />
                         </button>

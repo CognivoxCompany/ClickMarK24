@@ -9,7 +9,7 @@ export class ApiError extends Error {
   }
 }
 
-// `headers` adds extra request headers (e.g. the backend's dev-bypass headers).
+// `body` is sent as JSON, or as multipart when it is FormData. `headers` adds extra request headers (e.g. the backend's dev-bypass headers).
 export const apiFetch = async (path, { token, method = 'GET', body, headers } = {}) => {
   let res;
   try {
@@ -17,10 +17,10 @@ export const apiFetch = async (path, { token, method = 'GET', body, headers } = 
       method,
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(body !== undefined && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
         ...headers,
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, `Can't reach the Click Mart 24 server (${API_URL}). Is the backend running?`);

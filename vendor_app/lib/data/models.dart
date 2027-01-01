@@ -60,8 +60,11 @@ class Product {
   final List<String> images; // all photos, the main one first
   final List<ProductSize> sizes;
   final bool available;
+  final int? stock; // pieces left, null = not counted
   final bool active;
   final bool disabledByAdmin;
+  final num rating; // average of the customers' reviews, 0 = none
+  final int ratingCount;
 
   Product.fromJson(Map<String, dynamic> j)
     : id = j['id'],
@@ -78,17 +81,22 @@ class Product {
       sizes = [for (final s in (j['sizes'] as List? ?? [])) ProductSize.fromJson(s)],
       available = j['available'] != false,
       active = j['active'] != false,
+      stock = j['stock'] == null ? null : _num(j['stock']).toInt(),
+      rating = _num(j['rating']),
+      ratingCount = _num(j['ratingCount']).toInt(),
       disabledByAdmin = j['disabledByAdmin'] == true;
 }
 
 class OrderItem {
   final String productId;
   final String name;
+  final String comboName; // sold in this combo offer; `price` is its share of the combo price
   final num price;
   final int qty;
   OrderItem.fromJson(Map<String, dynamic> j)
     : productId = j['productId'] ?? '',
       name = j['name'] ?? '',
+      comboName = j['comboName'] ?? '',
       price = _num(j['price']),
       qty = _num(j['qty']).toInt();
 }
@@ -113,6 +121,9 @@ class VendorOrder {
   final num commission;
   final num payable; // amount - commission
   final List<StatusStep> history;
+  final bool cancelAsked; // the customer asked to cancel and the store has not answered yet
+  final String cancelReason;
+  final String riderName, riderPhone; // who picks the order up, while it is open
 
   VendorOrder.fromJson(Map<String, dynamic> j)
     : id = j['id'] ?? '',
@@ -126,6 +137,10 @@ class VendorOrder {
       amount = _num(j['amount']),
       commission = _num(j['commission']),
       payable = _num(j['payable'] ?? j['amount']),
+      cancelAsked = j['cancelRequest']?['status'] == 'pending',
+      cancelReason = j['cancelRequest']?['reason'] ?? '',
+      riderName = j['rider']?['name'] ?? '',
+      riderPhone = j['rider']?['phone'] ?? '',
       history = [for (final h in (j['history'] as List? ?? [])) StatusStep.fromJson(h)];
 }
 
@@ -146,6 +161,55 @@ class Summary {
       payable = _num(j['earnings']?['payable']),
       commissionPercent = _num(j['earnings']?['commissionPercent']);
 }
+
+/// A message in the chat with Click Mart 24.
+class ChatMessage {
+  final String id;
+  final bool mine;
+  final String text;
+  final String image;
+  final bool read;
+  final DateTime? at;
+  ChatMessage.fromJson(Map<String, dynamic> j)
+    : id = j['id'] ?? '',
+      mine = j['from'] != 'admin',
+      text = j['text'] ?? '',
+      image = j['image'] ?? '',
+      read = j['read'] == true,
+      at = _date(j['createdAt']);
+}
+
+/// A new order, a stock warning, a review... or news from Click Mart 24. [type]: order, product, review, account, info, offer, alert.
+class Notice {
+  final String id, title, message, type;
+  final String? orderId;
+  final bool read;
+  final DateTime? at;
+  Notice.fromJson(Map<String, dynamic> j)
+    : id = j['id'] ?? '',
+      title = j['title'] ?? '',
+      message = j['message'] ?? '',
+      type = j['type'] ?? 'info',
+      orderId = j['orderId'],
+      read = j['read'] == true,
+      at = _date(j['createdAt']);
+}
+
+class Review {
+  final String id, productName, name, text;
+  final int rating;
+  final DateTime? at;
+  Review.fromJson(Map<String, dynamic> j)
+    : id = j['id'] ?? '',
+      productName = j['productName'] ?? '',
+      name = j['name'] ?? '',
+      text = j['text'] ?? '',
+      rating = _num(j['rating']).toInt(),
+      at = _date(j['createdAt']);
+}
+
+/// Unread notifications and support replies. [latest]: id and title of the newest unread notification.
+typedef Inbox = ({int notices, int messages, String? latestId, String latestTitle});
 
 /// 10 -> "10%", 12.5 -> "12.5%"
 String percent(num n) => '${n == n.roundToDouble() ? n.toInt() : n}%';

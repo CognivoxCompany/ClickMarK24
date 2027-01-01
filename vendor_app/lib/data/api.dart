@@ -9,6 +9,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'push.dart';
 
 /// Backend address. Change it at build time:
 ///   flutter build apk --dart-define=API_URL=https://api.clickmark24.in --dart-define-from-file=firebase.env.json
@@ -124,6 +125,7 @@ class Api {
   }
 
   Future<void> signOut() async {
+    await PushService.instance.unregister();
     _devSignedIn = false;
     await _prefs.remove('devSignedIn');
     if (_firebaseReady) await FirebaseAuth.instance.signOut();
@@ -203,21 +205,62 @@ class Api {
   Future<Product> setProductAvailable(String id, bool available) async =>
       Product.fromJson(await _send('PATCH', '/api/vendor/products/$id/availability', body: {'available': available}));
 
+  /// Pieces left. 0 = out of stock, null = don't count.
+  Future<Product> setProductStock(String id, int? stock) async =>
+      Product.fromJson(await _send('PATCH', '/api/vendor/products/$id/stock', body: {'stock': stock}));
+
   /// Uploads a picture (JPG / PNG / WebP) and returns its URL.
-  Future<String> uploadImage(File file) async {
+  Future<String> uploadImage(File file) async => (await _multipart('/api/vendor/uploads', file))['url'] as String;
+
+  Future<dynamic> _multipart(String path, File file, [Map<String, String> fields = const {}]) async {
     final ext = file.path.split('.').last.toLowerCase();
     final type = switch (ext) { 'png' => 'png', 'webp' => 'webp', _ => 'jpeg' };
-    final req = http.MultipartRequest('POST', Uri.parse('$apiUrl/api/vendor/uploads'))
+    final req = http.MultipartRequest('POST', Uri.parse('$apiUrl$path'))
+      ..fields.addAll(fields)
       ..headers.addAll(await _headers(json: false))
       ..files.add(await http.MultipartFile.fromPath('image', file.path, contentType: MediaType('image', type)));
-    final data = await _handle(() => req.send());
-    return data['url'] as String;
+    return _handle(() => req.send());
   }
 
   Future<({List<VendorOrder> items, int total})> orders({bool activeOnly = false, int page = 1}) async {
     final data = await _send('GET', '/api/vendor/orders?scope=${activeOnly ? 'active' : 'all'}&page=$page&limit=30');
     return (items: [for (final o in data['items']) VendorOrder.fromJson(o)], total: (data['total'] as num).toInt());
   }
+
+  // ---------------- Notifications, support, reviews ----------------
+
+  Future<Inbox> inbox() async {
+    final r = await Future.wait([_send('GET', '/api/vendor/notifications/unread'), _send('GET', '/api/vendor/support/unread')]);
+    final latest = r[0]['latest'];
+    return (
+      notices: (r[0]['unread'] as num).toInt(),
+      messages: (r[1]['unread'] as num).toInt(),
+      latestId: latest?['id'] as String?,
+      latestTitle: (latest?['title'] ?? '') as String,
+    );
+  }
+
+  Future<List<Notice>> notices() async => [for (final n in await _send('GET', '/api/vendor/notifications')) Notice.fromJson(n)];
+
+  Future<void> markNoticesRead() => _send('POST', '/api/vendor/notifications/read');
+
+  Future<List<ChatMessage>> support() async => [for (final m in await _send('GET', '/api/vendor/support')) ChatMessage.fromJson(m)];
+
+  Future<void> markSupportRead() => _send('POST', '/api/vendor/support/read');
+
+  Future<ChatMessage> sendSupport(String text, {File? photo}) async {
+    if (photo == null) return ChatMessage.fromJson(await _send('POST', '/api/vendor/support', body: {'text': text}));
+    return ChatMessage.fromJson(await _multipart('/api/vendor/support', photo, {if (text.isNotEmpty) 'text': text}));
+  }
+
+  Future<({List<Review> items, int total, num average})> reviews({int page = 1}) async {
+    final r = await _send('GET', '/api/vendor/reviews?page=$page&limit=30');
+    return (items: [for (final x in r['items']) Review.fromJson(x)], total: (r['total'] as num).toInt(), average: r['average'] as num);
+  }
+
+  Future<void> savePushToken(String token) => _send('PUT', '/api/vendor/push-token', body: {'token': token});
+
+  Future<void> removePushToken(String token) => _send('DELETE', '/api/vendor/push-token', body: {'token': token});
 
   Future<VendorOrder> order(String id) async => VendorOrder.fromJson(await _send('GET', '/api/vendor/orders/$id'));
 }

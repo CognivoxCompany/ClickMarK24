@@ -37,6 +37,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   late final _name = TextEditingController(text: widget.product?.name ?? '');
   late final _price = TextEditingController(text: _numText(widget.product?.price));
   late final _mrp = TextEditingController(text: _numText(widget.product?.mrp));
+  late final _stock = TextEditingController(text: _numText(widget.product?.stock));
   late final _description = TextEditingController(text: widget.product?.description ?? '');
   late String? _categoryId = widget.product?.categoryId;
   late bool _available = widget.product?.available ?? true;
@@ -63,7 +64,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _price, _mrp, _description, _newSize, for (final s in _sizes) s.price]) {
+    for (final c in [_name, _price, _mrp, _stock, _description, _newSize, for (final s in _sizes) s.price]) {
       c.dispose();
     }
     super.dispose();
@@ -189,6 +190,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       'description': _description.text.trim(),
       'images': _images,
       'sizes': [for (final s in _sizes) ProductSize(s.name, price: num.tryParse(s.price.text.trim()), available: s.available).toJson()],
+      // Only when changed: orders may have taken pieces since the form was opened.
+      if (_stock.text.trim() != _numText(widget.product?.stock)) 'stock': int.tryParse(_stock.text.trim()),
       'available': _available,
       if (!_lockedByAdmin) 'active': _active,
     };
@@ -410,6 +413,18 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _stock,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'Pieces in stock (optional)',
+                helperText: "Goes down with every order. Empty = don't count.",
+                counterText: '',
+              ),
             ),
             const SizedBox(height: 14),
             _sizesCard(),

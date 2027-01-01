@@ -7,12 +7,15 @@ import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'login_screen.dart';
+import 'reviews_screen.dart';
 
 /// Shop details (editable) and sign out.
 class ProfileTab extends StatefulWidget {
   final Vendor vendor;
+  final int unreadMessages;
+  final VoidCallback onSupport;
   final ValueChanged<Vendor> onSaved;
-  const ProfileTab({super.key, required this.vendor, required this.onSaved});
+  const ProfileTab({super.key, required this.vendor, required this.unreadMessages, required this.onSupport, required this.onSaved});
   @override
   State<ProfileTab> createState() => _ProfileTabState();
 }
@@ -133,6 +136,29 @@ class _ProfileTabState extends State<ProfileTab> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 20),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  ListTile(
+                    onTap: widget.onSupport,
+                    leading: const Icon(Icons.forum_outlined, color: Brand.orangeDark),
+                    title: const Text('Support chat', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('Write to Click Mart 24'),
+                    trailing: widget.unreadMessages > 0 ? Badge(label: Text('${widget.unreadMessages}')) : const Icon(Icons.chevron_right, color: Brand.muted),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReviewsScreen())),
+                    leading: const Icon(Icons.star_outline, color: Brand.orangeDark),
+                    title: const Text('Reviews', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('What customers say about your products'),
+                    trailing: const Icon(Icons.chevron_right, color: Brand.muted),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 24),
             TextFormField(

@@ -292,10 +292,10 @@ describe('support chat', () => {
     await me.post('/api/customer/support/read').expect(204);
     assert.deepEqual((await admin.get('/api/admin/support/u-1')).body.map((m) => [m.from, m.read]), [['customer', true], ['admin', true]]);
 
-    // Nobody sees someone else's chat; the store can write first, but only to customers.
+    // Nobody sees someone else's chat; the store can write first, but not to an admin.
     assert.equal((await as('customer', 'u-2').get('/api/customer/support')).body.length, 0);
     await admin.post('/api/admin/support/u-2').send({ text: 'Hi' }).expect(201);
-    await admin.post('/api/admin/support/d-1').send({ text: 'Hi' }).expect(404);
+    await admin.post('/api/admin/support/adm-1').send({ text: 'Hi' }).expect(404);
     await me.get('/api/admin/support').expect(403);
   });
 

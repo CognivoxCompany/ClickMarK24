@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/api.dart';
 import '../data/models.dart';
@@ -46,6 +47,16 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  if (o.cancelAsked)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: Brand.redLight, borderRadius: BorderRadius.circular(14)),
+                      child: Text(
+                        'The customer asked to cancel this order${o.cancelReason.isEmpty ? '' : ' (“${o.cancelReason}”)'}. Wait until Click Mart 24 decides.',
+                        style: const TextStyle(color: Brand.red, fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -83,7 +94,15 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                                     child: Text('${i.qty}×', style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.brownMid)),
                                   ),
                                   const SizedBox(width: 10),
-                                  Expanded(child: Text(i.name, style: const TextStyle(fontWeight: FontWeight.w600))),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(i.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                        if (i.comboName.isNotEmpty) Text('Combo: ${i.comboName}', style: const TextStyle(color: Brand.muted, fontSize: 12)),
+                                      ],
+                                    ),
+                                  ),
                                   Text(rupees(i.price * i.qty)),
                                 ],
                               ),
@@ -101,6 +120,23 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                   if (o.notes.isNotEmpty) ...[
                     const SectionTitle('Customer note'),
                     Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(o.notes))),
+                  ],
+                  if (o.riderName.isNotEmpty) ...[
+                    const SectionTitle('Delivery partner'),
+                    Card(
+                      child: ListTile(
+                        leading: const CircleAvatar(backgroundColor: Brand.peach, child: Icon(Icons.delivery_dining, color: Brand.orangeDark)),
+                        title: Text(o.riderName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: const Text('Picks up this order'),
+                        trailing: o.riderPhone.isEmpty
+                            ? null
+                            : IconButton(
+                                onPressed: () => launchUrl(Uri(scheme: 'tel', path: o.riderPhone)),
+                                icon: const Icon(Icons.call, color: Brand.green),
+                                tooltip: 'Call ${o.riderName}',
+                              ),
+                      ),
+                    ),
                   ],
                   const SectionTitle('Status'),
                   Card(child: Padding(padding: const EdgeInsets.all(16), child: _Timeline(order: o))),

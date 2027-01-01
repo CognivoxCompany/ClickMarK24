@@ -21,7 +21,7 @@ export default function DeliveryHistory() {
 
   return (
     <>
-      <TopBar left={<BackButton />} right={<BellButton count={s?.active.assigned || 0} />}>
+      <TopBar left={<BackButton />} right={<BellButton />}>
         <div className="relative z-10 mt-4 pr-24 sm:pr-32">
           <h1 className="text-2xl font-bold">Delivered History</h1>
           <p className="mt-1 text-sm text-brand-100">View your completed delivery orders and collections.</p>

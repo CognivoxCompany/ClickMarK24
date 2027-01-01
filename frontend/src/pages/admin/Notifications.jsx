@@ -4,8 +4,10 @@ import { ConfirmDialog, EmptyState } from '../../components/ui';
 import { FormError, Labeled, ListState, Pill, inputCls, panel, primaryBtn } from '../../components/admin/promo';
 import { reasonOf, useAdminList } from '../../lib/useAdminList';
 
-const EMPTY = { title: '', message: '', type: 'info', expiresAt: '' };
+const EMPTY = { title: '', message: '', type: 'info', audience: 'customers', expiresAt: '' };
 const TYPES = { info: ['sky', 'Announcement'], offer: ['green', 'Offer'], alert: ['amber', 'Alert'] };
+const AUDIENCES = { customers: 'Customers', delivery: 'Delivery staff', vendors: 'Vendors', everyone: 'Everyone' };
+const audienceOf = (n) => AUDIENCES[n.audience] || AUDIENCES.customers;
 const when = (iso) => new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 // The value of a datetime-local field, in this computer's time.
 const localValue = (iso) => {
@@ -15,7 +17,7 @@ const localValue = (iso) => {
 };
 
 function NotificationForm({ editing, onSave, onCancel }) {
-  const [form, setForm] = useState(editing ? { title: editing.title, message: editing.message, type: editing.type, expiresAt: localValue(editing.expiresAt) } : EMPTY);
+  const [form, setForm] = useState(editing ? { title: editing.title, message: editing.message, type: editing.type, audience: editing.audience || 'customers', expiresAt: localValue(editing.expiresAt) } : EMPTY);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -44,7 +46,16 @@ function NotificationForm({ editing, onSave, onCancel }) {
   return (
     <div className="xl:sticky xl:top-24">
     <form onSubmit={submit} noValidate className={`${panel} space-y-4`}>
-      <h2 className="text-xl font-bold text-slate-900">{editing ? 'Edit notification' : 'Send to all customers'}</h2>
+      <h2 className="text-xl font-bold text-slate-900">{editing ? 'Edit notification' : 'Send a notification'}</h2>
+      <Labeled label="Send to" hint={form.audience === 'delivery' ? 'Delivery staff see it under the bell on their page.' : undefined}>
+        <select className={inputCls} value={form.audience} onChange={(e) => set({ audience: e.target.value })}>
+          {Object.entries(AUDIENCES).map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </Labeled>
       <Labeled label="Title">
         <input className={inputCls} value={form.title} maxLength={80} placeholder="Weekend sale" onChange={(e) => set({ title: e.target.value })} />
       </Labeled>
@@ -77,7 +88,7 @@ function NotificationForm({ editing, onSave, onCancel }) {
       {editing && <p className="text-sm text-slate-600">This changes the list in the app. Phones are not notified again.</p>}
     </form>
     {/* Outside the form: inside it, "Send" would submit the form again and reopen this box. */}
-    <ConfirmDialog open={asking} danger={false} title="Send to every customer?" message={`"${form.title}" will be sent to the phone of every customer with the app. It can't be taken back.`} confirmLabel="Send" onClose={() => setAsking(false)} onConfirm={save} />
+    <ConfirmDialog open={asking} danger={false} title={`Send to ${AUDIENCES[form.audience].toLowerCase()}?`} message={`"${form.title}" will be sent to ${form.audience === 'everyone' ? 'every customer, vendor and delivery person' : `all ${AUDIENCES[form.audience].toLowerCase()}`}. It can't be taken back.`} confirmLabel="Send" onClose={() => setAsking(false)} onConfirm={save} />
     </div>
   );
 }
@@ -104,7 +115,7 @@ export default function Notifications() {
         <ListState items={items} error={error} onRetry={load}>
           {items?.length === 0 && (
             <div className={panel}>
-              <EmptyState icon={BellRing} title="Nothing sent yet" text="Notifications you send show here and in the customer app." />
+              <EmptyState icon={BellRing} title="Nothing sent yet" text="Notifications you send show here and in the apps." />
             </div>
           )}
           {items?.map((n) => {
@@ -116,6 +127,7 @@ export default function Notifications() {
                   <h3 className="min-w-0 break-words text-lg font-bold text-slate-900">{n.title}</h3>
                   <span className="flex shrink-0 gap-1.5">
                     {ended && <Pill>Ended</Pill>}
+                    <Pill>{audienceOf(n)}</Pill>
                     <Pill tone={tone}>{label}</Pill>
                   </span>
                 </div>

@@ -1,14 +1,19 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
 import '../data/models.dart';
+import '../data/push.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'notices_screen.dart';
 import 'order_details_screen.dart';
 import 'orders_screen.dart';
 import 'product_form_screen.dart';
 import 'products_screen.dart';
 import 'profile_screen.dart';
+import 'support_screen.dart';
 
 /// Main screen with the bottom bar: Home, Products, Orders, Profile.
 class HomeScreen extends StatefulWidget {
@@ -18,32 +23,118 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _tab = 0;
   late Vendor _vendor = widget.vendor;
   // Bumped after a product is added or changed, so the other tabs reload.
   int _version = 0;
 
+  // Bumped when a notification arrives, so Home and Orders reload.
+  int _news = 0;
+  Inbox _inbox = (notices: 0, messages: 0, latestId: null, latestTitle: '');
+  bool _inboxLoaded = false;
+  Timer? _timer;
+
   void _changed() => setState(() => _version++);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _checkInbox();
+    // Push is the fast way; this also works on phones without it.
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused) _checkInbox();
+    });
+    PushService.instance
+      ..onReceived = _checkInbox
+      ..onOpen = _openPush;
+    PushService.instance.register().then((_) {
+      final data = PushService.instance.takePending();
+      if (data != null) _openPush(data);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    PushService.instance
+      ..onReceived = null
+      ..onOpen = null;
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkInbox();
+  }
+
+  Future<void> _checkInbox() async {
+    final Inbox now;
+    try {
+      now = await Api.instance.inbox();
+    } catch (_) {
+      return; // the next round tries again
+    }
+    if (!mounted) return;
+    final fresh = _inboxLoaded && now.latestId != null && now.latestId != _inbox.latestId;
+    setState(() {
+      _inbox = now;
+      _inboxLoaded = true;
+      if (fresh) _news++;
+    });
+    if (fresh) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), content: Text(now.latestTitle), action: SnackBarAction(label: 'Open', onPressed: () => _open(const NoticesScreen()))));
+    }
+  }
+
+  Future<void> _open(Widget page) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    _checkInbox();
+  }
+
+  void _openPush(Map<String, dynamic> data) {
+    if (!mounted) return;
+    final type = '${data['type'] ?? ''}';
+    if (type == 'support') {
+      _open(const SupportScreen());
+    } else if (!openNotice(Navigator.of(context), type: type, orderId: data['orderId'] as String?)) {
+      _open(const NoticesScreen());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final tabs = [
-      DashboardTab(key: ValueKey('d$_version'), vendor: _vendor, onOpenTab: (i) => setState(() => _tab = i), onChanged: _changed),
+      DashboardTab(
+        key: ValueKey('d$_version-$_news'),
+        vendor: _vendor,
+        unread: _inbox.notices,
+        onNotices: () => _open(const NoticesScreen()),
+        onOpenTab: (i) => setState(() => _tab = i),
+        onChanged: _changed,
+      ),
       ProductsTab(key: ValueKey('p$_version'), onChanged: _changed),
-      OrdersTab(key: ValueKey('o$_version')),
-      ProfileTab(vendor: _vendor, onSaved: (v) => setState(() => _vendor = v)),
+      OrdersTab(key: ValueKey('o$_version-$_news')),
+      ProfileTab(vendor: _vendor, unreadMessages: _inbox.messages, onSupport: () => _open(const SupportScreen()), onSaved: (v) => setState(() => _vendor = v)),
     ];
     return Scaffold(
       body: IndexedStack(index: _tab, children: tabs),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: 'Products'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Orders'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
+        destinations: [
+          const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+          const NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: 'Products'),
+          const NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Orders'),
+          NavigationDestination(
+            icon: Badge(isLabelVisible: _inbox.messages > 0, label: Text('${_inbox.messages}'), child: const Icon(Icons.person_outline)),
+            selectedIcon: const Icon(Icons.person),
+            label: 'Profile',
+          ),
         ],
       ),
     );
@@ -52,9 +143,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class DashboardTab extends StatefulWidget {
   final Vendor vendor;
+  final int unread; // notifications
+  final VoidCallback onNotices;
   final ValueChanged<int> onOpenTab;
   final VoidCallback onChanged;
-  const DashboardTab({super.key, required this.vendor, required this.onOpenTab, required this.onChanged});
+  const DashboardTab({super.key, required this.vendor, required this.unread, required this.onNotices, required this.onOpenTab, required this.onChanged});
   @override
   State<DashboardTab> createState() => _DashboardTabState();
 }
@@ -101,8 +194,17 @@ class _DashboardTabState extends State<DashboardTab> {
             Text('Hello, ${widget.vendor.name.split(' ').first}', style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w500)),
           ],
         ),
+        actions: [
+          IconButton(
+            onPressed: widget.onNotices,
+            tooltip: 'Notifications',
+            icon: Badge(isLabelVisible: widget.unread > 0, label: Text('${widget.unread}'), child: const Icon(Icons.notifications_outlined)),
+          ),
+          const SizedBox(width: 6),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: null, // Home and Products are both alive in the IndexedStack
         onPressed: _addProduct,
         backgroundColor: Brand.orangeDark,
         foregroundColor: Colors.white,
@@ -249,6 +351,7 @@ class OrderCard extends StatelessWidget {
                 StatusPill(order.status),
               ],
             ),
+            if (order.cancelAsked) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Customer asked to cancel: wait', style: TextStyle(color: Brand.red, fontWeight: FontWeight.w700))),
             const SizedBox(height: 4),
             Text(dateTime(order.createdAt), style: const TextStyle(color: Brand.muted, fontSize: 13)),
             const SizedBox(height: 8),
